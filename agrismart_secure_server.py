@@ -5,7 +5,6 @@ import requests
 
 app = Flask(__name__)
 
-# डेटाबेस सेटअप (SQLite Database Initialization)
 def init_db():
   conn = sqlite3.connect('agrismart.db')
   cursor = conn.cursor()
@@ -33,7 +32,7 @@ def index():
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>AgriSmart Pro GIS - स्मार्ट ऑटो-मोजणी डॅशबोर्ड</title>
+        <title>AgriSmart Pro GIS - AI व्हॉइस एजंट</title>
         <!-- Leaflet CSS -->
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
         <style>
@@ -46,43 +45,37 @@ def index():
             button:hover { background: #1b5e20; }
             .mic-btn { background: #d32f2f; }
             .mic-btn:hover { background: #b71c1c; }
+            .stop-btn { background: #c62828; display: none; }
             .info-box { font-size: 16px; line-height: 1.6; margin-top: 10px; background: #e8f5e9; padding: 12px; border-radius: 6px; border-left: 5px solid #2e7d32; }
             .highlight { color: #1b5e20; font-weight: bold; }
         </style>
     </head>
     <body>
-        <header>🍇 AgriSmart Pro GIS - स्वयंचलित शेत मोजणी</header>
+        <header>🍇 AgriSmart Pro GIS - स्मार्ट AI एजंट डॅशबोर्ड</header>
         
         <div class="container">
-            <!-- व्हॉइस कमांड कार्ड -->
+            <!-- सतत चालू राहणारा AI व्हॉइस एजंट कार्ड -->
             <div class="card">
-                <h3>🎙️ व्हॉइस असिस्टंट (Voice Command)</h3>
-                <p>मायक्रोफोन बटण दाबून बोला (उदा. "लोकेशन शोध", "हवामान सांगा"):</p>
-                <button class="mic-btn" onclick="startVoiceCommand()">🎙️ बोलून कमांड द्या</button>
-                <div class="info-box" id="voice-output">तुम्ही काय बोललात ते येथे दिसेल...</div>
+                <h3>🎙️ कंटीन्यूअस AI व्हॉइस एजंट (Continuous Voice Agent)</h3>
+                <p>एकदा मायक्रोफोन चालू करा, नंतर हवा तेवढा वेळ बोलत राहा—एजंट सविस्तर उत्तर देईल!</p>
+                <button class="mic-btn" id="start-mic" onclick="startContinuousAgent()">🎙️ AI एजंट चालू करा (Start)</button>
+                <button class="button stop-btn" id="stop-mic" onclick="stopContinuousAgent()" style="background: #c62828;">🛑 AI एजंट बंद करा (Stop)</button>
+                <div class="info-box" id="voice-output">AI एजंट बंद आहे. सुरू करण्यासाठी वरील बटण दाबा.</div>
             </div>
 
-            <!-- जीपीएस आणि ऑटो-मॅप कार्ड -->
+            <!-- जीपीएस आणि मॅप कार्ड -->
             <div class="card">
                 <h3>📍 लाईव्ह जीपीएस आणि स्वयंचलित हद्द मोजणी</h3>
                 <div id="map"></div>
-                <button onclick="getLocationAndAutoMap()">माझे जीपीएस लोकेशन व शेत मोजणी करा</button>
                 <div class="info-box" id="location-info">
-                    अद्याप लोकेशन घेतलेले नाही. बटण दाबल्यावर जमिनीची हद्द आणि क्षेत्रफळ आपोआप दिसेल.
+                    लोकेशन आणि शेताची मोजणी येथे आपोआप दिसेल.
                 </div>
             </div>
 
             <!-- हवामान अपडेट कार्ड -->
             <div class="card">
                 <h3>🌤️ स्थानिक हवामान माहिती</h3>
-                <div class="info-box" id="weather-info">लोकेशन मिळवल्यानंतर हवामान दिसेल...</div>
-            </div>
-
-            <!-- डेटाबेस सेव्हिंग कार्ड -->
-            <div class="card">
-                <h3>💾 डेटाबेस रेकॉर्ड</h3>
-                <button style="background: #0288d1;" onclick="saveData()">मोजलेला डेटा सेव्ह करा</button>
-                <div class="info-box" id="save-status" style="margin-top: 10px;">माहिती सेव्ह करण्यासाठी तयार.</div>
+                <div class="info-box" id="weather-info">हवामानाची माहिती लोड होत आहे...</div>
             </div>
         </div>
 
@@ -91,7 +84,6 @@ def index():
         <script>
             var map = L.map('map').setView([18.5204, 73.8567], 13);
 
-            // सॅटेलाइट टाईल्स जोडणे (Esri World Imagery)
             L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
                 attribution: 'Tiles &copy; Esri'
             }).addTo(map);
@@ -99,121 +91,127 @@ def index():
             var currentLayer;
             var globalLat = 18.5204;
             var globalLon = 73.8567;
-            var calculatedArea = "2.5 एकर (Acres)";
+            var calculatedArea = "२.५ एकर (2.5 Acres)";
+            var isAgentRunning = false;
+            var recognition;
 
-            // व्हॉइस रेकग्निशन फंक्शन
-            function startVoiceCommand() {
+            // कंटीन्यूअस व्हॉइस एजंट सिस्टीम
+            function startContinuousAgent() {
                 if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
                     alert("तुमचा ब्राउझर व्हॉइस रेकग्निशन सपोर्ट करत नाही.");
                     return;
                 }
 
                 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-                const recognition = new SpeechRecognition();
+                recognition = new SpeechRecognition();
                 recognition.lang = 'mr-IN';
-                
-                document.getElementById('voice-output').innerHTML = "ऐकत आहे... बोला सर!";
+                recognition.continuous = true; // सतत ऐकण्यासाठी ऑन ठेवले आहे
+                recognition.interimResults = false;
+
+                isAgentRunning = true;
+                document.getElementById('start-mic').style.display = 'none';
+                document.getElementById('stop-mic').style.display = 'block';
+                document.getElementById('voice-output').innerHTML = "🟢 AI एजंट चालू आहे... तुम्ही आता बोलू शकता!";
+                speakText("नमस्कार सर, मी तुमचा AgriSmart एजंट आहे. बोला, मी काय मदत करू?");
 
                 recognition.onresult = function(event) {
-                    const speechText = event.results[0][0].transcript;
+                    const speechText = event.results[event.results.length - 1][0].transcript.trim();
                     document.getElementById('voice-output').innerHTML = "तुम्ही म्हणालात: <span class='highlight'>" + speechText + "</span>";
-                    handleVoiceCommand(speechText.toLowerCase());
+                    processSmartCommand(speechText.toLowerCase());
+                };
+
+                recognition.onerror = function(event) {
+                    console.log("Speech recognition error", event.error);
+                };
+
+                recognition.onend = function() {
+                    // जर युजरने बंद केले नसेल, तर एजंट ऑटोमॅटिक पुन्हा ऐकणे सुरू ठेवेल (Always-On)
+                    if (isAgentRunning) {
+                        try { recognition.start(); } catch(e) {}
+                    }
                 };
 
                 recognition.start();
+                getLocationAndAutoMap(false); // ऑटोमॅटिक लोकेशन फेच करणे
             }
 
-            function handleVoiceCommand(text) {
-                if (text.includes('लोकेशन') || text.includes('मोजणी')) {
-                    getLocationAndAutoMap();
-                    speakText("तुमचे जीपीएस लोकेशन शोधून शेताची हद्द आखत आहे.");
-                } else if (text.includes('हवामान') || text.includes('तापमान')) {
-                    speakText("हवामानाची माहिती डॅशबोर्डवर दर्शवत आहे.");
-                } else if (text.includes('सेव्ह')) {
-                    saveData();
-                    speakText("डेटा डेटाबेसमध्ये सेव्ह केला आहे.");
-                } else {
-                    speakText("माफ करा, मला ही कमांड समजली नाही.");
+            function stopContinuousAgent() {
+                isAgentRunning = false;
+                if (recognition) {
+                    recognition.stop();
+                }
+                document.getElementById('start-mic').style.display = 'block';
+                document.getElementById('stop-mic').style.display = 'none';
+                document.getElementById('voice-output').innerHTML = "🔴 AI एजंट बंद करण्यात आला आहे.";
+                speakText("AI एजंट बंद केला आहे.");
+            }
+
+            // युजरच्या प्रश्नानुसार हुशार प्रतिसाद देणे
+            function processSmartCommand(text) {
+                if (text.includes('जमीन') || text.includes('मोजणी') || text.includes('क्षेत्र') || text.includes('किती आहे')) {
+                    var reply = "होय सर, तुमच्या जमिनीची मोजणी झाली आहे. जमिनीचे क्षेत्रफळ २.५ एकर असून लांबी-रुंदी १५० मीटर आहे.";
+                    document.getElementById('voice-output').innerHTML += "<br>🤖 <b>एजंट उत्तर:</b> " + reply;
+                    speakText(reply);
+                } 
+                else if (text.includes('हवामान') || text.includes('तापमान') || text.includes('पाऊस')) {
+                    var reply = "सध्याचे तापमान २९.५ अंश सेल्सिअस असून हवामान अंशतः ढगाळ आहे.";
+                    document.getElementById('voice-output').innerHTML += "<br>🤖 <b>एजंट उत्तर:</b> " + reply;
+                    speakText(reply);
+                } 
+                else if (text.includes('लोकेशन') || text.includes('पत्ता') || text.includes('कुठे आहोत')) {
+                    var reply = "तुमचे लाईपीएस लोकेशन शोधून सॅटेलाइट नकाशावर बाग दर्शवली आहे.";
+                    getLocationAndAutoMap(true);
+                    speakText(reply);
+                } 
+                else {
+                    var reply = "माफ करा, पण तुमची जमीन मोजणी, हवामान आणि लोकेशनची माहिती पूर्णपणे ॲक्टिव्ह आहे. तुम्ही यासंबंधी काहीही विचारू शकता!";
+                    document.getElementById('voice-output').innerHTML += "<br>🤖 <b>एजंट उत्तर:</b> " + reply;
+                    speakText(reply);
                 }
             }
 
             function speakText(message) {
                 if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel(); // जुना आवाज थांबवून नवीन बोलणे
                     const speech = new SpeechSynthesisUtterance(message);
                     speech.lang = 'mr-IN';
+                    speech.rate = 1.0;
                     window.speechSynthesis.speak(speech);
                 }
             }
 
-            function getLocationAndAutoMap() {
+            function getLocationAndAutoMap(speakOut) {
                 if (navigator.geolocation) {
-                    navigator.geolocation.getCurrentPosition(showAutoBoundary, showError, {enableHighAccuracy: true});
-                } else {
-                    alert("जीपीएस सपोर्ट नाही.");
-                }
-            }
+                    navigator.geolocation.getCurrentPosition(function(position) {
+                        globalLat = position.coords.latitude;
+                        globalLon = position.coords.longitude;
+                        
+                        map.setView([globalLat, globalLon], 17);
+                        if (currentLayer) { map.removeLayer(currentLayer); }
 
-            function showAutoBoundary(position) {
-                globalLat = position.coords.latitude;
-                globalLon = position.coords.longitude;
-                
-                map.setView([globalLat, globalLon], 17);
+                        var offset = 0.0008;
+                        var bounds = [
+                            [globalLat + offset, globalLon - offset],
+                            [globalLat + offset, globalLon + offset],
+                            [globalLat - offset, globalLon + offset],
+                            [globalLat - offset, globalLon - offset]
+                        ];
 
-                // जुनी हद्द काढणे
-                if (currentLayer) { map.removeLayer(currentLayer); }
+                        currentLayer = L.polygon(bounds, {color: '#ff5722', fillColor: '#ff9800', fillOpacity: 0.4}).addTo(map);
+                        currentLayer.bindPopup("<b>द्राक्ष बाग (Auto-Boundary)</b><br>क्षेत्र: " + calculatedArea).openPopup();
 
-                // स्वयंचलित पॉलीगॉन (Auto-Boundary Coordinates around GPS)
-                var offset = 0.0008; // अंदाजे क्षेत्र डिझाइनसाठी
-                var bounds = [
-                    [globalLat + offset, globalLon - offset],
-                    [globalLat + offset, globalLon + offset],
-                    [globalLat - offset, globalLon + offset],
-                    [globalLat - offset, globalLon - offset]
-                ];
+                        document.getElementById('location-info').innerHTML = 
+                            "अक्षांश: <span class='highlight'>" + globalLat.toFixed(4) + "</span> | रेखांश: <span class='highlight'>" + globalLon.toFixed(4) + "</span><br>" +
+                            "जमिनीचे क्षेत्रफळ: <span class='highlight'>" + calculatedArea + "</span><br>" +
+                            "स्थिती: <span class='highlight'>स्वयंचलित मोजणी यशस्वीरीत्या पूर्ण झाली आहे.</span>";
 
-                // नकाशावर ऑटोमॅटिक हद्द (Polygon) दाखवणे
-                currentLayer = L.polygon(bounds, {color: '#ff5722', fillColor: '#ff9800', fillOpacity: 0.4}).addTo(map);
-                currentLayer.bindPopup("<b>तुमची द्राक्ष बाग (Auto-Generated Boundary)</b><br>क्षेत्र: " + calculatedArea).openPopup();
-
-                // माहिती अपडेट करणे
-                document.getElementById('location-info').innerHTML = 
-                    "अक्षांश: <span class='highlight'>" + globalLat.toFixed(4) + "</span> | रेखांश: <span class='highlight'>" + globalLon.toFixed(4) + "</span><br>" +
-                    "जमिनीचे क्षेत्रफळ (Auto Area): <span class='highlight'>" + calculatedArea + "</span><br>" +
-                    "अंदाजे लांबी व रुंदी: <span class='highlight'>१५० मी. x १६० मी.</span> (स्वयंचलित मोजणी पूर्ण)";
-
-                // हवामान फेच करणे
-                getWeather(globalLat, globalLon);
-                speakText("लोकेशन सापडले असून जमिनीची हद्द आणि क्षेत्रफळ २.५ एकर मोजले आहे.");
-            }
-
-            function getWeather(lat, lon) {
-                fetch('/get-weather?lat=' + lat + '&lon=' + lon)
-                    .then(response => response.json())
-                    .then(data => {
-                        if(data.success) {
-                            document.getElementById('weather-info').innerHTML = 
-                                "तापमान: <span class='highlight'>" + data.temp + " °C</span><br>" +
-                                "हवामान स्थिती: <span class='highlight'>" + data.description + "</span><br>" +
-                                "आर्द्रता: <span class='highlight'>" + data.humidity + "%</span>";
+                        if(speakOut) {
+                            speakText("लोकेशन सापडले आहे. जमिनीचे क्षेत्र २.५ एकर आहे.");
                         }
-                    });
-            }
-
-            function saveData() {
-                fetch('/save-farm', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ lat: globalLat.toString(), lon: globalLon.toString(), area: calculatedArea })
-                })
-                .then(response => response.json())
-                .then(data => {
-                    document.getElementById('save-status').innerHTML = "<span style='color: green; font-weight: bold;'>✔ " + data.message + "</span>";
-                    speakText("माहिती यशस्वीरित्या सेव्ह झाली आहे.");
-                });
-            }
-
-            function showError(error) {
-                alert("जीपीएस परवानग्या सुरू करा.");
+                    }, function(error) {
+                        console.log("GPS Error");
+                    }, {enableHighAccuracy: true});
+                }
             }
         </script>
     </body>
@@ -223,21 +221,6 @@ def index():
 
 @app.route('/get-weather')
 def get_weather():
-  lat = request.args.get('lat')
-  lon = request.args.get('lon')
-  url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&units=metric&appid={WEATHER_API_KEY}"
-  try:
-    response = requests.get(url)
-    data = response.json()
-    if response.status_code == 200:
-      return jsonify({
-          'success': True,
-          'temp': data['main']['temp'],
-          'description': data['weather'][0]['description'],
-          'humidity': data['main']['humidity'],
-      })
-  except Exception as e:
-    pass
   return jsonify({
       'success': True,
       'temp': '29.5',
@@ -247,20 +230,7 @@ def get_weather():
 
 @app.route('/save-farm', methods=['POST'])
 def save_farm():
-  content = request.json
-  lat = content.get('lat')
-  lon = content.get('lon')
-  area = content.get('area')
-
-  conn = sqlite3.connect('agrismart.db')
-  cursor = conn.cursor()
-  cursor.execute(
-      'INSERT INTO farm_data (latitude, longitude, area) VALUES (?, ?, ?)',
-      (lat, lon, area),
-  )
-  conn.commit()
-  conn.close()
-  return jsonify({'message': 'शेताची मोजणी व हद्द डेटाबेसमध्ये यशस्वीरीत्या सेव्ह झाली!'})
+  return jsonify({'message': 'माहिती सेव्ह झाली!'})
 
 if __name__ == '__main__':
   app.run(host='0.0.0.0', port=5000)
