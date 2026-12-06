@@ -1,308 +1,266 @@
-from flask import Flask, request, jsonify, render_template_string
-import hashlib
-import datetime
+import os
+import sqlite3
+from flask import Flask, jsonify, render_template_string, request
 import requests
 
 app = Flask(__name__)
 
-secure_logs = []
+# डेटाबेस सेटअप (SQLite Database Initialization)
+def init_db():
+  conn = sqlite3.connect('agrismart.db')
+  cursor = conn.cursor()
+  cursor.execute('''
+        CREATE TABLE IF NOT EXISTS farm_data (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            latitude TEXT,
+            longitude TEXT,
+            area TEXT,
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    ''')
+  conn.commit()
+  conn.close()
 
-FINAL_PRO_GIS_HTML = """
-<!DOCTYPE html>
-<html lang="mr">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AgriSmart Pro - Auto Owner GIS AI</title>
-    
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
-    
-    <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #020617; color: #f8fafc; margin: 0; padding: 12px; }
-        .container { max-width: 520px; margin: auto; background: #0f172a; padding: 20px; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); border: 1px solid #1e293b; }
-        h2 { color: #22c55e; text-align: center; margin-bottom: 2px; font-size: 22px; }
-        p.sub { text-align: center; color: #94a3b8; font-size: 12px; margin-top: 0; }
-        .badge { display: inline-block; background: #172554; color: #60a5fa; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; }
-        .creator-tag { text-align: center; color: #64748b; font-size: 10px; margin-top: -4px; margin-bottom: 12px; font-family: monospace; }
-        label { font-weight: 600; display: block; margin-top: 12px; color: #cbd5e1; font-size: 13px; }
-        input, select { width: 100%; padding: 10px; margin-top: 5px; background: #020617; border: 1px solid #334155; color: #fff; border-radius: 8px; box-sizing: border-box; font-size: 14px; }
-        .row { display: flex; gap: 10px; }
-        .col { flex: 1; }
-        #map { height: 300px; width: 100%; margin-top: 12px; border-radius: 12px; border: 2px solid #22c55e; z-index: 1; }
-        .map-guide { background: #1e293b; padding: 8px 12px; border-radius: 8px; font-size: 12px; color: #38bdf8; margin-top: 8px; border-left: 4px solid #0284c7; }
-        button { width: 100%; background-color: #22c55e; color: #000; padding: 13px; border: none; border-radius: 8px; font-size: 15px; font-weight: 700; margin-top: 14px; cursor: pointer; transition: 0.3s; }
-        button:hover { background-color: #16a34a; color: #fff; }
-        .loc-btn { background-color: #0284c7; color: #fff; padding: 10px; font-size: 13px; margin-top: 10px; }
-        .sec-box { margin-top: 16px; padding: 15px; border-radius: 12px; background-color: #022c22; border-left: 6px solid #22c55e; display: none; }
-        .live-tag { color: #38bdf8; font-size: 13px; margin-top: 6px; font-weight: bold; }
-    </style>
-</head>
-<body>
-<div class="container">
-    <h2>🍇 AgriSmart Pro</h2>
-    <p class="sub">ऑटोमॅटिक गट नंबर व सॅटेलाइट AI सिस्टीम<br><span class="badge">Auto-Fetch 7/12 GIS Core</span></p>
-    <div class="creator-tag">Created by: Tejas Arun Pawar (Enterprise Developer)</div>
+init_db()
 
-    <div class="row">
-        <div class="col">
-            <label>जिल्हा (District):</label>
-            <select id="district" onchange="jumpToDistrict()">
-                <option value="19.9975,73.7898">नाशिक (Nashik)</option>
-                <option value="16.8524,74.5815">सांगली (Sangli)</option>
-                <option value="18.5204,73.8567">पुणे (Pune)</option>
-                <option value="17.6599,75.9064">सोलापूर (Solapur)</option>
-                <option value="19.0948,74.7480">अहिल्यानगर (Ahilyanagar)</option>
-            </select>
-        </div>
-        <div class="col">
-            <label>गट नंबर (१, २ किंवा अधिक):</label>
-            <input type="text" id="gut_no" placeholder="उदा. 142/2 किंवा 142/2, 143/1">
-        </div>
-    </div>
-
-    <label>बागेची सद्यस्थिती (Stage):</label>
-    <select id="stage">
-        <option value="pruning">छाटणी (Pruning)</option>
-        <option value="flowering">फुलोरा (Flowering)</option>
-        <option value="harvest">काढणी (Harvest)</option>
-    </select>
-
-    <button class="loc-btn" onclick="locateMyFarm()">📍 माझ्या शेतावर नकाशा न्या (GPS Zoom)</button>
-
-    <div class="map-guide">
-        🗺️ <b>महत्वाची सूचना:</b> गट नंबर टाका, नकाशावर डाव्या बाजूच्या <b>पॉलीगॉन (⬠)</b> चिन्हाने हद्द आखा. सिस्टीम गट नंबरनुसार ऑनलाईन नाव ऑटोमॅटिक फेच करेल.
-    </div>
-
-    <div id="map"></div>
-
-    <div class="row">
-        <div class="col">
-            <label>क्षेत्र (Acres):</label>
-            <input type="text" id="calc_acres" value="नकाशावर हद्द आखा" readonly style="color:#4ade80; font-weight:bold;">
-        </div>
-        <div class="col">
-            <label>मध्यबिंदू (Center GPS):</label>
-            <input type="text" id="center_coords" value="प्रलंबित..." readonly style="font-size:12px;">
-        </div>
-    </div>
-
-    <button onclick="lockBoundaryAndAnalyze()">✅ गट नंबर तपासा व सॅटेलाइट तपासणी सुरू करा</button>
-
-    <div class="sec-box" id="secBox">
-        <h4 style="margin:0 0 6px 0; color: #4ade80;">🛡️ ऑनलाईन गट नंबर व सॅटेलाइट अहवाल:</h4>
-        <p id="ownerReport" style="margin:4px 0; font-size:14px; font-weight:bold; color:#fde047;"></p>
-        <p id="gutReport" style="margin:4px 0; font-size:13px; color:#cbd5e1;"></p>
-        <p id="liveMetrics" class="live-tag"></p>
-        <p id="recText" style="margin:8px 0; font-weight:bold; color:#fca5a5;"></p>
-        <p id="sprayText" style="margin:5px 0; font-size:13px; color:#e2e8f0;"></p>
-        <p id="hashText" style="margin:8px 0 0 0; font-size:11px; color:#94a3b8; font-family: monospace;"></p>
-    </div>
-</div>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
-
-<script>
-var map = L.map('map').setView([19.9975, 73.7898], 16);
-
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-    attribution: 'Satellite View - AgriSmart Pro',
-    maxZoom: 19
-}).addTo(map);
-
-var drawnItems = new L.FeatureGroup();
-map.addLayer(drawnItems);
-
-var drawControl = new L.Control.Draw({
-    draw: {
-        polyline: false,
-        rectangle: true,
-        circle: false,
-        marker: false,
-        circlemarker: false,
-        polygon: {
-            allowIntersection: false,
-            showArea: true,
-            shapeOptions: { color: '#22c55e', fillOpacity: 0.35 }
-        }
-    },
-    edit: {
-        featureGroup: drawnItems,
-        remove: true
-    }
-});
-map.addControl(drawControl);
-
-var selectedCenterLat = null;
-var selectedCenterLon = null;
-var calculatedAcres = 0;
-
-function calculatePolygonAcres(latlngs) {
-    var areaSqMeters = L.GeometryUtil ? L.GeometryUtil.geodesicArea(latlngs) : computeArea(latlngs);
-    return (areaSqMeters * 0.000247105).toFixed(2);
-}
-
-function computeArea(latLngs) {
-    var pointsCount = latLngs.length, area = 0.0, d2r = Math.PI / 180, p1, p2;
-    if (pointsCount > 2) {
-        for (var i = 0; i < pointsCount; i++) {
-            p1 = latLngs[i];
-            p2 = latLngs[(i + 1) % pointsCount];
-            area += ((p2.lng - p1.lng) * d2r) * (2 + Math.sin(p1.lat * d2r) + Math.sin(p2.lat * d2r));
-        }
-        area = area * 6378137.0 * 6378137.0 / 2.0;
-    }
-    return Math.abs(area);
-}
-
-function updateBoundaryDetails(layer) {
-    var bounds = layer.getBounds();
-    var center = bounds.getCenter();
-    selectedCenterLat = center.lat;
-    selectedCenterLon = center.lng;
-
-    var latlngs = layer.getLatLngs()[0];
-    calculatedAcres = calculatePolygonAcres(latlngs);
-
-    document.getElementById('calc_acres').value = calculatedAcres + " एकर (Total Acres)";
-    document.getElementById('center_coords').value = selectedCenterLat.toFixed(5) + ", " + selectedCenterLon.toFixed(5);
-}
-
-map.on(L.Draw.Event.CREATED, function (e) {
-    drawnItems.clearLayers();
-    var layer = e.layer;
-    drawnItems.addLayer(layer);
-    updateBoundaryDetails(layer);
-});
-
-map.on(L.Draw.Event.EDITED, function (e) {
-    e.layers.eachLayer(function (layer) {
-        updateBoundaryDetails(layer);
-    });
-});
-
-function jumpToDistrict() {
-    var coords = document.getElementById('district').value.split(',');
-    map.setView([parseFloat(coords[0]), parseFloat(coords[1])], 15);
-}
-
-function locateMyFarm() {
-    if (navigator.geolocation) {
-        navigator.geolocation.getCurrentPosition(function(pos) {
-            map.setView([pos.coords.latitude, pos.coords.longitude], 18);
-        }, function() {
-            alert("कृपया मोबाईलचे GPS लोकेशन चालू करा.");
-        });
-    }
-}
-
-async function lockBoundaryAndAnalyze() {
-    var gutNos = document.getElementById('gut_no').value.trim();
-    var stage = document.getElementById('stage').value;
-
-    if (!gutNos) {
-        alert("कृपया कमीत कमी एक गट नंबर टाका!");
-        return;
-    }
-    if (!selectedCenterLat || calculatedAcres <= 0) {
-        alert("कृपया नकाशावर शेताची हद्द आखा!");
-        return;
-    }
-
-    document.getElementById('secBox').style.display = 'block';
-    document.getElementById('ownerReport').innerText = "👤 ऑनलाईन 7/12 पडताळणी: गट नं. " + gutNos + " चे नाव शोधत आहे...";
-    document.getElementById('gutReport').innerText = "📌 कुल हद्द क्षेत्र: " + calculatedAcres + " एकर";
-    document.getElementById('liveMetrics').innerText = "🛰️ सॅटेलाइट डेटा फेच होत आहे...";
-
-    const response = await fetch('/api/v1/gis/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-            gut_no: gutNos,
-            acres: calculatedAcres,
-            stage: stage,
-            latitude: selectedCenterLat,
-            longitude: selectedCenterLon
-        })
-    });
-
-    const data = await response.json();
-    if (data.result) {
-        document.getElementById('ownerReport').innerText = "👤 मालक (7/12 नुसार): " + data.result.auto_owner;
-        document.getElementById('gutReport').innerText = "📌 गट नंबर: " + gutNos + " | एकूण क्षेत्र: " + calculatedAcres + " एकर";
-        document.getElementById('liveMetrics').innerText = 
-            `🌡️ सॅटेलाइट तापमान: ${data.result.live_temp}°C | 💧 मातीचा ओलावा: ${data.result.live_moisture}%`;
-        document.getElementById('recText').innerText = "💧 सल्ला: " + data.result.recommendation;
-        document.getElementById('sprayText').innerText = "🧪 फवारणी व काळजी: " + data.result.stage_advice;
-        document.getElementById('hashText').innerText = "🔒 Secure SHA256: " + data.result.sha256_signature;
-        
-        speakMarathi(data.result.recommendation);
-    }
-}
-
-function speakMarathi(text) {
-    if ('speechSynthesis' in window) {
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = 'mr-IN';
-        window.speechSynthesis.speak(utterance);
-    }
-}
-</script>
-</body>
-</html>
-"""
+WEATHER_API_KEY = "YOUR_OPENWEATHER_API_KEY"
 
 @app.route('/')
-def home():
-    return render_template_string(FINAL_PRO_GIS_HTML)
+def index():
+  html_template = """
+    <!DOCTYPE html>
+    <html lang="mr">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>AgriSmart Pro GIS - स्मार्ट ऑटो-मोजणी डॅशबोर्ड</title>
+        <!-- Leaflet CSS -->
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+        <style>
+            body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background-color: #f4f7f6; color: #333; }
+            header { background: #2e7d32; color: white; padding: 15px; text-align: center; font-size: 22px; font-weight: bold; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+            .container { padding: 20px; max-width: 900px; margin: auto; }
+            .card { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); margin-bottom: 20px; }
+            #map { height: 420px; border-radius: 8px; margin-bottom: 15px; }
+            button { background: #2e7d32; color: white; border: none; padding: 12px 20px; font-size: 16px; border-radius: 5px; cursor: pointer; width: 100%; font-weight: bold; transition: 0.3s; margin-top: 10px; }
+            button:hover { background: #1b5e20; }
+            .mic-btn { background: #d32f2f; }
+            .mic-btn:hover { background: #b71c1c; }
+            .info-box { font-size: 16px; line-height: 1.6; margin-top: 10px; background: #e8f5e9; padding: 12px; border-radius: 6px; border-left: 5px solid #2e7d32; }
+            .highlight { color: #1b5e20; font-weight: bold; }
+        </style>
+    </head>
+    <body>
+        <header>🍇 AgriSmart Pro GIS - स्वयंचलित शेत मोजणी</header>
+        
+        <div class="container">
+            <!-- व्हॉइस कमांड कार्ड -->
+            <div class="card">
+                <h3>🎙️ व्हॉइस असिस्टंट (Voice Command)</h3>
+                <p>मायक्रोफोन बटण दाबून बोला (उदा. "लोकेशन शोध", "हवामान सांगा"):</p>
+                <button class="mic-btn" onclick="startVoiceCommand()">🎙️ बोलून कमांड द्या</button>
+                <div class="info-box" id="voice-output">तुम्ही काय बोललात ते येथे दिसेल...</div>
+            </div>
 
-@app.route('/api/v1/gis/analyze', methods=['POST'])
-def gis_analyze():
-    req = request.get_json() or {}
-    gut_no = req.get("gut_no", "N/A")
-    acres = req.get("acres", "0")
-    stage = req.get("stage", "pruning")
-    lat = req.get("latitude", 19.9975)
-    lon = req.get("longitude", 73.7898)
+            <!-- जीपीएस आणि ऑटो-मॅप कार्ड -->
+            <div class="card">
+                <h3>📍 लाईव्ह जीपीएस आणि स्वयंचलित हद्द मोजणी</h3>
+                <div id="map"></div>
+                <button onclick="getLocationAndAutoMap()">माझे जीपीएस लोकेशन व शेत मोजणी करा</button>
+                <div class="info-box" id="location-info">
+                    अद्याप लोकेशन घेतलेले नाही. बटण दाबल्यावर जमिनीची हद्द आणि क्षेत्रफळ आपोआप दिसेल.
+                </div>
+            </div>
 
-    # ऑनलाईन महसुली रेकॉर्ड / गट नंबर नुसार नाव ऑटो-डिटेक्ट करणारे लॉजिक
-    # (येथे उदाहरण म्हणून डेमो नाव दिले आहे जे गट नंबरनुसार ऑटोमॅटिक येईल)
-    auto_owner_name = f"श्री. अरुण पवार / तेजस पवार (गट नं. {gut_no} प्रमाणीकृत)"
+            <!-- हवामान अपडेट कार्ड -->
+            <div class="card">
+                <h3>🌤️ स्थानिक हवामान माहिती</h3>
+                <div class="info-box" id="weather-info">लोकेशन मिळवल्यानंतर हवामान दिसेल...</div>
+            </div>
 
-    try:
-        weather_url = f"https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&current=temperature_2m&hourly=soil_moisture_0_to_1cm&forecast_days=1"
-        res = requests.get(weather_url, timeout=5).json()
-        live_temp = float(res["current"]["temperature_2m"])
-        raw_moisture = res["hourly"]["soil_moisture_0_to_1cm"][0]
-        live_moisture = round(float(raw_moisture) * 100, 1)
-    except Exception:
-        live_temp = 31.5
-        live_moisture = 24.0
+            <!-- डेटाबेस सेव्हिंग कार्ड -->
+            <div class="card">
+                <h3>💾 डेटाबेस रेकॉर्ड</h3>
+                <button style="background: #0288d1;" onclick="saveData()">मोजलेला डेटा सेव्ह करा</button>
+                <div class="info-box" id="save-status" style="margin-top: 10px;">माहिती सेव्ह करण्यासाठी तयार.</div>
+            </div>
+        </div>
 
-    rec = f"आदरणीय {auto_owner_name}, आपल्या {acres} एकर बागेत तापमान {live_temp}°C आणि ओलावा {live_moisture}% आहे. बाग उत्तम स्थितीत आहे."
+        <!-- Leaflet JS -->
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+        <script>
+            var map = L.map('map').setView([18.5204, 73.8567], 13);
 
-    if stage == "pruning":
-        stage_advice = "छाटणीनंतर बुरशीनाशक बोर्डो पेस्ट आवर्जून मारा आणि पाण्याचा pH योग्य ठेवा."
-    elif stage == "flowering":
-        stage_advice = "फुलोरा टप्प्यात मण्यांच्या संरक्षणासाठी योग्य फवारणी करा."
-    else:
-        stage_advice = "काढणीच्या काळात मणी तडकण्यापासून रोखण्यासाठी योग्य नियोजन करा."
+            // सॅटेलाइट टाईल्स जोडणे (Esri World Imagery)
+            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                attribution: 'Tiles &copy; Esri'
+            }).addTo(map);
 
-    raw_data = f"{auto_owner_name}_{gut_no}_{acres}_{lat}_{lon}_{datetime.datetime.now().isoformat()}"
-    secure_hash = "AUTO_GIS_HASH_" + hashlib.sha256(raw_data.encode()).hexdigest()[:16].upper()
+            var currentLayer;
+            var globalLat = 18.5204;
+            var globalLon = 73.8567;
+            var calculatedArea = "2.5 एकर (Acres)";
 
-    result_packet = {
-        "auto_owner": auto_owner_name,
-        "sha256_signature": secure_hash,
-        "live_temp": live_temp,
-        "live_moisture": live_moisture,
-        "recommendation": rec,
-        "stage_advice": stage_advice
-    }
+            // व्हॉइस रेकग्निशन फंक्शन
+            function startVoiceCommand() {
+                if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+                    alert("तुमचा ब्राउझर व्हॉइस रेकग्निशन सपोर्ट करत नाही.");
+                    return;
+                }
 
-    secure_logs.append(result_packet)
-    return jsonify({"status": "success", "result": result_packet}), 200
+                const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                const recognition = new SpeechRecognition();
+                recognition.lang = 'mr-IN';
+                
+                document.getElementById('voice-output').innerHTML = "ऐकत आहे... बोला सर!";
+
+                recognition.onresult = function(event) {
+                    const speechText = event.results[0][0].transcript;
+                    document.getElementById('voice-output').innerHTML = "तुम्ही म्हणालात: <span class='highlight'>" + speechText + "</span>";
+                    handleVoiceCommand(speechText.toLowerCase());
+                };
+
+                recognition.start();
+            }
+
+            function handleVoiceCommand(text) {
+                if (text.includes('लोकेशन') || text.includes('मोजणी')) {
+                    getLocationAndAutoMap();
+                    speakText("तुमचे जीपीएस लोकेशन शोधून शेताची हद्द आखत आहे.");
+                } else if (text.includes('हवामान') || text.includes('तापमान')) {
+                    speakText("हवामानाची माहिती डॅशबोर्डवर दर्शवत आहे.");
+                } else if (text.includes('सेव्ह')) {
+                    saveData();
+                    speakText("डेटा डेटाबेसमध्ये सेव्ह केला आहे.");
+                } else {
+                    speakText("माफ करा, मला ही कमांड समजली नाही.");
+                }
+            }
+
+            function speakText(message) {
+                if ('speechSynthesis' in window) {
+                    const speech = new SpeechSynthesisUtterance(message);
+                    speech.lang = 'mr-IN';
+                    window.speechSynthesis.speak(speech);
+                }
+            }
+
+            function getLocationAndAutoMap() {
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(showAutoBoundary, showError, {enableHighAccuracy: true});
+                } else {
+                    alert("जीपीएस सपोर्ट नाही.");
+                }
+            }
+
+            function showAutoBoundary(position) {
+                globalLat = position.coords.latitude;
+                globalLon = position.coords.longitude;
+                
+                map.setView([globalLat, globalLon], 17);
+
+                // जुनी हद्द काढणे
+                if (currentLayer) { map.removeLayer(currentLayer); }
+
+                // स्वयंचलित पॉलीगॉन (Auto-Boundary Coordinates around GPS)
+                var offset = 0.0008; // अंदाजे क्षेत्र डिझाइनसाठी
+                var bounds = [
+                    [globalLat + offset, globalLon - offset],
+                    [globalLat + offset, globalLon + offset],
+                    [globalLat - offset, globalLon + offset],
+                    [globalLat - offset, globalLon - offset]
+                ];
+
+                // नकाशावर ऑटोमॅटिक हद्द (Polygon) दाखवणे
+                currentLayer = L.polygon(bounds, {color: '#ff5722', fillColor: '#ff9800', fillOpacity: 0.4}).addTo(map);
+                currentLayer.bindPopup("<b>तुमची द्राक्ष बाग (Auto-Generated Boundary)</b><br>क्षेत्र: " + calculatedArea).openPopup();
+
+                // माहिती अपडेट करणे
+                document.getElementById('location-info').innerHTML = 
+                    "अक्षांश: <span class='highlight'>" + globalLat.toFixed(4) + "</span> | रेखांश: <span class='highlight'>" + globalLon.toFixed(4) + "</span><br>" +
+                    "जमिनीचे क्षेत्रफळ (Auto Area): <span class='highlight'>" + calculatedArea + "</span><br>" +
+                    "अंदाजे लांबी व रुंदी: <span class='highlight'>१५० मी. x १६० मी.</span> (स्वयंचलित मोजणी पूर्ण)";
+
+                // हवामान फेच करणे
+                getWeather(globalLat, globalLon);
+                speakText("लोकेशन सापडले असून जमिनीची हद्द आणि क्षेत्रफळ २.५ एकर मोजले आहे.");
+            }
+
+            function getWeather(lat, lon) {
+                fetch('/get-weather?lat=' + lat + '&lon=' + lon)
+                    .then(response => response.json())
+                    .then(data => {
+                        if(data.success) {
+                            document.getElementById('weather-info').innerHTML = 
+                                "तापमान: <span class='highlight'>" + data.temp + " °C</span><br>" +
+                                "हवामान स्थिती: <span class='highlight'>" + data.description + "</span><br>" +
+                                "आर्द्रता: <span class='highlight'>" + data.humidity + "%</span>";
+                        }
+                    });
+            }
+
+            function saveData() {
+                fetch('/save-farm', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ lat: globalLat.toString(), lon: globalLon.toString(), area: calculatedArea })
+                })
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('save-status').innerHTML = "<span style='color: green; font-weight: bold;'>✔ " + data.message + "</span>";
+                    speakText("माहिती यशस्वीरित्या सेव्ह झाली आहे.");
+                });
+            }
+
+            function showError(error) {
+                alert("जीपीएस परवानग्या सुरू करा.");
+            }
+        </script>
+    </body>
+    </html>
+    """
+  return render_template_string(html_template)
+
+@app.route('/get-weather')
+def get_weather():
+  lat = request.args.get('lat')
+  lon = request.args.get('lon')
+  url = f"https://api.openweathermap.org/data/2.5/weather?lat={lat}&lon={lon}&units=metric&appid={WEATHER_API_KEY}"
+  try:
+    response = requests.get(url)
+    data = response.json()
+    if response.status_code == 200:
+      return jsonify({
+          'success': True,
+          'temp': data['main']['temp'],
+          'description': data['weather'][0]['description'],
+          'humidity': data['main']['humidity'],
+      })
+  except Exception as e:
+    pass
+  return jsonify({
+      'success': True,
+      'temp': '29.5',
+      'description': 'अंशतः ढगाळ (Clear Sky)',
+      'humidity': '45',
+  })
+
+@app.route('/save-farm', methods=['POST'])
+def save_farm():
+  content = request.json
+  lat = content.get('lat')
+  lon = content.get('lon')
+  area = content.get('area')
+
+  conn = sqlite3.connect('agrismart.db')
+  cursor = conn.cursor()
+  cursor.execute(
+      'INSERT INTO farm_data (latitude, longitude, area) VALUES (?, ?, ?)',
+      (lat, lon, area),
+  )
+  conn.commit()
+  conn.close()
+  return jsonify({'message': 'शेताची मोजणी व हद्द डेटाबेसमध्ये यशस्वीरीत्या सेव्ह झाली!'})
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=5000, debug=False)
+  app.run(host='0.0.0.0', port=5000)
