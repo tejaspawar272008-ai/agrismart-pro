@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from flask import Flask, jsonify, render_template_string
+from flask import Flask, jsonify, render_template_string, request
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "change-this-in-production")
@@ -10,10 +10,15 @@ def init_db():
   conn = sqlite3.connect("agrismart_front.db")
   cursor = conn.cursor()
   cursor.execute("""
-        CREATE TABLE IF NOT EXISTS app_state (
+        CREATE TABLE IF NOT EXISTS land_surveys (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            last_module TEXT NOT NULL,
-            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            gat_number TEXT NOT NULL,
+            place_name TEXT NOT NULL,
+            area_sq_m REAL NOT NULL,
+            area_acres REAL NOT NULL,
+            area_gunthas REAL NOT NULL,
+            points_json TEXT NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
   conn.commit()
@@ -39,7 +44,8 @@ def index():
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>किसान साथी — मुख्य डॅशबोर्ड</title>
+        <title>किसान साथी</title>
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
         <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
         <style>
             :root {
@@ -49,6 +55,7 @@ def index():
                 --text-main: #f8fafc;
                 --text-muted: #9fb0c7;
                 --accent: #16a34a;
+                --accent-hover: #15803d;
                 --border: rgba(159, 176, 199, 0.16);
             }
 
@@ -59,24 +66,20 @@ def index():
                 font-family: 'Noto Sans Devanagari', sans-serif;
             }
 
-            html {
-                scroll-behavior: smooth;
-            }
-
             body {
                 background: linear-gradient(180deg, #0b111a 0%, var(--bg-main) 100%);
                 color: var(--text-main);
                 min-height: 100vh;
-                line-height: 1.65;
+                line-height: 1.6;
             }
 
             .header {
-                background: rgba(21, 32, 48, 0.95);
+                background: rgba(21, 32, 48, 0.96);
                 border-bottom: 1px solid var(--border);
                 padding: 14px 20px;
                 position: sticky;
                 top: 0;
-                z-index: 10;
+                z-index: 1000;
             }
 
             .header-inner {
@@ -122,20 +125,20 @@ def index():
                 gap: 10px;
             }
 
-            .view-btn {
+            .pill-btn {
                 background: var(--bg-soft);
                 color: var(--text-main);
                 border: 1px solid var(--border);
                 border-radius: 999px;
-                padding: 6px 13px;
+                padding: 6px 14px;
                 font-size: 12px;
                 font-weight: 600;
                 cursor: pointer;
             }
 
-            .view-btn.active {
+            .pill-btn.active {
                 background: rgba(22, 163, 74, 0.22);
-                border-color: rgba(22, 163, 74, 0.7);
+                border-color: rgba(22, 163, 74, 0.75);
                 color: #86efac;
             }
 
@@ -153,9 +156,6 @@ def index():
                 max-width: 1040px;
                 margin: 24px auto;
                 padding: 0 18px 40px;
-                display: flex;
-                flex-direction: column;
-                gap: 20px;
                 transition: max-width 0.25s ease;
             }
 
@@ -164,6 +164,10 @@ def index():
             }
 
             body.phone-preview .quick-grid {
+                grid-template-columns: 1fr;
+            }
+
+            body.phone-preview .area-grid {
                 grid-template-columns: 1fr;
             }
 
@@ -185,14 +189,13 @@ def index():
                 color: #86efac;
                 font-size: 14px;
                 font-weight: 600;
-                margin-bottom: 12px;
+                margin-bottom: 14px;
             }
 
             .quick-grid {
                 display: grid;
                 grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
                 gap: 14px;
-                margin-top: 10px;
             }
 
             .quick-btn {
@@ -203,10 +206,10 @@ def index():
                 color: var(--text-main);
                 text-align: left;
                 cursor: pointer;
-                transition: border-color 0.25s ease, transform 0.25s ease, background 0.25s ease;
+                transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
             }
 
-            .quick-btn:hover, .quick-btn.active {
+            .quick-btn:hover {
                 border-color: rgba(22, 163, 74, 0.85);
                 background: rgba(22, 163, 74, 0.14);
                 transform: translateY(-2px);
@@ -231,56 +234,165 @@ def index():
                 display: block;
             }
 
-            .section-head {
-                font-size: 17px;
+            /* जमीन मोजणी मेनू स्क्रीन */
+            .screen {
+                display: none;
+            }
+
+            .screen.active {
+                display: block;
+            }
+
+            .top-bar-row {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                margin-bottom: 14px;
+                flex-wrap: wrap;
+            }
+
+            .screen-title {
+                font-size: 20px;
                 font-weight: 700;
-                margin-bottom: 12px;
                 color: #86efac;
             }
 
-            .module-box {
+            .back-btn {
                 background: var(--bg-soft);
-                border-left: 4px solid var(--accent);
-                border-radius: 12px;
-                padding: 16px;
-                font-size: 15px;
-                opacity: 1;
-                transform: translateY(0);
-                transition: opacity 0.35s ease, transform 0.35s ease;
+                color: var(--text-main);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 8px 14px;
+                font-size: 13px;
+                font-weight: 700;
+                cursor: pointer;
             }
 
-            .module-box.transitioning {
-                opacity: 0.15;
-                transform: translateY(8px);
-            }
-
-            .module-meta {
-                margin-top: 10px;
+            .controls-row {
                 display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
                 gap: 10px;
+                margin-bottom: 12px;
             }
 
-            .mini-pill {
+            input {
                 background: var(--bg-main);
                 border: 1px solid var(--border);
                 border-radius: 10px;
                 padding: 10px 12px;
+                color: var(--text-main);
+                font-size: 14px;
+                width: 100%;
+            }
+
+            .action-bar {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+                gap: 10px;
+                margin-bottom: 14px;
+            }
+
+            .btn {
+                border: none;
+                border-radius: 10px;
+                padding: 11px 14px;
+                font-size: 14px;
+                font-weight: 700;
+                cursor: pointer;
+            }
+
+            .btn-green {
+                background: var(--accent);
+                color: #fff;
+            }
+
+            .btn-green:hover {
+                background: var(--accent-hover);
+            }
+
+            .btn-blue {
+                background: #2563eb;
+                color: #fff;
+            }
+
+            .btn-muted {
+                background: var(--bg-soft);
+                color: var(--text-main);
+                border: 1px solid var(--border);
+            }
+
+            #map {
+                width: 100%;
+                height: 360px;
+                border-radius: 14px;
+                border: 1px solid var(--border);
+                z-index: 1;
+            }
+
+            .place-line {
+                margin-top: 10px;
                 font-size: 13px;
                 color: var(--text-muted);
             }
 
-            .mini-pill strong {
-                display: block;
-                color: var(--text-main);
-                font-size: 14px;
+            .area-grid {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 10px;
+                margin-top: 14px;
+            }
+
+            @media (max-width: 720px) {
+                .area-grid {
+                    grid-template-columns: repeat(2, 1fr);
+                }
+            }
+
+            .area-box {
+                background: var(--bg-soft);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                padding: 12px;
+                text-align: center;
+            }
+
+            .area-val {
+                font-size: 18px;
+                font-weight: 700;
+                color: #86efac;
+            }
+
+            .area-lbl {
+                font-size: 12px;
+                color: var(--text-muted);
                 margin-top: 2px;
             }
 
-            .moved-hint {
-                margin-top: 14px;
+            .status-msg {
+                margin-top: 10px;
                 font-size: 13px;
-                color: var(--text-muted);
+                color: #86efac;
+                min-height: 18px;
+            }
+
+            .saved-list {
+                margin-top: 16px;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
+            }
+
+            .saved-item {
+                background: var(--bg-soft);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 10px 14px;
+                font-size: 13px;
+                display: flex;
+                justify-content: space-between;
+                gap: 10px;
+                flex-wrap: wrap;
             }
         </style>
     </head>
@@ -291,41 +403,42 @@ def index():
                     <div class="logo">🌾</div>
                     <div>
                         <div class="brand-title">किसान साथी</div>
-                        <div class="brand-sub">शेतकऱ्यांसाठी सोपा आणि विश्वासार्ह मुख्य डॅशबोर्ड</div>
+                        <div class="brand-sub">शेतकऱ्यांसाठी मुख्य डॅशबोर्ड</div>
                     </div>
                 </div>
                 <div class="header-actions">
-                    <button class="view-btn" id="phone-toggle" onclick="togglePhonePreview()">फोन व्ह्यू</button>
-                    <div class="tag">मुख्य पान • २०२७ तयारी</div>
+                    <button class="pill-btn" id="phone-toggle" onclick="togglePhonePreview()">फोन व्ह्यू</button>
+                    <div class="tag">मुख्य पान</div>
                 </div>
             </div>
         </header>
 
         <main class="wrap">
-            <section class="card">
+            <!-- मुख्य पान (फक्त वरचा भाग आणि ४ बटणे) -->
+            <section class="screen active card" id="home-screen">
                 <h1 class="welcome-title">नमस्कार शेतकरी</h1>
                 <div class="respect-line">अन्नदात्याच्या कष्टाला मनापासून सलाम.</div>
 
                 <div class="quick-grid">
-                    <button class="quick-btn active" id="btn-land" onclick="openModule('land', 'btn-land')">
+                    <button class="quick-btn" onclick="openLandSurvey()">
                         <span class="quick-icon">📐</span>
                         <span class="quick-name">जमीन मोजणी</span>
-                        <span class="quick-desc">गट नंबर व क्षेत्रफळ माहिती</span>
+                        <span class="quick-desc">नकाशा, GPS व क्षेत्रफळ मोजणी</span>
                     </button>
 
-                    <button class="quick-btn" id="btn-weather" onclick="openModule('weather', 'btn-weather')">
+                    <button class="quick-btn" onclick="openSimpleInfo('हवामान व सल्ला', 'हवामान व सल्ला विभाग पुढील टप्प्यात पूर्ण केला जाईल.')">
                         <span class="quick-icon">🌦️</span>
                         <span class="quick-name">हवामान व सल्ला</span>
                         <span class="quick-desc">पाऊस, तापमान व कामाची वेळ</span>
                     </button>
 
-                    <button class="quick-btn" id="btn-crop" onclick="openModule('crop', 'btn-crop')">
+                    <button class="quick-btn" onclick="openSimpleInfo('पीक व रोग मदत', 'पीक व रोग मदत विभाग पुढील टप्प्यात पूर्ण केला जाईल.')">
                         <span class="quick-icon">🌱</span>
                         <span class="quick-name">पीक व रोग मदत</span>
                         <span class="quick-desc">कीड, रोग व खत मार्गदर्शन</span>
                     </button>
 
-                    <button class="quick-btn" id="btn-records" onclick="openModule('records', 'btn-records')">
+                    <button class="quick-btn" onclick="openSimpleInfo('माझ्या नोंदी', 'माझ्या नोंदी विभाग पुढील टप्प्यात पूर्ण केला जाईल.')">
                         <span class="quick-icon">📒</span>
                         <span class="quick-name">माझ्या नोंदी</span>
                         <span class="quick-desc">खर्च व कामाची माहिती</span>
@@ -333,63 +446,279 @@ def index():
                 </div>
             </section>
 
-            <section class="card" id="module-section">
-                <div class="section-head" id="module-heading">जमीन मोजणी — विभाग बॉक्स</div>
-                <div class="module-box" id="module-box">
-                    <div id="module-summary">
-                        शेताच्या मोजणीचा हा मुख्य बॉक्स आहे. पुढील टप्प्यात येथे गट नंबर, नकाशा आणि क्षेत्रफळाची सोपी मोजणी जोडली जाईल.
+            <!-- जमीन मोजणी मेनू स्क्रीन -->
+            <section class="screen card" id="survey-screen">
+                <div class="top-bar-row">
+                    <h2 class="screen-title">जमीन मोजणी</h2>
+                    <button class="back-btn" onclick="goHome()">← मुख्य पान</button>
+                </div>
+
+                <div class="controls-row">
+                    <input type="text" id="gat-number" placeholder="गट नंबर / सर्वे नंबर (उदा. 105)">
+                    <input type="text" id="place-input" placeholder="गाव / शिवार (GPS वरून आपोआप येईल)">
+                </div>
+
+                <div class="action-bar">
+                    <button class="btn btn-blue" onclick="locateMe()">📍 माझे लोकेशन घ्या</button>
+                    <button class="btn btn-green" onclick="addCurrentCenterPoint()">➕ सध्याच्या जागेचा बिंदू जोडा</button>
+                    <button class="btn btn-muted" onclick="undoPoint()">↩️ शेवटचा बिंदू काढून टाका</button>
+                    <button class="btn btn-muted" onclick="clearPoints()">🗑️ सर्व बिंदू पुसा</button>
+                </div>
+
+                <div id="map"></div>
+                <div class="place-line" id="gps-status">
+                    नकाशावर क्लिक करून शेताच्या कडेचे किमान ३ बिंदू जोडा किंवा "माझे लोकेशन घ्या" दाबा.
+                </div>
+
+                <div class="area-grid">
+                    <div class="area-box">
+                        <div class="area-val" id="out-acres">0.00</div>
+                        <div class="area-lbl">एकर (Acres)</div>
                     </div>
-                    <div class="module-meta" id="module-meta">
-                        <div class="mini-pill">भाग क्रमांक<strong>०१ • जमीन मोजणी</strong></div>
-                        <div class="mini-pill">मोजणी पद्धत<strong>सोपी व स्पष्ट पायरी</strong></div>
-                        <div class="mini-pill">स्थिती<strong>पुढील टप्प्यासाठी तयार</strong></div>
+                    <div class="area-box">
+                        <div class="area-val" id="out-gunthas">0.0</div>
+                        <div class="area-lbl">गुंठे (Gunthas)</div>
+                    </div>
+                    <div class="area-box">
+                        <div class="area-val" id="out-hectares">0.00</div>
+                        <div class="area-lbl">हेक्टर (Hectares)</div>
+                    </div>
+                    <div class="area-box">
+                        <div class="area-val" id="out-sqm">0</div>
+                        <div class="area-lbl">चौ. मीटर (Sq.m)</div>
                     </div>
                 </div>
-                <p class="moved-hint">
-                    ॲप वापरण्याचा सराव नसला तरी काळजी करू नका. खालीलपैकी कोणत्याही एका सोप्या पर्यायावर क्लिक करा—पुढची पायरी तुम्हाला लगेच दिसेल.
-                </p>
+
+                <div style="margin-top: 14px;">
+                    <button class="btn btn-green" onclick="saveSurvey()">💾 ही मोजणी सेव्ह करा</button>
+                </div>
+
+                <div class="status-msg" id="survey-msg"></div>
+                <div class="saved-list" id="saved-surveys"></div>
             </section>
         </main>
 
+        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <script>
-            const modules = {
-                land: {
-                    heading: "जमीन मोजणी — विभाग बॉक्स",
-                    summary: "शेताच्या मोजणीचा हा मुख्य बॉक्स आहे. पुढील टप्प्यात येथे गट नंबर, नकाशा आणि क्षेत्रफळाची सोपी मोजणी जोडली जाईल.",
-                    meta: [
-                        ["भाग क्रमांक", "०१ • जमीन मोजणी"],
-                        ["मोजणी पद्धत", "सोपी व स्पष्ट पायरी"],
-                        ["स्थिती", "पुढील टप्प्यासाठी तयार"]
-                    ]
-                },
-                weather: {
-                    heading: "हवामान व सल्ला — विभाग बॉक्स",
-                    summary: "हवामान व सल्ला बॉक्स उघडला आहे. शेतातील काम करण्यापूर्वी तापमान, वारा आणि पावसाची शक्यता पाहून योग्य वेळ ठरवता येईल.",
-                    meta: [
-                        ["भाग क्रमांक", "०२ • हवामान व सल्ला"],
-                        ["मुख्य लक्ष", "पाऊस, वारा व तापमान"],
-                        ["स्थिती", "सल्ला मॉड्यूलसाठी तयार"]
-                    ]
-                },
-                crop: {
-                    heading: "पीक व रोग मदत — विभाग बॉक्स",
-                    summary: "पीक व रोग मदत बॉक्स उघडला आहे. पिकावरील डाग, किडी आणि खतांची माहिती सोप्या भाषेत टप्प्याटप्प्याने येथे जोडली जाईल.",
-                    meta: [
-                        ["भाग क्रमांक", "०३ • पीक व रोग मदत"],
-                        ["मुख्य लक्ष", "रोग, कीड व खत माहिती"],
-                        ["स्थिती", "पीक मार्गदर्शनासाठी तयार"]
-                    ]
-                },
-                records: {
-                    heading: "माझ्या नोंदी — विभाग बॉक्स",
-                    summary: "माझ्या नोंदी बॉक्स उघडला आहे. शेतातील कामाचा आणि खर्चाचा हिशोब ठेवण्याचा हा विभाग पुढील टप्प्यात येथे पूर्ण केला जाईल.",
-                    meta: [
-                        ["भाग क्रमांक", "०४ • माझ्या नोंदी"],
-                        ["मुख्य लक्ष", "काम व खर्च माहिती"],
-                        ["स्थिती", "पुढील टप्प्यासाठी तयार"]
-                    ]
+            let map = null;
+            let points = [];
+            let markersLayer = null;
+            let polygonLayer = null;
+            let currentCenter = [19.7515, 75.7139];
+
+            function togglePhonePreview() {
+                document.body.classList.toggle("phone-preview");
+                document.getElementById("phone-toggle").classList.toggle("active");
+                if (map) {
+                    setTimeout(() => map.invalidateSize(), 260);
                 }
-            };
+            }
+
+            function goHome() {
+                document.getElementById("survey-screen").classList.remove("active");
+                document.getElementById("home-screen").classList.add("active");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+
+            function openSimpleInfo(title, msg) {
+                alert(title + "\n\n" + msg);
+            }
+
+            function openLandSurvey() {
+                document.getElementById("home-screen").classList.remove("active");
+                document.getElementById("survey-screen").classList.add("active");
+
+                if (!map) {
+                    map = L.map("map").setView(currentCenter, 15);
+                    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+                        attribution: "Tiles &copy; Esri"
+                    }).addTo(map);
+
+                    markersLayer = L.layerGroup().addTo(map);
+
+                    map.on("click", function(e) {
+                        addPoint(e.latlng.lat, e.latlng.lng);
+                    });
+                }
+
+                setTimeout(() => {
+                    map.invalidateSize();
+                    locateMe();
+                }, 150);
+
+                loadSavedSurveys();
+            }
+
+            function locateMe() {
+                if (!navigator.geolocation) {
+                    document.getElementById("gps-status").innerText = "या डिव्हाइसवर GPS उपलब्ध नाही; नकाशावर थेट बिंदू जोडा.";
+                    return;
+                }
+
+                document.getElementById("gps-status").innerText = "तुमचे लाईव्ह GPS लोकेशन घेत आहे...";
+                navigator.geolocation.getCurrentPosition(
+                    function(pos) {
+                        const lat = pos.coords.latitude;
+                        const lng = pos.coords.longitude;
+                        currentCenter = [lat, lng];
+                        if (map) {
+                            map.setView(currentCenter, 18);
+                        }
+                        fetchPlaceName(lat, lng);
+                    },
+                    function() {
+                        document.getElementById("gps-status").innerText = "GPS परवानगी मिळाली नाही—नकाशावर क्लिक करून शेताची हद्द जोडा.";
+                    },
+                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                );
+            }
+
+            async function fetchPlaceName(lat, lng) {
+                try {
+                    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=mr`);
+                    const data = await res.json();
+                    const addr = data.address || {};
+                    const place = addr.village || addr.town || addr.suburb || addr.city || addr.county || "";
+                    if (place) {
+                        const placeInput = document.getElementById("place-input");
+                        if (!placeInput.value.trim()) {
+                            placeInput.value = place;
+                        }
+                        document.getElementById("gps-status").innerText = `लोकेशन लॉक: ${place} (${lat.toFixed(5)}, ${lng.toFixed(5)}) — शेताच्या कडेचे बिंदू जोडा.`;
+                    } else {
+                        document.getElementById("gps-status").innerText = `लोकेशन लॉक: (${lat.toFixed(5)}, ${lng.toFixed(5)}) — शेताच्या कडेचे बिंदू जोडा.`;
+                    }
+                } catch (e) {
+                    document.getElementById("gps-status").innerText = `लोकेशन लॉक: (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+                }
+            }
+
+            function addCurrentCenterPoint() {
+                if (!map) return;
+                const c = map.getCenter();
+                addPoint(c.lat, c.lng);
+            }
+
+            function addPoint(lat, lng) {
+                points.push([lat, lng]);
+                redrawPolygonAndCalculate();
+            }
+
+            function undoPoint() {
+                points.pop();
+                redrawPolygonAndCalculate();
+            }
+
+            function clearPoints() {
+                points = [];
+                redrawPolygonAndCalculate();
+            }
+
+            function computePolygonAreaSqMeters(coords) {
+                if (coords.length < 3) return 0;
+                const earthRadius = 6378137.0;
+                let total = 0;
+                const n = coords.length;
+
+                for (let i = 0; i < n; i++) {
+                    const [lat1, lon1] = coords[i];
+                    const [lat2, lon2] = coords[(i + 1) % n];
+
+                    const p1 = lon1 * Math.PI / 180;
+                    const p2 = lon2 * Math.PI / 180;
+                    const t1 = lat1 * Math.PI / 180;
+                    const t2 = lat2 * Math.PI / 180;
+
+                    total += (p2 - p1) * (2 + Math.sin(t1) + Math.sin(t2));
+                }
+
+                return Math.abs(total * earthRadius * earthRadius / 2.0);
+            }
+
+            function redrawPolygonAndCalculate() {
+                if (!map) return;
+
+                markersLayer.clearLayers();
+                if (polygonLayer) {
+                    map.removeLayer(polygonLayer);
+                    polygonLayer = null;
+                }
+
+                points.forEach((pt, idx) => {
+                    L.circleMarker(pt, {
+                        radius: 6,
+                        color: "#ffffff",
+                        weight: 2,
+                        fillColor: "#16a34a",
+                        fillOpacity: 1
+                    }).bindTooltip(`बिंदू ${idx + 1}`).addTo(markersLayer);
+                });
+
+                if (points.length >= 3) {
+                    polygonLayer = L.polygon(points, {
+                        color: "#22c55e",
+                        weight: 3,
+                        fillColor: "#16a34a",
+                        fillOpacity: 0.32
+                    }).addTo(map);
+                }
+
+                const sqMeters = computePolygonAreaSqMeters(points);
+                const acres = sqMeters / 4046.8564224;
+                const gunthas = acres * 40.0;
+                const hectares = sqMeters / 10000.0;
+
+                document.getElementById("out-sqm").innerText = Math.round(sqMeters).toLocaleString("mr-IN");
+                document.getElementById("out-acres").innerText = acres.toFixed(2);
+                document.getElementById("out-gunthas").innerText = gunthas.toFixed(1);
+                document.getElementById("out-hectares").innerText = hectares.toFixed(2);
+            }
+
+            async function saveSurvey() {
+                const gat = document.getElementById("gat-number").value.trim() || "नोंद नाही";
+                const place = document.getElementById("place-input").value.trim() || "स्थानिक शिवार";
+                const sqMeters = computePolygonAreaSqMeters(points);
+
+                if (points.length < 3 || sqMeters <= 0) {
+                    document.getElementById("survey-msg").innerText = "कृपया नकाशावर किमान ३ बिंदू जोडून क्षेत्रफळ मोजा.";
+                    return;
+                }
+
+                const acres = Number((sqMeters / 4046.8564224).toFixed(2));
+                const gunthas = Number((acres * 40.0).toFixed(1));
+
+                const res = await fetch("/api/surveys", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        gat_number: gat,
+                        place_name: place,
+                        area_sq_m: Number(sqMeters.toFixed(2)),
+                        area_acres: acres,
+                        area_gunthas: gunthas,
+                        points: points
+                    })
+                });
+
+                const data = await res.json();
+                document.getElementById("survey-msg").innerText = data.message || "मोजणी जतन झाली.";
+                loadSavedSurveys();
+            }
+
+            async function loadSavedSurveys() {
+                try {
+                    const res = await fetch("/api/surveys");
+                    const data = await res.json();
+                    const container = document.getElementById("saved-surveys");
+                    container.innerHTML = "";
+                    (data.surveys || []).forEach(item => {
+                        const el = document.createElement("div");
+                        el.className = "saved-item";
+                        el.innerHTML = `<span><strong>गट नं. ${escapeHtml(item.gat_number)}</strong> (${escapeHtml(item.place_name)})</span><span><strong>${item.area_acres} एकर</strong> (${item.area_gunthas} गुंठे)</span>`;
+                        container.appendChild(el);
+                    });
+                } catch (e) {}
+            }
 
             function escapeHtml(str) {
                 return String(str)
@@ -398,38 +727,6 @@ def index():
                     .replace(/>/g, "&gt;")
                     .replace(/"/g, "&quot;");
             }
-
-            function togglePhonePreview() {
-                document.body.classList.toggle("phone-preview");
-                const btn = document.getElementById("phone-toggle");
-                btn.classList.toggle("active");
-            }
-
-            function openModule(key, btnId) {
-                document.querySelectorAll(".quick-btn").forEach(btn => btn.classList.remove("active"));
-                const activeBtn = document.getElementById(btnId);
-                if (activeBtn) activeBtn.classList.add("active");
-
-                const item = modules[key];
-                if (!item) return;
-
-                const box = document.getElementById("module-box");
-                const section = document.getElementById("module-section");
-
-                box.classList.add("transitioning");
-                setTimeout(() => {
-                    document.getElementById("module-heading").innerText = item.heading;
-                    document.getElementById("module-summary").innerText = item.summary;
-                    document.getElementById("module-meta").innerHTML = item.meta
-                        .map(([k, v]) => `<div class="mini-pill">${escapeHtml(k)}<strong>${escapeHtml(v)}</strong></div>`)
-                        .join("");
-                    box.classList.remove("transitioning");
-                }, 140);
-
-                if (section) {
-                    section.scrollIntoView({ behavior: "smooth", block: "nearest" });
-                }
-            }
         </script>
     </body>
     </html>
@@ -437,9 +734,65 @@ def index():
   return render_template_string(html_template)
 
 
-@app.route("/health")
-def health():
-  return jsonify({"status": "ok"})
+@app.route("/api/surveys", methods=["GET"])
+def get_surveys():
+  conn = sqlite3.connect("agrismart_front.db")
+  conn.row_factory = sqlite3.Row
+  cursor = conn.cursor()
+  cursor.execute(
+      "SELECT gat_number, place_name, area_sq_m, area_acres, area_gunthas,"
+      " created_at FROM land_surveys ORDER BY id DESC LIMIT 10"
+  )
+  rows = [dict(r) for r in cursor.fetchall()]
+  conn.close()
+  return jsonify({"surveys": rows})
+
+
+@app.route("/api/surveys", methods=["POST"])
+def create_survey():
+  payload = request.get_json(silent=True) or {}
+  gat_number = str(payload.get("gat_number", "")).strip()[:40] or "नोंद नाही"
+  place_name = str(payload.get("place_name", "")).strip()[:80] or "स्थानिक शिवार"
+  points = payload.get("points")
+
+  if not isinstance(points, list) or len(points) < 3:
+    return jsonify({"message": "किमान ३ बिंदू आवश्यक आहेत."}), 400
+
+  try:
+    area_sq_m = float(payload.get("area_sq_m", 0))
+    area_acres = float(payload.get("area_acres", 0))
+    area_gunthas = float(payload.get("area_gunthas", 0))
+  except (TypeError, ValueError):
+    return jsonify({"message": "क्षेत्रफळाची माहिती अवैध आहे."}), 400
+
+  if area_sq_m <= 0:
+    return jsonify({"message": "मोजलेले क्षेत्रफळ शून्यापेक्षा जास्त असावे."}), 400
+
+  import json
+
+  conn = sqlite3.connect("agrismart_front.db")
+  cursor = conn.cursor()
+  cursor.execute(
+      """
+        INSERT INTO land_surveys (gat_number, place_name, area_sq_m, area_acres, area_gunthas, points_json)
+        VALUES (?, ?, ?, ?, ?, ?)
+    """,
+      (
+          gat_number,
+          place_name,
+          area_sq_m,
+          area_acres,
+          area_gunthas,
+          json.dumps(points),
+      ),
+  )
+  conn.commit()
+  conn.close()
+
+  return (
+      jsonify({"message": f"गट नं. {gat_number} ची मोजणी सेव्ह झाली."}),
+      201,
+  )
 
 
 if __name__ == "__main__":
