@@ -327,6 +327,45 @@ HTML_PAGE = r"""<!DOCTYPE html>
             gap: 8px;
         }
 
+        .area-picker-box {
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .unit-toggle-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+        }
+
+        .unit-btn {
+            background: var(--bg-soft);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 7px 10px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .unit-btn.active {
+            background: rgba(22, 163, 74, 0.25);
+            border-color: #22c55e;
+            color: #86efac;
+        }
+
+        .area-value-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
         .search-row {
             display: flex;
             gap: 8px;
@@ -673,13 +712,32 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
                 <div class="satbara-grid">
                     <input type="text" id="owner-name" placeholder="नोंदीतील नाव">
+
                     <select id="tenure-type">
-                        <option value="">भोगवटा प्रकार निवडा</option>
                         <option value="भोगवटादार वर्ग-१">भोगवटादार वर्ग-१</option>
                         <option value="भोगवटादार वर्ग-२">भोगवटादार वर्ग-२</option>
                         <option value="इतर नोंद">इतर नोंद</option>
                     </select>
-                    <input type="text" id="satbara-area-text" placeholder="नोंदीतील क्षेत्र">
+
+                    <div class="area-picker-box">
+                        <div class="unit-toggle-group">
+                            <button type="button" class="unit-btn active" id="unit-acre-btn" data-unit="एकर">एकर</button>
+                            <button type="button" class="unit-btn" id="unit-bigha-btn" data-unit="बिघा">बिघा</button>
+                        </div>
+                        <div class="area-value-row">
+                            <select id="area-preset-select">
+                                <option value="">प्रमाण निवडा</option>
+                                <option value="1">१</option>
+                                <option value="2">२</option>
+                                <option value="3">३</option>
+                                <option value="4">४</option>
+                                <option value="5">५</option>
+                                <option value="6">६</option>
+                            </select>
+                            <input type="text" id="satbara-area-text" placeholder="नोंदीतील क्षेत्र">
+                        </div>
+                    </div>
+
                     <input type="text" id="crop-note" placeholder="पीक / शिवार">
                 </div>
 
@@ -784,6 +842,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             let cachedSurveys = [];
             let watchId = null;
             let isAutoWalking = false;
+            let selectedAreaUnit = "एकर";
 
             function escapeHtml(str) {
                 return String(str)
@@ -791,6 +850,32 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     .replace(/</g, "&lt;")
                     .replace(/>/g, "&gt;")
                     .replace(/"/g, "&quot;");
+            }
+
+            function setAreaUnit(unit) {
+                selectedAreaUnit = unit === "बिघा" ? "बिघा" : "एकर";
+                document.getElementById("unit-acre-btn").classList.toggle("active", selectedAreaUnit === "एकर");
+                document.getElementById("unit-bigha-btn").classList.toggle("active", selectedAreaUnit === "बिघा");
+
+                const preset = document.getElementById("area-preset-select").value.trim();
+                const currentText = document.getElementById("satbara-area-text").value.trim();
+                if (preset) {
+                    document.getElementById("satbara-area-text").value = preset + " " + selectedAreaUnit;
+                } else if (currentText) {
+                    const numMatch = currentText.match(/[\d.]+/);
+                    if (numMatch) {
+                        document.getElementById("satbara-area-text").value = numMatch[0] + " " + selectedAreaUnit;
+                    }
+                }
+                refreshSatbaraDisplay();
+            }
+
+            function onPresetAreaChange() {
+                const preset = document.getElementById("area-preset-select").value.trim();
+                if (preset) {
+                    document.getElementById("satbara-area-text").value = preset + " " + selectedAreaUnit;
+                }
+                refreshSatbaraDisplay();
             }
 
             function getCombinedPlaceText() {
@@ -1327,7 +1412,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 document.getElementById("village-name").value = item.village_name || "";
                 document.getElementById("gat-number").value = item.gat_number === "—" ? "" : item.gat_number;
                 document.getElementById("owner-name").value = item.owner_name === "—" ? "" : item.owner_name;
-                document.getElementById("tenure-type").value = item.tenure_type || "";
+                document.getElementById("tenure-type").value = item.tenure_type || "भोगवटादार वर्ग-१";
                 document.getElementById("satbara-area-text").value = item.satbara_area_text || "";
                 document.getElementById("crop-note").value = item.crop_note || "";
                 redrawPolygonAndCalculate();
@@ -1361,14 +1446,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
                         } catch (e) {}
 
                         const ownerText = item.owner_name && item.owner_name !== "—" ? " • " + item.owner_name : "";
-                        const locText = [item.village_name, item.taluka_name, item.district_name].filter(Boolean).join(", ");
+                        const areaText = item.satbara_area_text ? " • नोंद: " + item.satbara_area_text : "";
                         const el = document.createElement("div");
                         el.className = "saved-item";
 
                         const infoSpan = document.createElement("span");
                         infoSpan.innerHTML = "<strong>" + escapeHtml(item.gat_number) + "</strong>" + escapeHtml(ownerText) +
-                            (locText ? " (" + escapeHtml(locText) + ")" : "") +
-                            " — <strong>" + escapeHtml(item.area_acres) + " एकर</strong> (" + escapeHtml(item.area_gunthas) + " गुंठे)";
+                            escapeHtml(areaText) + " — <strong>" + escapeHtml(item.area_acres) + " एकर</strong> (" + escapeHtml(item.area_gunthas) + " गुंठे)";
 
                         const actionsDiv = document.createElement("div");
                         actionsDiv.className = "saved-actions";
@@ -1406,6 +1490,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 document.getElementById("auth-btn").addEventListener("click", openAuthModal);
                 document.getElementById("btn-confirm-login").addEventListener("click", submitLogin);
                 document.getElementById("btn-cancel-login").addEventListener("click", closeAuthModal);
+
+                document.getElementById("unit-acre-btn").addEventListener("click", function () {
+                    setAreaUnit("एकर");
+                });
+                document.getElementById("unit-bigha-btn").addEventListener("click", function () {
+                    setAreaUnit("बिघा");
+                });
+                document.getElementById("area-preset-select").addEventListener("change", onPresetAreaChange);
 
                 ["district-name", "taluka-name", "village-name", "gat-number", "owner-name", "tenure-type", "satbara-area-text", "crop-note"].forEach(id => {
                     document.getElementById(id).addEventListener("input", refreshSatbaraDisplay);
