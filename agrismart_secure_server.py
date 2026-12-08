@@ -1,13 +1,19 @@
+import json
 import os
 import sqlite3
-from flask import Flask, jsonify, render_template_string, request
+from flask import Flask, jsonify, render_template, request, session
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "change-this-in-production")
+app.config["SECRET_KEY"] = os.environ.get(
+    "SECRET_KEY", "kisan-sathi-2027-secret-key"
+)
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "agrismart_front.db")
 
 
 def init_db():
-  conn = sqlite3.connect("agrismart_front.db")
+  conn = sqlite3.connect(DB_PATH)
   cursor = conn.cursor()
   cursor.execute("""
         CREATE TABLE IF NOT EXISTS land_surveys (
@@ -15,6 +21,7 @@ def init_db():
             gat_number TEXT NOT NULL,
             place_name TEXT NOT NULL,
             area_sq_m REAL NOT NULL,
+            perimeter_m REAL NOT NULL,
             area_acres REAL NOT NULL,
             area_gunthas REAL NOT NULL,
             points_json TEXT NOT NULL,
@@ -36,477 +43,665 @@ def add_security_headers(response):
   return response
 
 
-@app.route("/")
-def index():
-  html_template = """
-    <!DOCTYPE html>
-    <html lang="mr">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>किसान साथी</title>
-        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-        <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
-        <style>
-            :root {
-                --bg-main: #0c131d;
-                --bg-card: #152030;
-                --bg-soft: #1d2b40;
-                --text-main: #f8fafc;
-                --text-muted: #9fb0c7;
-                --accent: #16a34a;
-                --accent-hover: #15803d;
-                --border: rgba(159, 176, 199, 0.16);
-            }
+HTML_PAGE = r"""<!DOCTYPE html>
+<html lang="mr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>किसान साथी</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-main: #0c131d;
+            --bg-card: #152030;
+            --bg-soft: #1d2b40;
+            --text-main: #f8fafc;
+            --text-muted: #9fb0c7;
+            --accent: #16a34a;
+            --accent-hover: #15803d;
+            --border: rgba(159, 176, 199, 0.16);
+        }
 
-            * {
-                box-sizing: border-box;
-                margin: 0;
-                padding: 0;
-                font-family: 'Noto Sans Devanagari', sans-serif;
-            }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Noto Sans Devanagari', sans-serif;
+        }
 
-            body {
-                background: linear-gradient(180deg, #0b111a 0%, var(--bg-main) 100%);
-                color: var(--text-main);
-                min-height: 100vh;
-                line-height: 1.6;
-            }
+        body {
+            background: linear-gradient(180deg, #0b111a 0%, var(--bg-main) 100%);
+            color: var(--text-main);
+            min-height: 100vh;
+            line-height: 1.6;
+        }
 
-            .header {
-                background: rgba(21, 32, 48, 0.96);
-                border-bottom: 1px solid var(--border);
-                padding: 14px 20px;
-                position: sticky;
-                top: 0;
-                z-index: 1000;
-            }
+        .header {
+            background: rgba(21, 32, 48, 0.96);
+            border-bottom: 1px solid var(--border);
+            padding: 14px 20px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
 
-            .header-inner {
-                max-width: 1040px;
-                margin: 0 auto;
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 12px;
-                flex-wrap: wrap;
-            }
+        .header-inner {
+            max-width: 1060px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
 
-            .brand {
-                display: flex;
-                align-items: center;
-                gap: 12px;
-            }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
 
-            .logo {
-                width: 42px;
-                height: 42px;
-                border-radius: 12px;
-                background: rgba(22, 163, 74, 0.18);
-                border: 1px solid rgba(22, 163, 74, 0.45);
-                display: grid;
-                place-items: center;
-                font-size: 20px;
-            }
+        .logo {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: rgba(22, 163, 74, 0.18);
+            border: 1px solid rgba(22, 163, 74, 0.45);
+            display: grid;
+            place-items: center;
+            font-size: 20px;
+        }
 
-            .brand-title {
-                font-size: 19px;
-                font-weight: 700;
-            }
+        .brand-title {
+            font-size: 19px;
+            font-weight: 700;
+        }
 
-            .brand-sub {
-                font-size: 12px;
-                color: var(--text-muted);
-            }
+        .brand-sub {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
 
-            .header-actions {
-                display: flex;
-                align-items: center;
-                gap: 10px;
-            }
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
 
-            .pill-btn {
-                background: var(--bg-soft);
-                color: var(--text-main);
-                border: 1px solid var(--border);
-                border-radius: 999px;
-                padding: 6px 14px;
-                font-size: 12px;
-                font-weight: 600;
-                cursor: pointer;
-            }
+        .pill-btn {
+            background: var(--bg-soft);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
 
-            .pill-btn.active {
-                background: rgba(22, 163, 74, 0.22);
-                border-color: rgba(22, 163, 74, 0.75);
-                color: #86efac;
-            }
+        .pill-btn.active {
+            background: rgba(22, 163, 74, 0.22);
+            border-color: rgba(22, 163, 74, 0.75);
+            color: #86efac;
+        }
 
-            .tag {
-                font-size: 12px;
-                font-weight: 600;
-                color: #fde68a;
-                background: rgba(234, 179, 8, 0.12);
-                border: 1px solid rgba(234, 179, 8, 0.35);
-                padding: 6px 12px;
-                border-radius: 999px;
-            }
+        .hidden-auth {
+            display: none !important;
+        }
 
-            .wrap {
-                max-width: 1040px;
-                margin: 24px auto;
-                padding: 0 18px 40px;
-                transition: max-width 0.25s ease;
-            }
+        .tag {
+            font-size: 12px;
+            font-weight: 600;
+            color: #fde68a;
+            background: rgba(234, 179, 8, 0.12);
+            border: 1px solid rgba(234, 179, 8, 0.35);
+            padding: 6px 12px;
+            border-radius: 999px;
+        }
 
-            body.phone-preview .wrap {
-                max-width: 420px;
-            }
+        .wrap {
+            max-width: 1060px;
+            margin: 24px auto;
+            padding: 0 18px 40px;
+            transition: max-width 0.25s ease;
+        }
 
-            body.phone-preview .quick-grid {
-                grid-template-columns: 1fr;
-            }
+        body.phone-preview .wrap {
+            max-width: 420px;
+        }
 
-            body.phone-preview .area-grid {
-                grid-template-columns: 1fr;
-            }
+        body.phone-preview .quick-grid,
+        body.phone-preview .area-grid,
+        body.phone-preview .analysis-grid {
+            grid-template-columns: 1fr;
+        }
 
-            .card {
-                background: var(--bg-card);
-                border: 1px solid var(--border);
-                border-radius: 16px;
-                padding: 20px;
-                box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
-            }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+        }
 
-            .welcome-title {
-                font-size: 23px;
-                font-weight: 700;
-                margin-bottom: 4px;
-            }
+        .welcome-title {
+            font-size: 23px;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
 
-            .respect-line {
-                color: #86efac;
-                font-size: 14px;
-                font-weight: 600;
-                margin-bottom: 14px;
-            }
+        .respect-line {
+            color: #86efac;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 14px;
+        }
 
-            .quick-grid {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-                gap: 14px;
-            }
+        .quick-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 14px;
+        }
 
-            .quick-btn {
-                background: var(--bg-soft);
-                border: 1px solid var(--border);
-                border-radius: 14px;
-                padding: 16px;
-                color: var(--text-main);
-                text-align: left;
-                cursor: pointer;
-                transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
-            }
+        .quick-btn {
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+            color: var(--text-main);
+            text-align: left;
+            cursor: pointer;
+            transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+        }
 
-            .quick-btn:hover {
-                border-color: rgba(22, 163, 74, 0.85);
-                background: rgba(22, 163, 74, 0.14);
-                transform: translateY(-2px);
-            }
+        .quick-btn:hover {
+            border-color: rgba(22, 163, 74, 0.85);
+            background: rgba(22, 163, 74, 0.14);
+            transform: translateY(-2px);
+        }
 
-            .quick-icon {
-                font-size: 22px;
-                display: block;
-                margin-bottom: 8px;
-            }
+        .quick-icon {
+            font-size: 22px;
+            display: block;
+            margin-bottom: 8px;
+        }
 
-            .quick-name {
-                font-size: 16px;
-                font-weight: 700;
-                display: block;
-                margin-bottom: 4px;
-            }
+        .quick-name {
+            font-size: 16px;
+            font-weight: 700;
+            display: block;
+            margin-bottom: 4px;
+        }
 
-            .quick-desc {
-                font-size: 13px;
-                color: var(--text-muted);
-                display: block;
-            }
+        .quick-desc {
+            font-size: 13px;
+            color: var(--text-muted);
+            display: block;
+        }
 
-            /* जमीन मोजणी मेनू स्क्रीन */
-            .screen {
-                display: none;
-            }
+        .screen {
+            display: none;
+        }
 
-            .screen.active {
-                display: block;
-            }
+        .screen.active {
+            display: block;
+        }
 
-            .top-bar-row {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                gap: 10px;
-                margin-bottom: 14px;
-                flex-wrap: wrap;
-            }
+        .top-bar-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
 
-            .screen-title {
-                font-size: 20px;
-                font-weight: 700;
-                color: #86efac;
-            }
+        .screen-title {
+            font-size: 20px;
+            font-weight: 700;
+            color: #86efac;
+        }
 
-            .back-btn {
-                background: var(--bg-soft);
-                color: var(--text-main);
-                border: 1px solid var(--border);
-                border-radius: 10px;
-                padding: 8px 14px;
-                font-size: 13px;
-                font-weight: 700;
-                cursor: pointer;
-            }
+        .back-btn {
+            background: var(--bg-soft);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+        }
 
-            .controls-row {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-                gap: 10px;
-                margin-bottom: 12px;
-            }
+        .controls-row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
 
-            input {
-                background: var(--bg-main);
-                border: 1px solid var(--border);
-                border-radius: 10px;
-                padding: 10px 12px;
-                color: var(--text-main);
-                font-size: 14px;
-                width: 100%;
-            }
+        input {
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            color: var(--text-main);
+            font-size: 14px;
+            width: 100%;
+        }
 
-            .action-bar {
-                display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-                gap: 10px;
-                margin-bottom: 14px;
-            }
+        .action-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
 
-            .btn {
-                border: none;
-                border-radius: 10px;
-                padding: 11px 14px;
-                font-size: 14px;
-                font-weight: 700;
-                cursor: pointer;
-            }
+        .btn {
+            border: none;
+            border-radius: 10px;
+            padding: 11px 14px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
 
-            .btn-green {
-                background: var(--accent);
-                color: #fff;
-            }
+        .btn-green {
+            background: var(--accent);
+            color: #fff;
+        }
 
-            .btn-green:hover {
-                background: var(--accent-hover);
-            }
+        .btn-green:hover {
+            background: var(--accent-hover);
+        }
 
-            .btn-blue {
-                background: #2563eb;
-                color: #fff;
-            }
+        .btn-blue {
+            background: #2563eb;
+            color: #fff;
+        }
 
-            .btn-muted {
-                background: var(--bg-soft);
-                color: var(--text-main);
-                border: 1px solid var(--border);
-            }
+        .btn-muted {
+            background: var(--bg-soft);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+        }
 
-            #map {
-                width: 100%;
-                height: 360px;
-                border-radius: 14px;
-                border: 1px solid var(--border);
-                z-index: 1;
-            }
+        #map {
+            width: 100%;
+            height: 360px;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            z-index: 1;
+        }
 
-            .place-line {
-                margin-top: 10px;
-                font-size: 13px;
-                color: var(--text-muted);
-            }
+        .place-line {
+            margin-top: 10px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
 
+        .area-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        @media (max-width: 720px) {
             .area-grid {
-                display: grid;
-                grid-template-columns: repeat(4, 1fr);
-                gap: 10px;
-                margin-top: 14px;
+                grid-template-columns: repeat(2, 1fr);
             }
+        }
 
-            @media (max-width: 720px) {
-                .area-grid {
-                    grid-template-columns: repeat(2, 1fr);
-                }
-            }
+        .area-box {
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+        }
 
-            .area-box {
-                background: var(--bg-soft);
-                border: 1px solid var(--border);
-                border-radius: 12px;
-                padding: 12px;
-                text-align: center;
-            }
+        .area-val {
+            font-size: 18px;
+            font-weight: 700;
+            color: #86efac;
+        }
 
-            .area-val {
-                font-size: 18px;
-                font-weight: 700;
-                color: #86efac;
-            }
+        .area-lbl {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
 
-            .area-lbl {
-                font-size: 12px;
-                color: var(--text-muted);
-                margin-top: 2px;
-            }
+        .analysis-panel {
+            margin-top: 16px;
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px;
+        }
 
-            .status-msg {
-                margin-top: 10px;
-                font-size: 13px;
-                color: #86efac;
-                min-height: 18px;
-            }
+        .analysis-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #fde68a;
+            margin-bottom: 10px;
+        }
 
-            .saved-list {
-                margin-top: 16px;
-                display: flex;
-                flex-direction: column;
-                gap: 8px;
-            }
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 10px;
+        }
 
-            .saved-item {
-                background: var(--bg-soft);
-                border: 1px solid var(--border);
-                border-radius: 10px;
-                padding: 10px 14px;
-                font-size: 13px;
-                display: flex;
-                justify-content: space-between;
-                gap: 10px;
-                flex-wrap: wrap;
-            }
-        </style>
-    </head>
-    <body>
-        <header class="header">
-            <div class="header-inner">
-                <div class="brand">
-                    <div class="logo">🌾</div>
-                    <div>
-                        <div class="brand-title">किसान साथी</div>
-                        <div class="brand-sub">शेतकऱ्यांसाठी मुख्य डॅशबोर्ड</div>
-                    </div>
-                </div>
-                <div class="header-actions">
-                    <button class="pill-btn" id="phone-toggle" onclick="togglePhonePreview()">फोन व्ह्यू</button>
-                    <div class="tag">मुख्य पान</div>
+        .analysis-item {
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .analysis-item strong {
+            display: block;
+            color: var(--text-main);
+            font-size: 14px;
+            margin-top: 2px;
+        }
+
+        .status-msg {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #86efac;
+            min-height: 18px;
+        }
+
+        .saved-list {
+            margin-top: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .saved-item {
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 13px;
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        /* साइन इन मोडल */
+        .modal-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.72);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            width: 100%;
+            max-width: 380px;
+        }
+
+        .modal-card h3 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: #86efac;
+        }
+
+        .modal-card p {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-bottom: 12px;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 14px;
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-inner">
+            <div class="brand">
+                <div class="logo">🌾</div>
+                <div>
+                    <div class="brand-title">किसान साथी</div>
+                    <div class="brand-sub">शेतकऱ्यांसाठी मुख्य डॅशबोर्ड</div>
                 </div>
             </div>
-        </header>
+            <div class="header-actions">
+                <button class="pill-btn hidden-auth" id="phone-toggle" type="button">फोन व्ह्यू</button>
+                <button class="pill-btn" id="auth-btn" type="button">साइन इन</button>
+                <div class="tag" id="auth-badge">अतिथी मोड</div>
+            </div>
+        </div>
+    </header>
 
-        <main class="wrap">
-            <!-- मुख्य पान (फक्त वरचा भाग आणि ४ बटणे) -->
-            <section class="screen active card" id="home-screen">
-                <h1 class="welcome-title">नमस्कार शेतकरी</h1>
-                <div class="respect-line">अन्नदात्याच्या कष्टाला मनापासून सलाम.</div>
+    <main class="wrap">
+        <!-- मुख्य पान -->
+        <section class="screen active card" id="home-screen">
+            <h1 class="welcome-title">नमस्कार शेतकरी</h1>
+            <div class="respect-line">अन्नदात्याच्या कष्टाला मनापासून सलाम.</div>
 
-                <div class="quick-grid">
-                    <button class="quick-btn" onclick="openLandSurvey()">
-                        <span class="quick-icon">📐</span>
-                        <span class="quick-name">जमीन मोजणी</span>
-                        <span class="quick-desc">नकाशा, GPS व क्षेत्रफळ मोजणी</span>
-                    </button>
+            <div class="quick-grid">
+                <button class="quick-btn" id="btn-open-survey" type="button">
+                    <span class="quick-icon">📐</span>
+                    <span class="quick-name">जमीन मोजणी</span>
+                    <span class="quick-desc">नकाशा, GPS व क्षेत्रफळ विश्लेषण</span>
+                </button>
 
-                    <button class="quick-btn" onclick="openSimpleInfo('हवामान व सल्ला', 'हवामान व सल्ला विभाग पुढील टप्प्यात पूर्ण केला जाईल.')">
-                        <span class="quick-icon">🌦️</span>
-                        <span class="quick-name">हवामान व सल्ला</span>
-                        <span class="quick-desc">पाऊस, तापमान व कामाची वेळ</span>
-                    </button>
+                <button class="quick-btn" id="btn-weather" type="button">
+                    <span class="quick-icon">🌦️</span>
+                    <span class="quick-name">हवामान व सल्ला</span>
+                    <span class="quick-desc">पाऊस, तापमान व कामाची वेळ</span>
+                </button>
 
-                    <button class="quick-btn" onclick="openSimpleInfo('पीक व रोग मदत', 'पीक व रोग मदत विभाग पुढील टप्प्यात पूर्ण केला जाईल.')">
-                        <span class="quick-icon">🌱</span>
-                        <span class="quick-name">पीक व रोग मदत</span>
-                        <span class="quick-desc">कीड, रोग व खत मार्गदर्शन</span>
-                    </button>
+                <button class="quick-btn" id="btn-crop" type="button">
+                    <span class="quick-icon">🌱</span>
+                    <span class="quick-name">पीक व रोग मदत</span>
+                    <span class="quick-desc">कीड, रोग व खत मार्गदर्शन</span>
+                </button>
 
-                    <button class="quick-btn" onclick="openSimpleInfo('माझ्या नोंदी', 'माझ्या नोंदी विभाग पुढील टप्प्यात पूर्ण केला जाईल.')">
-                        <span class="quick-icon">📒</span>
-                        <span class="quick-name">माझ्या नोंदी</span>
-                        <span class="quick-desc">खर्च व कामाची माहिती</span>
-                    </button>
+                <button class="quick-btn" id="btn-records" type="button">
+                    <span class="quick-icon">📒</span>
+                    <span class="quick-name">माझ्या नोंदी</span>
+                    <span class="quick-desc">खर्च व कामाची माहिती</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- जमीन मोजणी मेनू स्क्रीन -->
+        <section class="screen card" id="survey-screen">
+            <div class="top-bar-row">
+                <h2 class="screen-title">जमीन मोजणी व डेटा विश्लेषण</h2>
+                <button class="back-btn" id="btn-go-home" type="button">← मुख्य पान</button>
+            </div>
+
+            <div class="controls-row">
+                <input type="text" id="gat-number" placeholder="गट नंबर / सर्वे नंबर (उदा. 105)">
+                <input type="text" id="place-input" placeholder="गाव / शिवार (GPS वरून आपोआप येईल)">
+            </div>
+
+            <div class="action-bar">
+                <button class="btn btn-blue" id="btn-locate" type="button">📍 माझे लोकेशन घ्या</button>
+                <button class="btn btn-green" id="btn-add-center" type="button">➕ केंद्र बिंदू जोडा</button>
+                <button class="btn btn-muted" id="btn-undo" type="button">↩️ शेवटचा बिंदू काढा</button>
+                <button class="btn btn-muted" id="btn-clear" type="button">🗑️ सर्व बिंदू पुसा</button>
+            </div>
+
+            <div id="map"></div>
+            <div class="place-line" id="gps-status">
+                नकाशावर क्लिक करून शेताच्या कडेचे किमान ३ बिंदू जोडा किंवा "माझे लोकेशन घ्या" दाबा.
+            </div>
+
+            <div class="area-grid">
+                <div class="area-box">
+                    <div class="area-val" id="out-acres">0.00</div>
+                    <div class="area-lbl">एकर (Acres)</div>
                 </div>
-            </section>
-
-            <!-- जमीन मोजणी मेनू स्क्रीन -->
-            <section class="screen card" id="survey-screen">
-                <div class="top-bar-row">
-                    <h2 class="screen-title">जमीन मोजणी</h2>
-                    <button class="back-btn" onclick="goHome()">← मुख्य पान</button>
+                <div class="area-box">
+                    <div class="area-val" id="out-gunthas">0.0</div>
+                    <div class="area-lbl">गुंठे (Gunthas)</div>
                 </div>
-
-                <div class="controls-row">
-                    <input type="text" id="gat-number" placeholder="गट नंबर / सर्वे नंबर (उदा. 105)">
-                    <input type="text" id="place-input" placeholder="गाव / शिवार (GPS वरून आपोआप येईल)">
+                <div class="area-box">
+                    <div class="area-val" id="out-hectares">0.00</div>
+                    <div class="area-lbl">हेक्टर (Hectares)</div>
                 </div>
-
-                <div class="action-bar">
-                    <button class="btn btn-blue" onclick="locateMe()">📍 माझे लोकेशन घ्या</button>
-                    <button class="btn btn-green" onclick="addCurrentCenterPoint()">➕ सध्याच्या जागेचा बिंदू जोडा</button>
-                    <button class="btn btn-muted" onclick="undoPoint()">↩️ शेवटचा बिंदू काढून टाका</button>
-                    <button class="btn btn-muted" onclick="clearPoints()">🗑️ सर्व बिंदू पुसा</button>
+                <div class="area-box">
+                    <div class="area-val" id="out-sqm">0</div>
+                    <div class="area-lbl">चौ. मीटर (Sq.m)</div>
                 </div>
+            </div>
 
-                <div id="map"></div>
-                <div class="place-line" id="gps-status">
-                    नकाशावर क्लिक करून शेताच्या कडेचे किमान ३ बिंदू जोडा किंवा "माझे लोकेशन घ्या" दाबा.
-                </div>
-
-                <div class="area-grid">
-                    <div class="area-box">
-                        <div class="area-val" id="out-acres">0.00</div>
-                        <div class="area-lbl">एकर (Acres)</div>
+            <!-- जमीन डेटा ॲनालिसिस -->
+            <div class="analysis-panel">
+                <div class="analysis-title">जमीन डेटा विश्लेषण (Land Analytics)</div>
+                <div class="analysis-grid">
+                    <div class="analysis-item">
+                        मोजलेले बिंदू व हद्द
+                        <strong id="ana-points">० बिंदू • ० मी. परिमिती</strong>
                     </div>
-                    <div class="area-box">
-                        <div class="area-val" id="out-gunthas">0.0</div>
-                        <div class="area-lbl">गुंठे (Gunthas)</div>
+                    <div class="analysis-item">
+                        जमिनीचा आकार गुणोत्तर
+                        <strong id="ana-shape">बिंदू जोडा</strong>
                     </div>
-                    <div class="area-box">
-                        <div class="area-val" id="out-hectares">0.00</div>
-                        <div class="area-lbl">हेक्टर (Hectares)</div>
+                    <div class="analysis-item">
+                        अंदाजे कुंपण तार/खांब
+                        <strong id="ana-fence">० मी. हद्द</strong>
                     </div>
-                    <div class="area-box">
-                        <div class="area-val" id="out-sqm">0</div>
-                        <div class="area-lbl">चौ. मीटर (Sq.m)</div>
+                    <div class="analysis-item">
+                        एकूण जतन नोंदी
+                        <strong id="ana-total-saved">० नोंदी</strong>
                     </div>
                 </div>
+            </div>
 
-                <div style="margin-top: 14px;">
-                    <button class="btn btn-green" onclick="saveSurvey()">💾 ही मोजणी सेव्ह करा</button>
-                </div>
+            <div style="margin-top: 14px;">
+                <button class="btn btn-green" id="btn-save-survey" type="button">💾 ही मोजणी सेव्ह करा</button>
+            </div>
 
-                <div class="status-msg" id="survey-msg"></div>
-                <div class="saved-list" id="saved-surveys"></div>
-            </section>
-        </main>
+            <div class="status-msg" id="survey-msg"></div>
+            <div class="saved-list" id="saved-surveys"></div>
+        </section>
+    </main>
 
-        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-        <script>
+    <!-- साइन इन मोडल -->
+    <div class="modal-backdrop" id="auth-modal">
+        <div class="modal-card">
+            <h3>ॲप साइन इन</h3>
+            <p>साइन इन केल्यानंतर फोन व्ह्यू पर्याय उपलब्ध होईल.</p>
+            <input type="text" id="username-input" placeholder="तुमचे नाव किंवा युजरनेम टाका">
+            <div class="modal-actions">
+                <button class="btn btn-green" id="btn-confirm-login" type="button">साइन इन करा</button>
+                <button class="btn btn-muted" id="btn-cancel-login" type="button">रद्द करा</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        (function () {
             let map = null;
             let points = [];
             let markersLayer = null;
             let polygonLayer = null;
             let currentCenter = [19.7515, 75.7139];
+            let isSignedIn = false;
+
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;");
+            }
+
+            function applyAuthState(userName) {
+                isSignedIn = Boolean(userName);
+                const phoneBtn = document.getElementById("phone-toggle");
+                const authBtn = document.getElementById("auth-btn");
+                const authBadge = document.getElementById("auth-badge");
+
+                if (isSignedIn) {
+                    phoneBtn.classList.remove("hidden-auth");
+                    authBtn.innerText = "लॉगआउट";
+                    authBadge.innerText = "साइन इन: " + userName;
+                } else {
+                    phoneBtn.classList.add("hidden-auth");
+                    phoneBtn.classList.remove("active");
+                    document.body.classList.remove("phone-preview");
+                    authBtn.innerText = "साइन इन";
+                    authBadge.innerText = "अतिथी मोड";
+                    if (map) {
+                        setTimeout(() => map.invalidateSize(), 200);
+                    }
+                }
+            }
+
+            async function checkSession() {
+                try {
+                    const res = await fetch("/api/session");
+                    const data = await res.json();
+                    applyAuthState(data.signed_in ? data.username : "");
+                } catch (e) {
+                    applyAuthState("");
+                }
+            }
+
+            function openAuthModal() {
+                if (isSignedIn) {
+                    fetch("/api/logout", { method: "POST" }).then(() => applyAuthState(""));
+                    return;
+                }
+                document.getElementById("auth-modal").classList.add("open");
+                document.getElementById("username-input").focus();
+            }
+
+            function closeAuthModal() {
+                document.getElementById("auth-modal").classList.remove("open");
+            }
+
+            async function submitLogin() {
+                const name = document.getElementById("username-input").value.trim();
+                if (!name) return;
+                const res = await fetch("/api/login", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ username: name })
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    applyAuthState(data.username);
+                    document.getElementById("username-input").value = "";
+                    closeAuthModal();
+                }
+            }
 
             function togglePhonePreview() {
+                if (!isSignedIn) return;
                 document.body.classList.toggle("phone-preview");
                 document.getElementById("phone-toggle").classList.toggle("active");
                 if (map) {
@@ -520,44 +715,38 @@ def index():
                 window.scrollTo({ top: 0, behavior: "smooth" });
             }
 
-            function openSimpleInfo(title, msg) {
-                alert(title + "\n\n" + msg);
-            }
-
             function openLandSurvey() {
                 document.getElementById("home-screen").classList.remove("active");
                 document.getElementById("survey-screen").classList.add("active");
 
-                if (!map) {
+                if (!map && typeof L !== "undefined") {
                     map = L.map("map").setView(currentCenter, 15);
                     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
                         attribution: "Tiles &copy; Esri"
                     }).addTo(map);
 
                     markersLayer = L.layerGroup().addTo(map);
-
-                    map.on("click", function(e) {
+                    map.on("click", function (e) {
                         addPoint(e.latlng.lat, e.latlng.lng);
                     });
                 }
 
-                setTimeout(() => {
-                    map.invalidateSize();
-                    locateMe();
-                }, 150);
-
+                if (map) {
+                    setTimeout(() => map.invalidateSize(), 160);
+                }
+                locateMe();
                 loadSavedSurveys();
             }
 
             function locateMe() {
+                const statusEl = document.getElementById("gps-status");
                 if (!navigator.geolocation) {
-                    document.getElementById("gps-status").innerText = "या डिव्हाइसवर GPS उपलब्ध नाही; नकाशावर थेट बिंदू जोडा.";
+                    statusEl.innerText = "या ब्राउझरमध्ये GPS नाही; नकाशावर क्लिक करून शेताची हद्द जोडा.";
                     return;
                 }
-
-                document.getElementById("gps-status").innerText = "तुमचे लाईव्ह GPS लोकेशन घेत आहे...";
+                statusEl.innerText = "लाईव्ह GPS लोकेशन शोधत आहे...";
                 navigator.geolocation.getCurrentPosition(
-                    function(pos) {
+                    function (pos) {
                         const lat = pos.coords.latitude;
                         const lng = pos.coords.longitude;
                         currentCenter = [lat, lng];
@@ -566,16 +755,18 @@ def index():
                         }
                         fetchPlaceName(lat, lng);
                     },
-                    function() {
-                        document.getElementById("gps-status").innerText = "GPS परवानगी मिळाली नाही—नकाशावर क्लिक करून शेताची हद्द जोडा.";
+                    function () {
+                        statusEl.innerText = "GPS परवानगी मिळाली नाही—नकाशावर क्लिक करून बिंदू जोडा.";
                     },
                     { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
                 );
             }
 
             async function fetchPlaceName(lat, lng) {
+                const statusEl = document.getElementById("gps-status");
                 try {
-                    const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=mr`);
+                    const url = "https://nominatim.openstreetmap.org/reverse?format=json&lat=" + lat + "&lon=" + lng + "&accept-language=mr";
+                    const res = await fetch(url);
                     const data = await res.json();
                     const addr = data.address || {};
                     const place = addr.village || addr.town || addr.suburb || addr.city || addr.county || "";
@@ -584,12 +775,12 @@ def index():
                         if (!placeInput.value.trim()) {
                             placeInput.value = place;
                         }
-                        document.getElementById("gps-status").innerText = `लोकेशन लॉक: ${place} (${lat.toFixed(5)}, ${lng.toFixed(5)}) — शेताच्या कडेचे बिंदू जोडा.`;
+                        statusEl.innerText = "लोकेशन: " + place + " (" + lat.toFixed(5) + ", " + lng.toFixed(5) + ") — बिंदू जोडा.";
                     } else {
-                        document.getElementById("gps-status").innerText = `लोकेशन लॉक: (${lat.toFixed(5)}, ${lng.toFixed(5)}) — शेताच्या कडेचे बिंदू जोडा.`;
+                        statusEl.innerText = "लोकेशन: (" + lat.toFixed(5) + ", " + lng.toFixed(5) + ") — बिंदू जोडा.";
                     }
                 } catch (e) {
-                    document.getElementById("gps-status").innerText = `लोकेशन लॉक: (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+                    statusEl.innerText = "लोकेशन: (" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")";
                 }
             }
 
@@ -614,56 +805,74 @@ def index():
                 redrawPolygonAndCalculate();
             }
 
+            function haversineMeters(p1, p2) {
+                const R = 6371000.0;
+                const dLat = (p2[0] - p1[0]) * Math.PI / 180;
+                const dLon = (p2[1] - p1[1]) * Math.PI / 180;
+                const lat1 = p1[0] * Math.PI / 180;
+                const lat2 = p2[0] * Math.PI / 180;
+                const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+                return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            }
+
+            function computePerimeterMeters(coords) {
+                if (coords.length < 2) return 0;
+                let perim = 0;
+                for (let i = 0; i < coords.length - 1; i++) {
+                    perim += haversineMeters(coords[i], coords[i + 1]);
+                }
+                if (coords.length >= 3) {
+                    perim += haversineMeters(coords[coords.length - 1], coords[0]);
+                }
+                return perim;
+            }
+
             function computePolygonAreaSqMeters(coords) {
                 if (coords.length < 3) return 0;
                 const earthRadius = 6378137.0;
                 let total = 0;
                 const n = coords.length;
-
                 for (let i = 0; i < n; i++) {
                     const [lat1, lon1] = coords[i];
                     const [lat2, lon2] = coords[(i + 1) % n];
-
                     const p1 = lon1 * Math.PI / 180;
                     const p2 = lon2 * Math.PI / 180;
                     const t1 = lat1 * Math.PI / 180;
                     const t2 = lat2 * Math.PI / 180;
-
                     total += (p2 - p1) * (2 + Math.sin(t1) + Math.sin(t2));
                 }
-
                 return Math.abs(total * earthRadius * earthRadius / 2.0);
             }
 
             function redrawPolygonAndCalculate() {
-                if (!map) return;
-
-                markersLayer.clearLayers();
-                if (polygonLayer) {
-                    map.removeLayer(polygonLayer);
-                    polygonLayer = null;
-                }
-
-                points.forEach((pt, idx) => {
-                    L.circleMarker(pt, {
-                        radius: 6,
-                        color: "#ffffff",
-                        weight: 2,
-                        fillColor: "#16a34a",
-                        fillOpacity: 1
-                    }).bindTooltip(`बिंदू ${idx + 1}`).addTo(markersLayer);
-                });
-
-                if (points.length >= 3) {
-                    polygonLayer = L.polygon(points, {
-                        color: "#22c55e",
-                        weight: 3,
-                        fillColor: "#16a34a",
-                        fillOpacity: 0.32
-                    }).addTo(map);
+                if (map && markersLayer) {
+                    markersLayer.clearLayers();
+                    if (polygonLayer) {
+                        map.removeLayer(polygonLayer);
+                        polygonLayer = null;
+                    }
+                    points.forEach((pt, idx) => {
+                        L.circleMarker(pt, {
+                            radius: 6,
+                            color: "#ffffff",
+                            weight: 2,
+                            fillColor: "#16a34a",
+                            fillOpacity: 1
+                        }).bindTooltip("बिंदू " + (idx + 1)).addTo(markersLayer);
+                    });
+                    if (points.length >= 3) {
+                        polygonLayer = L.polygon(points, {
+                            color: "#22c55e",
+                            weight: 3,
+                            fillColor: "#16a34a",
+                            fillOpacity: 0.32
+                        }).addTo(map);
+                    }
                 }
 
                 const sqMeters = computePolygonAreaSqMeters(points);
+                const perimeter = computePerimeterMeters(points);
                 const acres = sqMeters / 4046.8564224;
                 const gunthas = acres * 40.0;
                 const hectares = sqMeters / 10000.0;
@@ -672,12 +881,28 @@ def index():
                 document.getElementById("out-acres").innerText = acres.toFixed(2);
                 document.getElementById("out-gunthas").innerText = gunthas.toFixed(1);
                 document.getElementById("out-hectares").innerText = hectares.toFixed(2);
+
+                document.getElementById("ana-points").innerText = points.length + " बिंदू • " + Math.round(perimeter) + " मी. परिमिती";
+                document.getElementById("ana-fence").innerText = Math.round(perimeter) + " मी. हद्द";
+
+                let shapeText = "बिंदू जोडा";
+                if (points.length === 1 || points.length === 2) {
+                    shapeText = "किमान ३ बिंदू आवश्यक";
+                } else if (points.length === 3) {
+                    shapeText = "त्रिकोणी भूखंड (" + points.length + " कोन)";
+                } else if (points.length === 4) {
+                    shapeText = "चौकोनी/चतुर्भुज भूखंड";
+                } else if (points.length > 4) {
+                    shapeText = "बहुभुज भूखंड (" + points.length + " बिंदू)";
+                }
+                document.getElementById("ana-shape").innerText = shapeText;
             }
 
             async function saveSurvey() {
                 const gat = document.getElementById("gat-number").value.trim() || "नोंद नाही";
                 const place = document.getElementById("place-input").value.trim() || "स्थानिक शिवार";
                 const sqMeters = computePolygonAreaSqMeters(points);
+                const perimeter = computePerimeterMeters(points);
 
                 if (points.length < 3 || sqMeters <= 0) {
                     document.getElementById("survey-msg").innerText = "कृपया नकाशावर किमान ३ बिंदू जोडून क्षेत्रफळ मोजा.";
@@ -694,6 +919,7 @@ def index():
                         gat_number: gat,
                         place_name: place,
                         area_sq_m: Number(sqMeters.toFixed(2)),
+                        perimeter_m: Number(perimeter.toFixed(2)),
                         area_acres: acres,
                         area_gunthas: gunthas,
                         points: points
@@ -709,39 +935,89 @@ def index():
                 try {
                     const res = await fetch("/api/surveys");
                     const data = await res.json();
+                    const surveys = data.surveys || [];
+                    document.getElementById("ana-total-saved").innerText = surveys.length + " नोंदी";
+
                     const container = document.getElementById("saved-surveys");
                     container.innerHTML = "";
-                    (data.surveys || []).forEach(item => {
+                    surveys.forEach(item => {
                         const el = document.createElement("div");
                         el.className = "saved-item";
-                        el.innerHTML = `<span><strong>गट नं. ${escapeHtml(item.gat_number)}</strong> (${escapeHtml(item.place_name)})</span><span><strong>${item.area_acres} एकर</strong> (${item.area_gunthas} गुंठे)</span>`;
+                        el.innerHTML = "<span><strong>गट नं. " + escapeHtml(item.gat_number) + "</strong> (" + escapeHtml(item.place_name) + ")</span>" +
+                            "<span><strong>" + escapeHtml(item.area_acres) + " एकर</strong> (" + escapeHtml(item.area_gunthas) + " गुंठे)</span>";
                         container.appendChild(el);
                     });
                 } catch (e) {}
             }
 
-            function escapeHtml(str) {
-                return String(str)
-                    .replace(/&/g, "&amp;")
-                    .replace(/</g, "&lt;")
-                    .replace(/>/g, "&gt;")
-                    .replace(/"/g, "&quot;");
-            }
-        </script>
-    </body>
-    </html>
-    """
-  return render_template_string(html_template)
+            document.addEventListener("DOMContentLoaded", function () {
+                document.getElementById("btn-open-survey").addEventListener("click", openLandSurvey);
+                document.getElementById("btn-go-home").addEventListener("click", goHome);
+                document.getElementById("phone-toggle").addEventListener("click", togglePhonePreview);
+                document.getElementById("auth-btn").addEventListener("click", openAuthModal);
+                document.getElementById("btn-confirm-login").addEventListener("click", submitLogin);
+                document.getElementById("btn-cancel-login").addEventListener("click", closeAuthModal);
+
+                document.getElementById("btn-locate").addEventListener("click", locateMe);
+                document.getElementById("btn-add-center").addEventListener("click", addCurrentCenterPoint);
+                document.getElementById("btn-undo").addEventListener("click", undoPoint);
+                document.getElementById("btn-clear").addEventListener("click", clearPoints);
+                document.getElementById("btn-save-survey").addEventListener("click", saveSurvey);
+
+                document.getElementById("btn-weather").addEventListener("click", function () {
+                    alert("हवामान व सल्ला विभाग पुढील टप्प्यात जोडला जाईल.");
+                });
+                document.getElementById("btn-crop").addEventListener("click", function () {
+                    alert("पीक व रोग मदत विभाग पुढील टप्प्यात जोडला जाईल.");
+                });
+                document.getElementById("btn-records").addEventListener("click", function () {
+                    alert("माझ्या नोंदी विभाग पुढील टप्प्यात जोडला जाईल.");
+                });
+
+                checkSession();
+            });
+        })();
+    </script>
+</body>
+</html>
+"""
+
+
+@app.route("/")
+def index():
+  return render_template("index.html") if False else HTML_PAGE
+
+
+@app.route("/api/session", methods=["GET"])
+def get_session():
+  username = session.get("username")
+  return jsonify({"signed_in": bool(username), "username": username or ""})
+
+
+@app.route("/api/login", methods=["POST"])
+def login():
+  payload = request.get_json(silent=True) or {}
+  username = str(payload.get("username", "")).strip()[:40]
+  if not username:
+    return jsonify({"message": "नाव आवश्यक आहे."}), 400
+  session["username"] = username
+  return jsonify({"signed_in": True, "username": username})
+
+
+@app.route("/api/logout", methods=["POST"])
+def logout():
+  session.pop("username", None)
+  return jsonify({"signed_in": False})
 
 
 @app.route("/api/surveys", methods=["GET"])
 def get_surveys():
-  conn = sqlite3.connect("agrismart_front.db")
+  conn = sqlite3.connect(DB_PATH)
   conn.row_factory = sqlite3.Row
   cursor = conn.cursor()
   cursor.execute(
-      "SELECT gat_number, place_name, area_sq_m, area_acres, area_gunthas,"
-      " created_at FROM land_surveys ORDER BY id DESC LIMIT 10"
+      "SELECT gat_number, place_name, area_sq_m, perimeter_m, area_acres,"
+      " area_gunthas, created_at FROM land_surveys ORDER BY id DESC LIMIT 10"
   )
   rows = [dict(r) for r in cursor.fetchall()]
   conn.close()
@@ -760,6 +1036,7 @@ def create_survey():
 
   try:
     area_sq_m = float(payload.get("area_sq_m", 0))
+    perimeter_m = float(payload.get("perimeter_m", 0))
     area_acres = float(payload.get("area_acres", 0))
     area_gunthas = float(payload.get("area_gunthas", 0))
   except (TypeError, ValueError):
@@ -768,19 +1045,18 @@ def create_survey():
   if area_sq_m <= 0:
     return jsonify({"message": "मोजलेले क्षेत्रफळ शून्यापेक्षा जास्त असावे."}), 400
 
-  import json
-
-  conn = sqlite3.connect("agrismart_front.db")
+  conn = sqlite3.connect(DB_PATH)
   cursor = conn.cursor()
   cursor.execute(
       """
-        INSERT INTO land_surveys (gat_number, place_name, area_sq_m, area_acres, area_gunthas, points_json)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO land_surveys (gat_number, place_name, area_sq_m, perimeter_m, area_acres, area_gunthas, points_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
     """,
       (
           gat_number,
           place_name,
           area_sq_m,
+          perimeter_m,
           area_acres,
           area_gunthas,
           json.dumps(points),
