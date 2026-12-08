@@ -62,6 +62,10 @@ def index():
                 font-family: 'Noto Sans Devanagari', sans-serif;
             }
 
+            html {
+                scroll-behavior: smooth;
+            }
+
             body {
                 background: linear-gradient(180deg, #0b111a 0%, var(--bg-main) 100%);
                 color: var(--text-main);
@@ -142,21 +146,23 @@ def index():
             }
 
             .welcome-title {
-                font-size: 22px;
+                font-size: 23px;
                 font-weight: 700;
-                margin-bottom: 6px;
+                margin-bottom: 4px;
             }
 
-            .welcome-text {
-                color: var(--text-muted);
-                font-size: 15px;
+            .respect-line {
+                color: #86efac;
+                font-size: 14px;
+                font-weight: 600;
+                margin-bottom: 12px;
             }
 
             .quick-grid {
                 display: grid;
                 grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
                 gap: 14px;
-                margin-top: 16px;
+                margin-top: 10px;
             }
 
             .quick-btn {
@@ -167,12 +173,13 @@ def index():
                 color: var(--text-main);
                 text-align: left;
                 cursor: pointer;
-                transition: border-color 0.2s ease, transform 0.15s ease;
+                transition: border-color 0.25s ease, transform 0.25s ease, background 0.25s ease;
             }
 
-            .quick-btn:hover {
-                border-color: rgba(22, 163, 74, 0.7);
-                transform: translateY(-1px);
+            .quick-btn:hover, .quick-btn.active {
+                border-color: rgba(22, 163, 74, 0.85);
+                background: rgba(22, 163, 74, 0.14);
+                transform: translateY(-2px);
             }
 
             .quick-icon {
@@ -201,12 +208,49 @@ def index():
                 color: #86efac;
             }
 
-            .guide-box {
+            .module-box {
                 background: var(--bg-soft);
                 border-left: 4px solid var(--accent);
-                border-radius: 10px;
-                padding: 14px 16px;
+                border-radius: 12px;
+                padding: 16px;
                 font-size: 15px;
+                opacity: 1;
+                transform: translateY(0);
+                transition: opacity 0.35s ease, transform 0.35s ease;
+            }
+
+            .module-box.transitioning {
+                opacity: 0.15;
+                transform: translateY(8px);
+            }
+
+            .module-meta {
+                margin-top: 10px;
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+                gap: 10px;
+            }
+
+            .mini-pill {
+                background: var(--bg-main);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 10px 12px;
+                font-size: 13px;
+                color: var(--text-muted);
+            }
+
+            .mini-pill strong {
+                display: block;
+                color: var(--text-main);
+                font-size: 14px;
+                margin-top: 2px;
+            }
+
+            .moved-hint {
+                margin-top: 14px;
+                font-size: 13px;
+                color: var(--text-muted);
             }
 
             .note-form {
@@ -287,50 +331,58 @@ def index():
         </header>
 
         <main class="wrap">
-            <!-- १. स्वागत आणि सोपी सुरुवात -->
+            <!-- १. स्वागत आणि ४ सोपी मुख्य बटणे -->
             <section class="card">
-                <h1 class="welcome-title">नमस्कार शेतकरी बांधवांनो</h1>
-                <p class="welcome-text">
-                    ॲप वापरण्याचा सराव नसला तरी काळजी करू नका. खालीलपैकी कोणत्याही एका सोप्या पर्यायावर क्लिक करा—पुढची पायरी तुम्हाला लगेच दिसेल.
-                </p>
+                <h1 class="welcome-title">नमस्कार शेतकरी</h1>
+                <div class="respect-line">अन्नदात्याच्या कष्टाला मनापासून सलाम.</div>
 
                 <div class="quick-grid">
-                    <button class="quick-btn" onclick="selectGuide('land')">
+                    <button class="quick-btn active" id="btn-land" onclick="openModule('land', 'btn-land')">
                         <span class="quick-icon">📐</span>
-                        <span class="quick-name">माझी जमीन व मोजणी</span>
-                        <span class="quick-desc">शेताची माहिती व मोजणी सोप्या पद्धतीने</span>
+                        <span class="quick-name">जमीन मोजणी</span>
+                        <span class="quick-desc">गट नंबर व क्षेत्रफळ माहिती</span>
                     </button>
 
-                    <button class="quick-btn" onclick="selectGuide('weather')">
+                    <button class="quick-btn" id="btn-weather" onclick="openModule('weather', 'btn-weather')">
                         <span class="quick-icon">🌦️</span>
-                        <span class="quick-name">आजचे हवामान व सल्ला</span>
-                        <span class="quick-desc">पाऊस, तापमान आणि कामाचे नियोजन</span>
+                        <span class="quick-name">हवामान व सल्ला</span>
+                        <span class="quick-desc">पाऊस, तापमान व कामाची वेळ</span>
                     </button>
 
-                    <button class="quick-btn" onclick="selectGuide('crop')">
+                    <button class="quick-btn" id="btn-crop" onclick="openModule('crop', 'btn-crop')">
                         <span class="quick-icon">🌱</span>
                         <span class="quick-name">पीक व रोग मदत</span>
-                        <span class="quick-desc">रोग, कीड आणि खत माहिती सोप्या भाषेत</span>
+                        <span class="quick-desc">कीड, रोग व खत मार्गदर्शन</span>
                     </button>
 
-                    <button class="quick-btn" onclick="selectGuide('records')">
+                    <button class="quick-btn" id="btn-records" onclick="openModule('records', 'btn-records')">
                         <span class="quick-icon">📒</span>
-                        <span class="quick-name">माझ्या नोंदी व खर्च</span>
-                        <span class="quick-desc">कामाची व खर्चाची छोटी नोंद सुरक्षित ठेवा</span>
+                        <span class="quick-name">माझ्या नोंदी</span>
+                        <span class="quick-desc">खर्च व कामाची सुरक्षित नोंद</span>
                     </button>
                 </div>
             </section>
 
-            <!-- २. थेट मार्गदर्शक पट्टी -->
-            <section class="card">
-                <div class="section-head">पुढे काय करायचे? (सोपे मार्गदर्शन)</div>
-                <div class="guide-box" id="guide-box">
-                    सुरुवात करण्यासाठी वरील चारपैकी कोणत्याही एका बटणावर क्लिक करा. प्रत्येक पायरी सोप्या शब्दांत समजावून सांगितली जाईल.
+            <!-- २. निवडलेल्या भागाचा स्वतंत्र आणि हळूहळू बदलणारा बॉक्स -->
+            <section class="card" id="module-section">
+                <div class="section-head" id="module-heading">जमीन मोजणी — विभाग बॉक्स</div>
+                <div class="module-box" id="module-box">
+                    <div id="module-summary">
+                        शेताच्या मोजणीचा हा मुख्य बॉक्स आहे. पुढील टप्प्यात येथे गट नंबर, नकाशा आणि एकर/गुंठे मोजणी सोप्या पद्धतीने जोडली जाईल.
+                    </div>
+                    <div class="module-meta" id="module-meta">
+                        <div class="mini-pill">भाग क्रमांक<strong>०१ • जमीन मोजणी</strong></div>
+                        <div class="mini-pill">मोजणी पद्धत<strong>सोपी व स्पष्ट पायरी</strong></div>
+                        <div class="mini-pill">स्थिती<strong>पुढील टप्प्यासाठी तयार</strong></div>
+                    </div>
                 </div>
+                <p class="moved-hint">
+                    ॲप वापरण्याचा सराव नसला तरी काळजी करू नका. खालीलपैकी कोणत्याही एका सोप्या पर्यायावर क्लिक करा—पुढची पायरी तुम्हाला लगेच दिसेल.
+                </p>
             </section>
 
             <!-- ३. हलकी आणि सुरक्षित नोंद -->
-            <section class="card">
+            <section class="card" id="notes-section">
                 <div class="section-head">लहानशी नोंद ठेवा (कमी स्टोरेजमध्ये सुरक्षित)</div>
                 <form class="note-form" onsubmit="saveNote(event)">
                     <select id="note-category">
@@ -348,15 +400,84 @@ def index():
         </main>
 
         <script>
-            const guides = {
-                land: "पायरी १: तुमच्या शेताचा गट नंबर किंवा हद्द लक्षात घ्या. पुढील टप्प्यात आपण नकाशा आणि मोजणीचा भाग सोप्या बटणांसह येथे जोडणार आहोत.",
-                weather: "पायरी १: शेतातील कोणतेही काम करण्यापूर्वी आजचे तापमान, वारा आणि पावसाची शक्यता पाहणे फायद्याचे ठरते.",
-                crop: "पायरी १: पानांवर किंवा पिकावर वेगळे डाग किंवा किडी दिसल्यास काय करायचे याचे सोपे टप्पे आपण या विभागात मांडणार आहोत.",
-                records: "पायरी १: खत, बियाणे किंवा मजुरीचा छोटासा तपशील खाली लिहून जतन करता येतो—त्यामुळे वर्षअखेरीस हिशोब सोपा होतो."
+            const modules = {
+                land: {
+                    heading: "जमीन मोजणी — विभाग बॉक्स",
+                    summary: "शेताच्या मोजणीचा हा मुख्य बॉक्स आहे. पुढील टप्प्यात येथे गट नंबर, नकाशा आणि एकर/गुंठे मोजणी सोप्या पद्धतीने जोडली जाईल.",
+                    meta: [
+                        ["भाग क्रमांक", "०१ • जमीन मोजणी"],
+                        ["मोजणी पद्धत", "सोपी व स्पष्ट पायरी"],
+                        ["स्थिती", "पुढील टप्प्यासाठी तयार"]
+                    ],
+                    category: "जमीन",
+                    scrollToNotes: false
+                },
+                weather: {
+                    heading: "हवामान व सल्ला — विभाग बॉक्स",
+                    summary: "हवामान व सल्ला बॉक्स उघडला आहे. शेतातील काम करण्यापूर्वी तापमान, वारा आणि पावसाची शक्यता पाहून योग्य वेळ ठरवता येईल.",
+                    meta: [
+                        ["भाग क्रमांक", "०२ • हवामान व सल्ला"],
+                        ["मुख्य लक्ष", "पाऊस, वारा व तापमान"],
+                        ["स्थिती", "सल्ला मॉड्यूलसाठी तयार"]
+                    ],
+                    category: "हवामान",
+                    scrollToNotes: false
+                },
+                crop: {
+                    heading: "पीक व रोग मदत — विभाग बॉक्स",
+                    summary: "पीक व रोग मदत बॉक्स उघडला आहे. पिकावरील डाग, किडी आणि खतांची माहिती सोप्या भाषेत टप्प्याटप्प्याने येथे जोडली जाईल.",
+                    meta: [
+                        ["भाग क्रमांक", "०३ • पीक व रोग मदत"],
+                        ["मुख्य लक्ष", "रोग, कीड व खत माहिती"],
+                        ["स्थिती", "पीक मार्गदर्शनासाठी तयार"]
+                    ],
+                    category: "पीक",
+                    scrollToNotes: false
+                },
+                records: {
+                    heading: "माझ्या नोंदी — विभाग बॉक्स",
+                    summary: "माझ्या नोंदी बॉक्स उघडला आहे. खत, बियाणे, मजुरी किंवा कामाचा छोटा तपशील खालील नोंदीमध्ये कमी स्टोरेजमध्ये सुरक्षित जतन करता येतो.",
+                    meta: [
+                        ["भाग क्रमांक", "०४ • माझ्या नोंदी"],
+                        ["स्टोरेज", "हलका SQLite डेटाबेस"],
+                        ["स्थिती", "खालील नोंदीशी जोडलेले"]
+                    ],
+                    category: "खर्च",
+                    scrollToNotes: true
+                }
             };
 
-            function selectGuide(key) {
-                document.getElementById("guide-box").innerText = guides[key];
+            function openModule(key, btnId) {
+                document.querySelectorAll(".quick-btn").forEach(btn => btn.classList.remove("active"));
+                const activeBtn = document.getElementById(btnId);
+                if (activeBtn) activeBtn.classList.add("active");
+
+                const item = modules[key];
+                if (!item) return;
+
+                const box = document.getElementById("module-box");
+                const section = document.getElementById("module-section");
+
+                box.classList.add("transitioning");
+                setTimeout(() => {
+                    document.getElementById("module-heading").innerText = item.heading;
+                    document.getElementById("module-summary").innerText = item.summary;
+                    document.getElementById("module-meta").innerHTML = item.meta
+                        .map(([k, v]) => `<div class="mini-pill">${escapeHtml(k)}<strong>${escapeHtml(v)}</strong></div>`)
+                        .join("");
+
+                    const catSelect = document.getElementById("note-category");
+                    if (catSelect && item.category) {
+                        catSelect.value = item.category;
+                    }
+
+                    box.classList.remove("transitioning");
+                }, 140);
+
+                const targetEl = item.scrollToNotes ? document.getElementById("notes-section") : section;
+                if (targetEl) {
+                    targetEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                }
             }
 
             async function loadNotes() {
