@@ -1,7 +1,7 @@
 import json
 import os
 import sqlite3
-from flask import Flask, jsonify, render_template, request, session
+from flask import Flask, jsonify, request, session
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get(
@@ -438,7 +438,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             flex-wrap: wrap;
         }
 
-        /* साइन इन मोडल */
         .modal-backdrop {
             display: none;
             position: fixed;
@@ -501,7 +500,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </header>
 
     <main class="wrap">
-        <!-- मुख्य पान -->
         <section class="screen active card" id="home-screen">
             <h1 class="welcome-title">नमस्कार शेतकरी</h1>
             <div class="respect-line">अन्नदात्याच्या कष्टाला मनापासून सलाम.</div>
@@ -510,7 +508,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 <button class="quick-btn" id="btn-open-survey" type="button">
                     <span class="quick-icon">📐</span>
                     <span class="quick-name">जमीन मोजणी</span>
-                    <span class="quick-desc">नकाशा, GPS व क्षेत्रफळ विश्लेषण</span>
+                    <span class="quick-desc">नकाशा, लोकेशन व क्षेत्रफळ</span>
                 </button>
 
                 <button class="quick-btn" id="btn-weather" type="button">
@@ -533,74 +531,72 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
         </section>
 
-        <!-- जमीन मोजणी मेनू स्क्रीन -->
         <section class="screen card" id="survey-screen">
             <div class="top-bar-row">
-                <h2 class="screen-title">जमीन मोजणी व डेटा विश्लेषण</h2>
+                <h2 class="screen-title">जमीन मोजणी</h2>
                 <button class="back-btn" id="btn-go-home" type="button">← मुख्य पान</button>
             </div>
 
             <div class="controls-row">
-                <input type="text" id="gat-number" placeholder="गट नंबर / सर्वे नंबर (उदा. 105)">
-                <input type="text" id="place-input" placeholder="गाव / शिवार (GPS वरून आपोआप येईल)">
+                <input type="text" id="gat-number" placeholder="गट नंबर / सर्वे नंबर">
+                <input type="text" id="place-input" placeholder="गाव / शिवार">
             </div>
 
             <div class="action-bar">
-                <button class="btn btn-blue" id="btn-locate" type="button">📍 माझे लोकेशन घ्या</button>
-                <button class="btn btn-green" id="btn-add-center" type="button">➕ केंद्र बिंदू जोडा</button>
-                <button class="btn btn-muted" id="btn-undo" type="button">↩️ शेवटचा बिंदू काढा</button>
-                <button class="btn btn-muted" id="btn-clear" type="button">🗑️ सर्व बिंदू पुसा</button>
+                <button class="btn btn-blue" id="btn-locate" type="button">📍 लोकेशन</button>
+                <button class="btn btn-green" id="btn-add-center" type="button">➕ बिंदू जोडा</button>
+                <button class="btn btn-muted" id="btn-undo" type="button">↩️ मागील बिंदू</button>
+                <button class="btn btn-muted" id="btn-clear" type="button">🗑️ पुसा</button>
             </div>
 
             <div id="map"></div>
             <div class="place-line" id="gps-status">
-                नकाशावर क्लिक करून शेताच्या कडेचे किमान ३ बिंदू जोडा किंवा "माझे लोकेशन घ्या" दाबा.
+                नकाशावर बिंदू जोडून मोजणी सुरू करा.
             </div>
 
             <div class="area-grid">
                 <div class="area-box">
                     <div class="area-val" id="out-acres">0.00</div>
-                    <div class="area-lbl">एकर (Acres)</div>
+                    <div class="area-lbl">एकर</div>
                 </div>
                 <div class="area-box">
                     <div class="area-val" id="out-gunthas">0.0</div>
-                    <div class="area-lbl">गुंठे (Gunthas)</div>
+                    <div class="area-lbl">गुंठे</div>
                 </div>
                 <div class="area-box">
                     <div class="area-val" id="out-hectares">0.00</div>
-                    <div class="area-lbl">हेक्टर (Hectares)</div>
+                    <div class="area-lbl">हेक्टर</div>
                 </div>
                 <div class="area-box">
                     <div class="area-val" id="out-sqm">0</div>
-                    <div class="area-lbl">चौ. मीटर (Sq.m)</div>
+                    <div class="area-lbl">चौ. मीटर</div>
                 </div>
             </div>
 
-            <!-- जमीन डेटा ॲनालिसिस -->
             <div class="analysis-panel">
-                <div class="analysis-title">जमीन डेटा विश्लेषण (Land Analytics)</div>
+                <div class="analysis-title">मोजणी तपशील</div>
                 <div class="analysis-grid">
                     <div class="analysis-item">
-                        मोजलेले बिंदू व हद्द
-                        <strong id="ana-points">० बिंदू • ० मी. परिमिती</strong>
+                        बिंदू व परिमिती
+                        <strong id="ana-points">० बिंदू • ० मी.</strong>
                     </div>
                     <div class="analysis-item">
-                        जमिनीचा आकार गुणोत्तर
-                        <strong id="ana-shape">बिंदू जोडा</strong>
+                        आकार
+                        <strong id="ana-shape">—</strong>
                     </div>
                     <div class="analysis-item">
-                        अंदाजे कुंपण तार/खांब
-                        <strong id="ana-fence">० मी. हद्द</strong>
+                        हद्द लांबी
+                        <strong id="ana-fence">० मी.</strong>
                     </div>
                     <div class="analysis-item">
-                        एकूण जतन नोंदी
+                        जतन नोंदी
                         <strong id="ana-total-saved">० नोंदी</strong>
                     </div>
                 </div>
             </div>
 
             <div style="margin-top: 14px;">
-                <button class="btn btn-green" id="btn-save-survey" type="button">💾 ही मोजणी सेव्ह करा</button>
+                <button class="btn btn-green" id="btn-save-survey" type="button">💾 जतन करा</button>
             </div>
 
             <div class="status-msg" id="survey-msg"></div>
@@ -608,14 +604,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
         </section>
     </main>
 
-    <!-- साइन इन मोडल -->
     <div class="modal-backdrop" id="auth-modal">
         <div class="modal-card">
-            <h3>ॲप साइन इन</h3>
-            <p>साइन इन केल्यानंतर फोन व्ह्यू पर्याय उपलब्ध होईल.</p>
-            <input type="text" id="username-input" placeholder="तुमचे नाव किंवा युजरनेम टाका">
+            <h3>साइन इन</h3>
+            <p>साइन इन केल्यानंतर फोन व्ह्यू पर्याय दिसेल.</p>
+            <input type="text" id="username-input" placeholder="नाव टाका">
             <div class="modal-actions">
-                <button class="btn btn-green" id="btn-confirm-login" type="button">साइन इन करा</button>
+                <button class="btn btn-green" id="btn-confirm-login" type="button">साइन इन</button>
                 <button class="btn btn-muted" id="btn-cancel-login" type="button">रद्द करा</button>
             </div>
         </div>
@@ -741,10 +736,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
             function locateMe() {
                 const statusEl = document.getElementById("gps-status");
                 if (!navigator.geolocation) {
-                    statusEl.innerText = "या ब्राउझरमध्ये GPS नाही; नकाशावर क्लिक करून शेताची हद्द जोडा.";
+                    statusEl.innerText = "नकाशावर बिंदू जोडून मोजणी सुरू करा.";
                     return;
                 }
-                statusEl.innerText = "लाईव्ह GPS लोकेशन शोधत आहे...";
+                statusEl.innerText = "लोकेशन घेत आहे...";
                 navigator.geolocation.getCurrentPosition(
                     function (pos) {
                         const lat = pos.coords.latitude;
@@ -756,7 +751,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                         fetchPlaceName(lat, lng);
                     },
                     function () {
-                        statusEl.innerText = "GPS परवानगी मिळाली नाही—नकाशावर क्लिक करून बिंदू जोडा.";
+                        statusEl.innerText = "नकाशावर क्लिक करून बिंदू जोडा.";
                     },
                     { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
                 );
@@ -775,12 +770,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
                         if (!placeInput.value.trim()) {
                             placeInput.value = place;
                         }
-                        statusEl.innerText = "लोकेशन: " + place + " (" + lat.toFixed(5) + ", " + lng.toFixed(5) + ") — बिंदू जोडा.";
+                        statusEl.innerText = place + " (" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")";
                     } else {
-                        statusEl.innerText = "लोकेशन: (" + lat.toFixed(5) + ", " + lng.toFixed(5) + ") — बिंदू जोडा.";
+                        statusEl.innerText = "(" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")";
                     }
                 } catch (e) {
-                    statusEl.innerText = "लोकेशन: (" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")";
+                    statusEl.innerText = "(" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")";
                 }
             }
 
@@ -882,30 +877,28 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 document.getElementById("out-gunthas").innerText = gunthas.toFixed(1);
                 document.getElementById("out-hectares").innerText = hectares.toFixed(2);
 
-                document.getElementById("ana-points").innerText = points.length + " बिंदू • " + Math.round(perimeter) + " मी. परिमिती";
-                document.getElementById("ana-fence").innerText = Math.round(perimeter) + " मी. हद्द";
+                document.getElementById("ana-points").innerText = points.length + " बिंदू • " + Math.round(perimeter) + " मी.";
+                document.getElementById("ana-fence").innerText = Math.round(perimeter) + " मी.";
 
-                let shapeText = "बिंदू जोडा";
-                if (points.length === 1 || points.length === 2) {
-                    shapeText = "किमान ३ बिंदू आवश्यक";
-                } else if (points.length === 3) {
-                    shapeText = "त्रिकोणी भूखंड (" + points.length + " कोन)";
+                let shapeText = "—";
+                if (points.length === 3) {
+                    shapeText = "त्रिकोणी";
                 } else if (points.length === 4) {
-                    shapeText = "चौकोनी/चतुर्भुज भूखंड";
+                    shapeText = "चौकोनी";
                 } else if (points.length > 4) {
-                    shapeText = "बहुभुज भूखंड (" + points.length + " बिंदू)";
+                    shapeText = points.length + " कोन";
                 }
                 document.getElementById("ana-shape").innerText = shapeText;
             }
 
             async function saveSurvey() {
-                const gat = document.getElementById("gat-number").value.trim() || "नोंद नाही";
-                const place = document.getElementById("place-input").value.trim() || "स्थानिक शिवार";
+                const gat = document.getElementById("gat-number").value.trim() || "—";
+                const place = document.getElementById("place-input").value.trim() || "—";
                 const sqMeters = computePolygonAreaSqMeters(points);
                 const perimeter = computePerimeterMeters(points);
 
                 if (points.length < 3 || sqMeters <= 0) {
-                    document.getElementById("survey-msg").innerText = "कृपया नकाशावर किमान ३ बिंदू जोडून क्षेत्रफळ मोजा.";
+                    document.getElementById("survey-msg").innerText = "किमान ३ बिंदू जोडा.";
                     return;
                 }
 
@@ -927,7 +920,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 });
 
                 const data = await res.json();
-                document.getElementById("survey-msg").innerText = data.message || "मोजणी जतन झाली.";
+                document.getElementById("survey-msg").innerText = data.message || "जतन झाले.";
                 loadSavedSurveys();
             }
 
@@ -943,7 +936,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     surveys.forEach(item => {
                         const el = document.createElement("div");
                         el.className = "saved-item";
-                        el.innerHTML = "<span><strong>गट नं. " + escapeHtml(item.gat_number) + "</strong> (" + escapeHtml(item.place_name) + ")</span>" +
+                        el.innerHTML = "<span><strong>" + escapeHtml(item.gat_number) + "</strong> (" + escapeHtml(item.place_name) + ")</span>" +
                             "<span><strong>" + escapeHtml(item.area_acres) + " एकर</strong> (" + escapeHtml(item.area_gunthas) + " गुंठे)</span>";
                         container.appendChild(el);
                     });
@@ -985,7 +978,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
 @app.route("/")
 def index():
-  return render_template("index.html") if False else HTML_PAGE
+  return HTML_PAGE
 
 
 @app.route("/api/session", methods=["GET"])
@@ -1027,8 +1020,8 @@ def get_surveys():
 @app.route("/api/surveys", methods=["POST"])
 def create_survey():
   payload = request.get_json(silent=True) or {}
-  gat_number = str(payload.get("gat_number", "")).strip()[:40] or "नोंद नाही"
-  place_name = str(payload.get("place_name", "")).strip()[:80] or "स्थानिक शिवार"
+  gat_number = str(payload.get("gat_number", "")).strip()[:40] or "—"
+  place_name = str(payload.get("place_name", "")).strip()[:80] or "—"
   points = payload.get("points")
 
   if not isinstance(points, list) or len(points) < 3:
@@ -1040,10 +1033,10 @@ def create_survey():
     area_acres = float(payload.get("area_acres", 0))
     area_gunthas = float(payload.get("area_gunthas", 0))
   except (TypeError, ValueError):
-    return jsonify({"message": "क्षेत्रफळाची माहिती अवैध आहे."}), 400
+    return jsonify({"message": "माहिती अवैध आहे."}), 400
 
   if area_sq_m <= 0:
-    return jsonify({"message": "मोजलेले क्षेत्रफळ शून्यापेक्षा जास्त असावे."}), 400
+    return jsonify({"message": "क्षेत्रफळ शून्यापेक्षा जास्त असावे."}), 400
 
   conn = sqlite3.connect(DB_PATH)
   cursor = conn.cursor()
@@ -1065,10 +1058,7 @@ def create_survey():
   conn.commit()
   conn.close()
 
-  return (
-      jsonify({"message": f"गट नं. {gat_number} ची मोजणी सेव्ह झाली."}),
-      201,
-  )
+  return jsonify({"message": "मोजणी जतन झाली."}), 201
 
 
 if __name__ == "__main__":
