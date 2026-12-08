@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from flask import Flask, jsonify, render_template_string, request
+from flask import Flask, jsonify, render_template_string
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "change-this-in-production")
@@ -10,11 +10,10 @@ def init_db():
   conn = sqlite3.connect("agrismart_front.db")
   cursor = conn.cursor()
   cursor.execute("""
-        CREATE TABLE IF NOT EXISTS quick_notes (
+        CREATE TABLE IF NOT EXISTS app_state (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            category TEXT NOT NULL,
-            note_text TEXT NOT NULL,
-            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+            last_module TEXT NOT NULL,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
   conn.commit()
@@ -50,8 +49,6 @@ def index():
                 --text-main: #f8fafc;
                 --text-muted: #9fb0c7;
                 --accent: #16a34a;
-                --accent-hover: #15803d;
-                --gold: #eab308;
                 --border: rgba(159, 176, 199, 0.16);
             }
 
@@ -252,68 +249,6 @@ def index():
                 font-size: 13px;
                 color: var(--text-muted);
             }
-
-            .note-form {
-                display: grid;
-                grid-template-columns: 1fr;
-                gap: 12px;
-                margin-top: 12px;
-            }
-
-            @media (min-width: 700px) {
-                .note-form {
-                    grid-template-columns: 180px 1fr auto;
-                }
-            }
-
-            select, input {
-                background: var(--bg-main);
-                border: 1px solid var(--border);
-                border-radius: 10px;
-                padding: 11px 12px;
-                color: var(--text-main);
-                font-size: 14px;
-            }
-
-            .save-btn {
-                background: var(--accent);
-                color: #ffffff;
-                border: none;
-                border-radius: 10px;
-                padding: 11px 18px;
-                font-size: 14px;
-                font-weight: 700;
-                cursor: pointer;
-            }
-
-            .save-btn:hover {
-                background: var(--accent-hover);
-            }
-
-            .notes-list {
-                margin-top: 14px;
-                display: flex;
-                flex-direction: column;
-                gap: 8px;
-            }
-
-            .note-item {
-                background: var(--bg-soft);
-                border: 1px solid var(--border);
-                border-radius: 10px;
-                padding: 10px 14px;
-                font-size: 14px;
-                display: flex;
-                justify-content: space-between;
-                gap: 10px;
-            }
-
-            .msg {
-                margin-top: 8px;
-                font-size: 13px;
-                color: #86efac;
-                min-height: 18px;
-            }
         </style>
     </head>
     <body>
@@ -331,7 +266,6 @@ def index():
         </header>
 
         <main class="wrap">
-            <!-- १. स्वागत आणि ४ सोपी मुख्य बटणे -->
             <section class="card">
                 <h1 class="welcome-title">नमस्कार शेतकरी</h1>
                 <div class="respect-line">अन्नदात्याच्या कष्टाला मनापासून सलाम.</div>
@@ -358,17 +292,16 @@ def index():
                     <button class="quick-btn" id="btn-records" onclick="openModule('records', 'btn-records')">
                         <span class="quick-icon">📒</span>
                         <span class="quick-name">माझ्या नोंदी</span>
-                        <span class="quick-desc">खर्च व कामाची सुरक्षित नोंद</span>
+                        <span class="quick-desc">खर्च व कामाची माहिती</span>
                     </button>
                 </div>
             </section>
 
-            <!-- २. निवडलेल्या भागाचा स्वतंत्र आणि हळूहळू बदलणारा बॉक्स -->
             <section class="card" id="module-section">
                 <div class="section-head" id="module-heading">जमीन मोजणी — विभाग बॉक्स</div>
                 <div class="module-box" id="module-box">
                     <div id="module-summary">
-                        शेताच्या मोजणीचा हा मुख्य बॉक्स आहे. पुढील टप्प्यात येथे गट नंबर, नकाशा आणि एकर/गुंठे मोजणी सोप्या पद्धतीने जोडली जाईल.
+                        शेताच्या मोजणीचा हा मुख्य बॉक्स आहे. पुढील टप्प्यात येथे गट नंबर, नकाशा आणि क्षेत्रफळाची सोपी मोजणी जोडली जाईल.
                     </div>
                     <div class="module-meta" id="module-meta">
                         <div class="mini-pill">भाग क्रमांक<strong>०१ • जमीन मोजणी</strong></div>
@@ -380,37 +313,18 @@ def index():
                     ॲप वापरण्याचा सराव नसला तरी काळजी करू नका. खालीलपैकी कोणत्याही एका सोप्या पर्यायावर क्लिक करा—पुढची पायरी तुम्हाला लगेच दिसेल.
                 </p>
             </section>
-
-            <!-- ३. हलकी आणि सुरक्षित नोंद -->
-            <section class="card" id="notes-section">
-                <div class="section-head">लहानशी नोंद ठेवा (कमी स्टोरेजमध्ये सुरक्षित)</div>
-                <form class="note-form" onsubmit="saveNote(event)">
-                    <select id="note-category">
-                        <option value="जमीन">जमीन</option>
-                        <option value="हवामान">हवामान</option>
-                        <option value="पीक">पीक</option>
-                        <option value="खर्च">खर्च</option>
-                    </select>
-                    <input type="text" id="note-text" maxlength="160" placeholder="उदा. आज फवारणीची नोंद किंवा खताची माहिती..." required>
-                    <button type="submit" class="save-btn">नोंद जतन करा</button>
-                </form>
-                <div class="msg" id="note-msg"></div>
-                <div class="notes-list" id="notes-list"></div>
-            </section>
         </main>
 
         <script>
             const modules = {
                 land: {
                     heading: "जमीन मोजणी — विभाग बॉक्स",
-                    summary: "शेताच्या मोजणीचा हा मुख्य बॉक्स आहे. पुढील टप्प्यात येथे गट नंबर, नकाशा आणि एकर/गुंठे मोजणी सोप्या पद्धतीने जोडली जाईल.",
+                    summary: "शेताच्या मोजणीचा हा मुख्य बॉक्स आहे. पुढील टप्प्यात येथे गट नंबर, नकाशा आणि क्षेत्रफळाची सोपी मोजणी जोडली जाईल.",
                     meta: [
                         ["भाग क्रमांक", "०१ • जमीन मोजणी"],
                         ["मोजणी पद्धत", "सोपी व स्पष्ट पायरी"],
                         ["स्थिती", "पुढील टप्प्यासाठी तयार"]
-                    ],
-                    category: "जमीन",
-                    scrollToNotes: false
+                    ]
                 },
                 weather: {
                     heading: "हवामान व सल्ला — विभाग बॉक्स",
@@ -419,9 +333,7 @@ def index():
                         ["भाग क्रमांक", "०२ • हवामान व सल्ला"],
                         ["मुख्य लक्ष", "पाऊस, वारा व तापमान"],
                         ["स्थिती", "सल्ला मॉड्यूलसाठी तयार"]
-                    ],
-                    category: "हवामान",
-                    scrollToNotes: false
+                    ]
                 },
                 crop: {
                     heading: "पीक व रोग मदत — विभाग बॉक्स",
@@ -430,22 +342,26 @@ def index():
                         ["भाग क्रमांक", "०३ • पीक व रोग मदत"],
                         ["मुख्य लक्ष", "रोग, कीड व खत माहिती"],
                         ["स्थिती", "पीक मार्गदर्शनासाठी तयार"]
-                    ],
-                    category: "पीक",
-                    scrollToNotes: false
+                    ]
                 },
                 records: {
                     heading: "माझ्या नोंदी — विभाग बॉक्स",
-                    summary: "माझ्या नोंदी बॉक्स उघडला आहे. खत, बियाणे, मजुरी किंवा कामाचा छोटा तपशील खालील नोंदीमध्ये कमी स्टोरेजमध्ये सुरक्षित जतन करता येतो.",
+                    summary: "माझ्या नोंदी बॉक्स उघडला आहे. शेतातील कामाचा आणि खर्चाचा हिशोब ठेवण्याचा हा विभाग पुढील टप्प्यात येथे पूर्ण केला जाईल.",
                     meta: [
                         ["भाग क्रमांक", "०४ • माझ्या नोंदी"],
-                        ["स्टोरेज", "हलका SQLite डेटाबेस"],
-                        ["स्थिती", "खालील नोंदीशी जोडलेले"]
-                    ],
-                    category: "खर्च",
-                    scrollToNotes: true
+                        ["मुख्य लक्ष", "काम व खर्च माहिती"],
+                        ["स्थिती", "पुढील टप्प्यासाठी तयार"]
+                    ]
                 }
             };
+
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;");
+            }
 
             function openModule(key, btnId) {
                 document.querySelectorAll(".quick-btn").forEach(btn => btn.classList.remove("active"));
@@ -465,62 +381,13 @@ def index():
                     document.getElementById("module-meta").innerHTML = item.meta
                         .map(([k, v]) => `<div class="mini-pill">${escapeHtml(k)}<strong>${escapeHtml(v)}</strong></div>`)
                         .join("");
-
-                    const catSelect = document.getElementById("note-category");
-                    if (catSelect && item.category) {
-                        catSelect.value = item.category;
-                    }
-
                     box.classList.remove("transitioning");
                 }, 140);
 
-                const targetEl = item.scrollToNotes ? document.getElementById("notes-section") : section;
-                if (targetEl) {
-                    targetEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+                if (section) {
+                    section.scrollIntoView({ behavior: "smooth", block: "nearest" });
                 }
             }
-
-            async function loadNotes() {
-                try {
-                    const res = await fetch("/api/notes");
-                    const data = await res.json();
-                    const list = document.getElementById("notes-list");
-                    list.innerHTML = "";
-                    data.notes.forEach(item => {
-                        const row = document.createElement("div");
-                        row.className = "note-item";
-                        row.innerHTML = `<span><strong>[${escapeHtml(item.category)}]</strong> ${escapeHtml(item.note_text)}</span><span style="color:#9fb0c7;font-size:12px;">${escapeHtml(item.created_at)}</span>`;
-                        list.appendChild(row);
-                    });
-                } catch (e) {}
-            }
-
-            function escapeHtml(str) {
-                return String(str)
-                    .replace(/&/g, "&amp;")
-                    .replace(/</g, "&lt;")
-                    .replace(/>/g, "&gt;")
-                    .replace(/"/g, "&quot;");
-            }
-
-            async function saveNote(event) {
-                event.preventDefault();
-                const category = document.getElementById("note-category").value;
-                const noteText = document.getElementById("note-text").value.trim();
-                if (!noteText) return;
-
-                const res = await fetch("/api/notes", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ category: category, note_text: noteText })
-                });
-                const data = await res.json();
-                document.getElementById("note-msg").innerText = data.message || "नोंद जतन झाली.";
-                document.getElementById("note-text").value = "";
-                loadNotes();
-            }
-
-            window.onload = loadNotes;
         </script>
     </body>
     </html>
@@ -528,41 +395,9 @@ def index():
   return render_template_string(html_template)
 
 
-@app.route("/api/notes", methods=["GET"])
-def get_notes():
-  conn = sqlite3.connect("agrismart_front.db")
-  conn.row_factory = sqlite3.Row
-  cursor = conn.cursor()
-  cursor.execute(
-      "SELECT category, note_text, created_at FROM quick_notes ORDER BY id DESC"
-      " LIMIT 10"
-  )
-  rows = [dict(r) for r in cursor.fetchall()]
-  conn.close()
-  return jsonify({"notes": rows})
-
-
-@app.route("/api/notes", methods=["POST"])
-def create_note():
-  payload = request.get_json(silent=True) or {}
-  allowed = {"जमीन", "हवामान", "पीक", "खर्च"}
-  category = str(payload.get("category", "")).strip()
-  note_text = str(payload.get("note_text", "")).strip()
-
-  if category not in allowed or not note_text:
-    return jsonify({"message": "कृपया योग्य विभाग आणि नोंद टाका."}), 400
-
-  note_text = note_text[:160]
-
-  conn = sqlite3.connect("agrismart_front.db")
-  cursor = conn.cursor()
-  cursor.execute(
-      "INSERT INTO quick_notes (category, note_text) VALUES (?, ?)",
-      (category, note_text),
-  )
-  conn.commit()
-  conn.close()
-  return jsonify({"message": "नोंद सुरक्षित जतन झाली."}), 201
+@app.route("/health")
+def health():
+  return jsonify({"status": "ok"})
 
 
 if __name__ == "__main__":
