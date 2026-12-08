@@ -1,17 +1,19 @@
+import os
 import sqlite3
 from flask import Flask, jsonify, render_template_string, request
 
 app = Flask(__name__)
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "change-this-in-production")
 
 
 def init_db():
-  conn = sqlite3.connect("agrismart.db")
+  conn = sqlite3.connect("agrismart_front.db")
   cursor = conn.cursor()
   cursor.execute("""
-        CREATE TABLE IF NOT EXISTS farm_body_records (
+        CREATE TABLE IF NOT EXISTS quick_notes (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            title TEXT,
-            notes TEXT,
+            category TEXT NOT NULL,
+            note_text TEXT NOT NULL,
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
@@ -22,6 +24,14 @@ def init_db():
 init_db()
 
 
+@app.after_request
+def add_security_headers(response):
+  response.headers["X-Content-Type-Options"] = "nosniff"
+  response.headers["X-Frame-Options"] = "SAMEORIGIN"
+  response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+  return response
+
+
 @app.route("/")
 def index():
   html_template = """
@@ -30,327 +40,366 @@ def index():
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>AgriSmart Classic Pro</title>
-        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-        <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+        <title>किसान साथी — मुख्य डॅशबोर्ड</title>
+        <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;600;700&display=swap" rel="stylesheet">
         <style>
             :root {
-                --bg-canvas: #0b111e;
-                --bg-surface: #121b2e;
-                --bg-elevated: #18243d;
-                --border-subtle: rgba(148, 163, 184, 0.16);
-                --border-gold: rgba(212, 175, 55, 0.35);
-                --text-primary: #f8fafc;
-                --text-secondary: #94a3b8;
-                --emerald: #10b981;
-                --emerald-deep: #065f46;
+                --bg-main: #0c131d;
+                --bg-card: #152030;
+                --bg-soft: #1d2b40;
+                --text-main: #f8fafc;
+                --text-muted: #9fb0c7;
+                --accent: #16a34a;
+                --accent-hover: #15803d;
                 --gold: #eab308;
+                --border: rgba(159, 176, 199, 0.16);
             }
 
             * {
                 box-sizing: border-box;
                 margin: 0;
                 padding: 0;
-                font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', sans-serif;
+                font-family: 'Noto Sans Devanagari', sans-serif;
             }
 
             body {
-                background: radial-gradient(circle at top right, #132238 0%, var(--bg-canvas) 55%);
-                color: var(--text-primary);
+                background: linear-gradient(180deg, #0b111a 0%, var(--bg-main) 100%);
+                color: var(--text-main);
                 min-height: 100vh;
-                line-height: 1.6;
+                line-height: 1.65;
             }
 
-            /* Top Classic Navigation Bar */
-            .topbar {
-                background: rgba(11, 17, 30, 0.92);
-                backdrop-filter: blur(10px);
-                border-bottom: 1px solid var(--border-subtle);
-                padding: 16px 28px;
+            .header {
+                background: rgba(21, 32, 48, 0.95);
+                border-bottom: 1px solid var(--border);
+                padding: 16px 20px;
+                position: sticky;
+                top: 0;
+                z-index: 10;
+            }
+
+            .header-inner {
+                max-width: 1040px;
+                margin: 0 auto;
                 display: flex;
                 align-items: center;
                 justify-content: space-between;
-                position: sticky;
-                top: 0;
-                z-index: 1000;
+                gap: 12px;
             }
 
-            .brand-wrap {
+            .brand {
                 display: flex;
                 align-items: center;
-                gap: 14px;
+                gap: 12px;
             }
 
-            .brand-logo {
-                width: 42px;
-                height: 42px;
+            .logo {
+                width: 44px;
+                height: 44px;
                 border-radius: 12px;
-                background: linear-gradient(135deg, var(--emerald-deep), var(--emerald));
-                border: 1px solid var(--border-gold);
+                background: rgba(22, 163, 74, 0.18);
+                border: 1px solid rgba(22, 163, 74, 0.45);
                 display: grid;
                 place-items: center;
-                font-size: 20px;
-                box-shadow: 0 6px 18px rgba(16, 185, 129, 0.2);
+                font-size: 22px;
             }
 
             .brand-title {
-                font-size: 19px;
+                font-size: 20px;
                 font-weight: 700;
-                letter-spacing: 0.2px;
             }
 
-            .brand-subtitle {
+            .brand-sub {
                 font-size: 12px;
-                color: var(--text-secondary);
+                color: var(--text-muted);
             }
 
-            .edition-pill {
-                padding: 6px 14px;
-                border-radius: 999px;
+            .tag {
                 font-size: 12px;
                 font-weight: 600;
                 color: #fde68a;
                 background: rgba(234, 179, 8, 0.12);
-                border: 1px solid var(--border-gold);
+                border: 1px solid rgba(234, 179, 8, 0.35);
+                padding: 6px 12px;
+                border-radius: 999px;
             }
 
-            /* Main App Shell */
-            .app-shell {
-                max-width: 1240px;
-                margin: 28px auto;
-                padding: 0 20px 40px;
-                display: grid;
-                grid-template-columns: 1fr;
-                gap: 24px;
-            }
-
-            @media (min-width: 960px) {
-                .app-shell {
-                    grid-template-columns: 1.45fr 0.85fr;
-                    align-items: start;
-                }
-            }
-
-            .column {
+            .wrap {
+                max-width: 1040px;
+                margin: 24px auto;
+                padding: 0 18px 40px;
                 display: flex;
                 flex-direction: column;
-                gap: 24px;
+                gap: 20px;
             }
 
-            /* Classic Premium Card */
-            .panel {
-                background: var(--bg-surface);
-                border: 1px solid var(--border-subtle);
-                border-radius: 18px;
-                padding: 22px;
-                box-shadow: 0 14px 34px rgba(0, 0, 0, 0.35);
+            .card {
+                background: var(--bg-card);
+                border: 1px solid var(--border);
+                border-radius: 16px;
+                padding: 20px;
+                box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
             }
 
-            .panel-header {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                padding-bottom: 14px;
-                margin-bottom: 18px;
-                border-bottom: 1px solid var(--border-subtle);
-            }
-
-            .panel-title {
-                font-size: 17px;
+            .welcome-title {
+                font-size: 22px;
                 font-weight: 700;
-                color: var(--text-primary);
+                margin-bottom: 6px;
             }
 
-            .panel-tag {
-                font-size: 11px;
-                color: #6ee7b7;
-                background: rgba(16, 185, 129, 0.12);
-                border: 1px solid rgba(16, 185, 129, 0.28);
-                padding: 4px 10px;
-                border-radius: 8px;
-                font-weight: 600;
+            .welcome-text {
+                color: var(--text-muted);
+                font-size: 15px;
             }
 
-            /* Map Frame */
-            #map {
-                width: 100%;
-                height: 430px;
-                border-radius: 14px;
-                border: 1px solid var(--border-subtle);
-                overflow: hidden;
-                z-index: 1;
-            }
-
-            /* Summary Strip */
-            .summary-grid {
+            .quick-grid {
                 display: grid;
-                grid-template-columns: repeat(3, 1fr);
+                grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
                 gap: 14px;
-                margin-top: 18px;
+                margin-top: 16px;
             }
 
-            .stat-card {
-                background: var(--bg-elevated);
-                border: 1px solid var(--border-subtle);
+            .quick-btn {
+                background: var(--bg-soft);
+                border: 1px solid var(--border);
                 border-radius: 14px;
-                padding: 14px;
+                padding: 16px;
+                color: var(--text-main);
+                text-align: left;
+                cursor: pointer;
+                transition: border-color 0.2s ease, transform 0.15s ease;
             }
 
-            .stat-label {
-                font-size: 12px;
-                color: var(--text-secondary);
+            .quick-btn:hover {
+                border-color: rgba(22, 163, 74, 0.7);
+                transform: translateY(-1px);
+            }
+
+            .quick-icon {
+                font-size: 22px;
+                display: block;
+                margin-bottom: 8px;
+            }
+
+            .quick-name {
+                font-size: 16px;
+                font-weight: 700;
+                display: block;
                 margin-bottom: 4px;
             }
 
-            .stat-value {
+            .quick-desc {
+                font-size: 13px;
+                color: var(--text-muted);
+                display: block;
+            }
+
+            .section-head {
                 font-size: 17px;
                 font-weight: 700;
-                color: var(--text-primary);
+                margin-bottom: 12px;
+                color: #86efac;
             }
 
-            /* Clean Controls & Slots */
-            .action-row {
+            .guide-box {
+                background: var(--bg-soft);
+                border-left: 4px solid var(--accent);
+                border-radius: 10px;
+                padding: 14px 16px;
+                font-size: 15px;
+            }
+
+            .note-form {
                 display: grid;
-                grid-template-columns: 1fr 1fr;
+                grid-template-columns: 1fr;
                 gap: 12px;
-                margin-top: 14px;
+                margin-top: 12px;
             }
 
-            .btn {
+            @media (min-width: 700px) {
+                .note-form {
+                    grid-template-columns: 180px 1fr auto;
+                }
+            }
+
+            select, input {
+                background: var(--bg-main);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 11px 12px;
+                color: var(--text-main);
+                font-size: 14px;
+            }
+
+            .save-btn {
+                background: var(--accent);
+                color: #ffffff;
                 border: none;
-                border-radius: 12px;
-                padding: 13px 16px;
+                border-radius: 10px;
+                padding: 11px 18px;
                 font-size: 14px;
                 font-weight: 700;
                 cursor: pointer;
-                transition: transform 0.15s ease, opacity 0.15s ease;
             }
 
-            .btn:active {
-                transform: scale(0.99);
+            .save-btn:hover {
+                background: var(--accent-hover);
             }
 
-            .btn-primary {
-                background: linear-gradient(135deg, #059669, #10b981);
-                color: #ffffff;
+            .notes-list {
+                margin-top: 14px;
+                display: flex;
+                flex-direction: column;
+                gap: 8px;
             }
 
-            .btn-secondary {
-                background: var(--bg-elevated);
-                color: var(--text-primary);
-                border: 1px solid var(--border-subtle);
-            }
-
-            .slot-box {
-                background: var(--bg-elevated);
-                border: 1px dashed rgba(148, 163, 184, 0.28);
-                border-radius: 14px;
-                padding: 16px;
-                color: var(--text-secondary);
+            .note-item {
+                background: var(--bg-soft);
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                padding: 10px 14px;
                 font-size: 14px;
+                display: flex;
+                justify-content: space-between;
+                gap: 10px;
             }
 
-            .status-line {
-                margin-top: 12px;
+            .msg {
+                margin-top: 8px;
                 font-size: 13px;
-                color: #6ee7b7;
-                min-height: 20px;
+                color: #86efac;
+                min-height: 18px;
             }
         </style>
     </head>
     <body>
-        <header class="topbar">
-            <div class="brand-wrap">
-                <div class="brand-logo">🌿</div>
-                <div>
-                    <div class="brand-title">AgriSmart Classic</div>
-                    <div class="brand-subtitle">प्रीमियम जिओस्पेशियल व ॲग्री प्लॅटफॉर्म</div>
+        <header class="header">
+            <div class="header-inner">
+                <div class="brand">
+                    <div class="logo">🌾</div>
+                    <div>
+                        <div class="brand-title">किसान साथी</div>
+                        <div class="brand-sub">शेतकऱ्यांसाठी सोपा आणि विश्वासार्ह मुख्य डॅशबोर्ड</div>
+                    </div>
                 </div>
+                <div class="tag">मुख्य पान • २०२७ तयारी</div>
             </div>
-            <div class="edition-pill">CLASSIC FOUNDATION</div>
         </header>
 
-        <main class="app-shell">
-            <!-- Primary Visual Canvas -->
-            <section class="column">
-                <div class="panel">
-                    <div class="panel-header">
-                        <h2 class="panel-title">नकाशा व मुख्य कार्यक्षेत्र</h2>
-                        <span class="panel-tag">CORE VIEW</span>
-                    </div>
+        <main class="wrap">
+            <!-- १. स्वागत आणि सोपी सुरुवात -->
+            <section class="card">
+                <h1 class="welcome-title">नमस्कार शेतकरी बांधवांनो</h1>
+                <p class="welcome-text">
+                    ॲप वापरण्याचा सराव नसला तरी काळजी करू नका. खालीलपैकी कोणत्याही एका सोप्या पर्यायावर क्लिक करा—पुढची पायरी तुम्हाला लगेच दिसेल.
+                </p>
 
-                    <div id="map"></div>
+                <div class="quick-grid">
+                    <button class="quick-btn" onclick="selectGuide('land')">
+                        <span class="quick-icon">📐</span>
+                        <span class="quick-name">माझी जमीन व मोजणी</span>
+                        <span class="quick-desc">शेताची माहिती व मोजणी सोप्या पद्धतीने</span>
+                    </button>
 
-                    <div class="summary-grid">
-                        <div class="stat-card">
-                            <div class="stat-label">सक्रिय विभाग</div>
-                            <div class="stat-value" id="active-module">मुख्य नकाशा</div>
-                        </div>
-                        <div class="stat-card">
-                            <div class="stat-label">सिस्टीम स्थिती</div>
-                            <div class="stat-value" style="color: #34d399;">तयार</div>
-                        </div>
-                        <div class="stat-card">
-                            <div class="stat-label">लेआउट मोड</div>
-                            <div class="stat-value" style="color: #fde047;">क्लासिक प्रो</div>
-                        </div>
-                    </div>
+                    <button class="quick-btn" onclick="selectGuide('weather')">
+                        <span class="quick-icon">🌦️</span>
+                        <span class="quick-name">आजचे हवामान व सल्ला</span>
+                        <span class="quick-desc">पाऊस, तापमान आणि कामाचे नियोजन</span>
+                    </button>
+
+                    <button class="quick-btn" onclick="selectGuide('crop')">
+                        <span class="quick-icon">🌱</span>
+                        <span class="quick-name">पीक व रोग मदत</span>
+                        <span class="quick-desc">रोग, कीड आणि खत माहिती सोप्या भाषेत</span>
+                    </button>
+
+                    <button class="quick-btn" onclick="selectGuide('records')">
+                        <span class="quick-icon">📒</span>
+                        <span class="quick-name">माझ्या नोंदी व खर्च</span>
+                        <span class="quick-desc">कामाची व खर्चाची छोटी नोंद सुरक्षित ठेवा</span>
+                    </button>
                 </div>
             </section>
 
-            <!-- Control & Modular Extension Column -->
-            <aside class="column">
-                <div class="panel">
-                    <div class="panel-header">
-                        <h2 class="panel-title">नियंत्रण पॅनेल</h2>
-                        <span class="panel-tag">CONTROLS</span>
-                    </div>
-
-                    <div class="slot-box">
-                        ॲपचा हा स्वच्छ आणि क्लासिक साचा तयार आहे. इथे आपण टप्प्याटप्प्याने हवे ते मॉड्यूल्स व्यवस्थित जोडणार आहोत.
-                    </div>
-
-                    <div class="action-row">
-                        <button class="btn btn-primary" onclick="resetMapView()">नकाशा मूळ स्थितीत आणा</button>
-                        <button class="btn btn-secondary" onclick="pingCore()">स्थिती तपासा</button>
-                    </div>
-
-                    <div class="status-line" id="status-text"></div>
+            <!-- २. थेट मार्गदर्शक पट्टी -->
+            <section class="card">
+                <div class="section-head">पुढे काय करायचे? (सोपे मार्गदर्शन)</div>
+                <div class="guide-box" id="guide-box">
+                    सुरुवात करण्यासाठी वरील चारपैकी कोणत्याही एका बटणावर क्लिक करा. प्रत्येक पायरी सोप्या शब्दांत समजावून सांगितली जाईल.
                 </div>
+            </section>
 
-                <div class="panel">
-                    <div class="panel-header">
-                        <h2 class="panel-title">पुढील फीचर्ससाठी राखीव विभाग</h2>
-                        <span class="panel-tag">MODULAR SLOT</span>
-                    </div>
-
-                    <div class="slot-box">
-                        हा विभाग भविष्यातील अ‍ॅड-ऑन फीचर्ससाठी सज्ज ठेवला आहे—जेणेकरून मूळ बॉडी कधीही बिघडणार नाही.
-                    </div>
-                </div>
-            </aside>
+            <!-- ३. हलकी आणि सुरक्षित नोंद -->
+            <section class="card">
+                <div class="section-head">लहानशी नोंद ठेवा (कमी स्टोरेजमध्ये सुरक्षित)</div>
+                <form class="note-form" onsubmit="saveNote(event)">
+                    <select id="note-category">
+                        <option value="जमीन">जमीन</option>
+                        <option value="हवामान">हवामान</option>
+                        <option value="पीक">पीक</option>
+                        <option value="खर्च">खर्च</option>
+                    </select>
+                    <input type="text" id="note-text" maxlength="160" placeholder="उदा. आज फवारणीची नोंद किंवा खताची माहिती..." required>
+                    <button type="submit" class="save-btn">नोंद जतन करा</button>
+                </form>
+                <div class="msg" id="note-msg"></div>
+                <div class="notes-list" id="notes-list"></div>
+            </section>
         </main>
 
-        <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <script>
-            const defaultCenter = [19.7515, 75.7139];
-            const defaultZoom = 6;
+            const guides = {
+                land: "पायरी १: तुमच्या शेताचा गट नंबर किंवा हद्द लक्षात घ्या. पुढील टप्प्यात आपण नकाशा आणि मोजणीचा भाग सोप्या बटणांसह येथे जोडणार आहोत.",
+                weather: "पायरी १: शेतातील कोणतेही काम करण्यापूर्वी आजचे तापमान, वारा आणि पावसाची शक्यता पाहणे फायद्याचे ठरते.",
+                crop: "पायरी १: पानांवर किंवा पिकावर वेगळे डाग किंवा किडी दिसल्यास काय करायचे याचे सोपे टप्पे आपण या विभागात मांडणार आहोत.",
+                records: "पायरी १: खत, बियाणे किंवा मजुरीचा छोटासा तपशील खाली लिहून जतन करता येतो—त्यामुळे वर्षअखेरीस हिशोब सोपा होतो."
+            };
 
-            const map = L.map('map').setView(defaultCenter, defaultZoom);
-
-            L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-                attribution: 'Tiles &copy; Esri'
-            }).addTo(map);
-
-            function resetMapView() {
-                map.setView(defaultCenter, defaultZoom);
-                document.getElementById('active-module').innerText = "मुख्य नकाशा";
-                document.getElementById('status-text').innerText = "नकाशा मूळ स्थितीत आणला आहे.";
+            function selectGuide(key) {
+                document.getElementById("guide-box").innerText = guides[key];
             }
 
-            function pingCore() {
-                document.getElementById('status-text').innerText = "मुख्य साचा सुरळीत सुरू आहे.";
+            async function loadNotes() {
+                try {
+                    const res = await fetch("/api/notes");
+                    const data = await res.json();
+                    const list = document.getElementById("notes-list");
+                    list.innerHTML = "";
+                    data.notes.forEach(item => {
+                        const row = document.createElement("div");
+                        row.className = "note-item";
+                        row.innerHTML = `<span><strong>[${escapeHtml(item.category)}]</strong> ${escapeHtml(item.note_text)}</span><span style="color:#9fb0c7;font-size:12px;">${escapeHtml(item.created_at)}</span>`;
+                        list.appendChild(row);
+                    });
+                } catch (e) {}
             }
+
+            function escapeHtml(str) {
+                return String(str)
+                    .replace(/&/g, "&amp;")
+                    .replace(/</g, "&lt;")
+                    .replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;");
+            }
+
+            async function saveNote(event) {
+                event.preventDefault();
+                const category = document.getElementById("note-category").value;
+                const noteText = document.getElementById("note-text").value.trim();
+                if (!noteText) return;
+
+                const res = await fetch("/api/notes", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ category: category, note_text: noteText })
+                });
+                const data = await res.json();
+                document.getElementById("note-msg").innerText = data.message || "नोंद जतन झाली.";
+                document.getElementById("note-text").value = "";
+                loadNotes();
+            }
+
+            window.onload = loadNotes;
         </script>
     </body>
     </html>
@@ -358,10 +407,43 @@ def index():
   return render_template_string(html_template)
 
 
-@app.route("/health")
-def health():
-  return jsonify({"status": "ok", "mode": "classic_foundation"})
+@app.route("/api/notes", methods=["GET"])
+def get_notes():
+  conn = sqlite3.connect("agrismart_front.db")
+  conn.row_factory = sqlite3.Row
+  cursor = conn.cursor()
+  cursor.execute(
+      "SELECT category, note_text, created_at FROM quick_notes ORDER BY id DESC"
+      " LIMIT 10"
+  )
+  rows = [dict(r) for r in cursor.fetchall()]
+  conn.close()
+  return jsonify({"notes": rows})
+
+
+@app.route("/api/notes", methods=["POST"])
+def create_note():
+  payload = request.get_json(silent=True) or {}
+  allowed = {"जमीन", "हवामान", "पीक", "खर्च"}
+  category = str(payload.get("category", "")).strip()
+  note_text = str(payload.get("note_text", "")).strip()
+
+  if category not in allowed or not note_text:
+    return jsonify({"message": "कृपया योग्य विभाग आणि नोंद टाका."}), 400
+
+  note_text = note_text[:160]
+
+  conn = sqlite3.connect("agrismart_front.db")
+  cursor = conn.cursor()
+  cursor.execute(
+      "INSERT INTO quick_notes (category, note_text) VALUES (?, ?)",
+      (category, note_text),
+  )
+  conn.commit()
+  conn.close()
+  return jsonify({"message": "नोंद सुरक्षित जतन झाली."}), 201
 
 
 if __name__ == "__main__":
   app.run(host="0.0.0.0", port=5000)
+
