@@ -18,10 +18,12 @@ def init_db():
   cursor.execute("""
         CREATE TABLE IF NOT EXISTS land_surveys (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            district_name TEXT NOT NULL DEFAULT '',
+            taluka_name TEXT NOT NULL DEFAULT '',
+            village_name TEXT NOT NULL DEFAULT '',
             gat_number TEXT NOT NULL,
             owner_name TEXT NOT NULL DEFAULT '',
             tenure_type TEXT NOT NULL DEFAULT '',
-            village_taluka TEXT NOT NULL DEFAULT '',
             satbara_area_text TEXT NOT NULL DEFAULT '',
             crop_note TEXT NOT NULL DEFAULT '',
             place_name TEXT NOT NULL,
@@ -36,9 +38,11 @@ def init_db():
   cursor.execute("PRAGMA table_info(land_surveys)")
   cols = [r[1] for r in cursor.fetchall()]
   add_cols = {
+      "district_name": "TEXT NOT NULL DEFAULT ''",
+      "taluka_name": "TEXT NOT NULL DEFAULT ''",
+      "village_name": "TEXT NOT NULL DEFAULT ''",
       "owner_name": "TEXT NOT NULL DEFAULT ''",
       "tenure_type": "TEXT NOT NULL DEFAULT ''",
-      "village_taluka": "TEXT NOT NULL DEFAULT ''",
       "satbara_area_text": "TEXT NOT NULL DEFAULT ''",
       "crop_note": "TEXT NOT NULL DEFAULT ''",
   }
@@ -94,7 +98,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             background: linear-gradient(180deg, #0b111a 0%, var(--bg-main) 100%);
             color: var(--text-main);
             min-height: 100vh;
-            line-height: 1.6;
+            line-height: 1.65;
         }
 
         .header {
@@ -333,9 +337,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
             background: var(--bg-main);
             border: 1px solid var(--border);
             border-radius: 10px;
-            padding: 10px 12px;
+            padding: 11px 12px;
             color: var(--text-main);
-            font-size: 14px;
+            font-size: 15px;
             width: 100%;
         }
 
@@ -344,7 +348,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             border-left: 4px solid var(--accent);
             border-radius: 10px;
             padding: 10px 14px;
-            font-size: 13px;
+            font-size: 14px;
             color: var(--text-muted);
         }
 
@@ -354,7 +358,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
         .action-bar {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
             gap: 10px;
             margin-bottom: 14px;
         }
@@ -362,7 +366,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         .btn {
             border: none;
             border-radius: 10px;
-            padding: 10px 14px;
+            padding: 11px 14px;
             font-size: 14px;
             font-weight: 700;
             cursor: pointer;
@@ -385,6 +389,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
         .btn-blue {
             background: #2563eb;
+            color: #fff;
+        }
+
+        .btn-amber {
+            background: #d97706;
             color: #fff;
         }
 
@@ -435,13 +444,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
         }
 
         .area-val {
-            font-size: 18px;
+            font-size: 19px;
             font-weight: 700;
             color: #86efac;
         }
 
         .area-lbl {
-            font-size: 12px;
+            font-size: 13px;
             color: var(--text-muted);
             margin-top: 2px;
         }
@@ -491,6 +500,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
             border: 1px solid var(--border);
             border-radius: 10px;
             padding: 10px 12px;
+        }
+
+        .bottom-actions {
+            margin-top: 14px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
         }
 
         .status-msg {
@@ -566,6 +582,25 @@ HTML_PAGE = r"""<!DOCTYPE html>
             gap: 10px;
             margin-top: 14px;
         }
+
+        @media print {
+            body {
+                background: #ffffff !important;
+                color: #111827 !important;
+            }
+            .header, .back-btn, .search-row, .action-bar, .bottom-actions, .saved-actions, #btn-lookup-gat {
+                display: none !important;
+            }
+            .card, .satbara-card, .analysis-panel, .area-box, .analysis-item, .sides-box, .owner-banner, .saved-item {
+                background: #ffffff !important;
+                color: #111827 !important;
+                border-color: #d1d5db !important;
+                box-shadow: none !important;
+            }
+            .screen-title, .satbara-head, .analysis-title, .area-val, .owner-banner strong {
+                color: #111827 !important;
+            }
+        }
     </style>
 </head>
 <body>
@@ -595,7 +630,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 <button class="quick-btn" id="btn-open-survey" type="button">
                     <span class="quick-icon">📐</span>
                     <span class="quick-name">जमीन मोजणी</span>
-                    <span class="quick-desc">७/१२ माहिती, नकाशा व क्षेत्रफळ</span>
+                    <span class="quick-desc">जिल्हा, गाव, गट नोंद, नकाशा व PDF</span>
                 </button>
 
                 <button class="quick-btn" id="btn-weather" type="button">
@@ -620,36 +655,36 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
         <section class="screen card" id="survey-screen">
             <div class="top-bar-row">
-                <h2 class="screen-title">जमीन मोजणी व ७/१२ संदर्भ</h2>
+                <h2 class="screen-title">सोपी जमीन मोजणी व नोंद</h2>
                 <button class="back-btn" id="btn-go-home" type="button">← मुख्य पान</button>
             </div>
 
-            <!-- ७/१२ उतारा संदर्भ पॅनेल -->
             <div class="satbara-card">
-                <div class="satbara-head">७/१२ उतारा तपशील (नोंद व मोजणी पडताळणी)</div>
+                <div class="satbara-head">१. जिल्हा, गाव व गट माहिती (स्व-नोंद)</div>
                 <div class="satbara-grid">
+                    <input type="text" id="district-name" placeholder="जिल्हा">
+                    <input type="text" id="taluka-name" placeholder="तालुका">
+                    <input type="text" id="village-name" placeholder="गाव">
                     <div class="gat-lookup-row">
                         <input type="text" id="gat-number" placeholder="गट / सर्वे नंबर">
-                        <button class="btn btn-blue" id="btn-lookup-gat" type="button">तपासा</button>
+                        <button class="btn btn-blue" id="btn-lookup-gat" type="button">शोधा</button>
                     </div>
-                    <input type="text" id="owner-name" placeholder="खातेदार / धारक नाव">
+                </div>
+
+                <div class="satbara-grid">
+                    <input type="text" id="owner-name" placeholder="नोंदीतील नाव">
                     <select id="tenure-type">
                         <option value="">भोगवटा प्रकार निवडा</option>
                         <option value="भोगवटादार वर्ग-१">भोगवटादार वर्ग-१</option>
                         <option value="भोगवटादार वर्ग-२">भोगवटादार वर्ग-२</option>
                         <option value="इतर नोंद">इतर नोंद</option>
                     </select>
-                </div>
-
-                <div class="satbara-grid">
-                    <input type="text" id="village-taluka" placeholder="गाव / तालुका / जिल्हा">
-                    <input type="text" id="satbara-area-text" placeholder="७/१२ क्षेत्रफळ नोंद (उदा. हे.आर)">
-                    <input type="text" id="crop-note" placeholder="पीक / जलस्रोत नोंद">
-                    <input type="text" id="place-input" placeholder="शिवार / परिसर">
+                    <input type="text" id="satbara-area-text" placeholder="नोंदीतील क्षेत्र">
+                    <input type="text" id="crop-note" placeholder="पीक / शिवार">
                 </div>
 
                 <div class="owner-banner" id="gat-owner-banner">
-                    गट/सर्वे नंबर व ७/१२ माहिती टाकून नकाशावर हद्द मोजा.
+                    जिल्हा, तालुका, गाव व गट नंबर भरून नकाशावर जमीन मोजा.
                 </div>
             </div>
 
@@ -659,7 +694,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
 
             <div class="action-bar">
-                <button class="btn btn-blue" id="btn-locate" type="button">📍 लोकेशन</button>
+                <button class="btn btn-blue" id="btn-locate" type="button">📍 माझी जागा</button>
+                <button class="btn btn-amber" id="btn-auto-walk" type="button">🚶 चालत मोजा</button>
                 <button class="btn btn-green" id="btn-add-center" type="button">➕ बिंदू जोडा</button>
                 <button class="btn btn-muted" id="btn-undo" type="button">↩️ मागील बिंदू</button>
                 <button class="btn btn-muted" id="btn-clear" type="button">🗑️ पुसा</button>
@@ -667,7 +703,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
             <div id="map"></div>
             <div class="place-line" id="gps-status">
-                नकाशावर बिंदू जोडून मोजणी सुरू करा.
+                नकाशावर क्लिक करा किंवा "चालत मोजा" दाबून शेताच्या कडेने फिरा.
             </div>
 
             <div class="area-grid">
@@ -690,22 +726,22 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
 
             <div class="analysis-panel">
-                <div class="analysis-title">मोजणी व ७/१२ ताळमेळ</div>
+                <div class="analysis-title">मोजणीचा ताळेबंद (स्व-मोजणी माहिती)</div>
                 <div class="analysis-grid">
                     <div class="analysis-item">
-                        गट व धारक नोंद
+                        गट व नाव नोंद
                         <strong id="ana-owner">—</strong>
                     </div>
                     <div class="analysis-item">
-                        ७/१२ क्षेत्र नोंद
-                        <strong id="ana-satbara-area">—</strong>
+                        जिल्हा / गाव
+                        <strong id="ana-location">—</strong>
                     </div>
                     <div class="analysis-item">
                         बिंदू व परिमिती
                         <strong id="ana-points">० बिंदू • ० मी.</strong>
                     </div>
                     <div class="analysis-item">
-                        आकार व जतन नोंदी
+                        आकार व नोंदी
                         <strong id="ana-shape">— • ० नोंदी</strong>
                     </div>
                 </div>
@@ -714,8 +750,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 </div>
             </div>
 
-            <div style="margin-top: 14px;">
-                <button class="btn btn-green" id="btn-save-survey" type="button">💾 जतन करा</button>
+            <div class="bottom-actions">
+                <button class="btn btn-green" id="btn-save-survey" type="button">💾 नोंद साठवा</button>
+                <button class="btn btn-blue" id="btn-export-pdf" type="button">📄 मोजणी PDF काढा</button>
             </div>
 
             <div class="status-msg" id="survey-msg"></div>
@@ -745,6 +782,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
             let currentCenter = [19.7515, 75.7139];
             let isSignedIn = false;
             let cachedSurveys = [];
+            let watchId = null;
+            let isAutoWalking = false;
 
             function escapeHtml(str) {
                 return String(str)
@@ -754,29 +793,36 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     .replace(/"/g, "&quot;");
             }
 
+            function getCombinedPlaceText() {
+                const d = document.getElementById("district-name").value.trim();
+                const t = document.getElementById("taluka-name").value.trim();
+                const v = document.getElementById("village-name").value.trim();
+                const crop = document.getElementById("crop-note").value.trim();
+                return [v, t, d, crop].filter(Boolean).join(", ");
+            }
+
             function refreshSatbaraDisplay() {
+                const d = document.getElementById("district-name").value.trim();
+                const t = document.getElementById("taluka-name").value.trim();
+                const v = document.getElementById("village-name").value.trim();
                 const gat = document.getElementById("gat-number").value.trim();
                 const owner = document.getElementById("owner-name").value.trim();
                 const tenure = document.getElementById("tenure-type").value.trim();
-                const vt = document.getElementById("village-taluka").value.trim();
                 const satArea = document.getElementById("satbara-area-text").value.trim();
-                const crop = document.getElementById("crop-note").value.trim();
 
                 const gatLabel = gat ? "गट/सर्वे " + gat : "गट नोंद नाही";
-                const ownerLabel = owner ? owner : "धारक नोंद नाही";
-                const tenurePart = tenure ? " • " + tenure : "";
-                const vtPart = vt ? " • " + vt : "";
-                const cropPart = crop ? " • पीक: " + crop : "";
+                const ownerLabel = owner ? owner : "नाव नोंद नाही";
+                const locText = [v, t, d].filter(Boolean).join(" • ") || "गाव/तालुका नोंद नाही";
+                const extra = [tenure, satArea ? "नोंद क्षेत्र: " + satArea : ""].filter(Boolean).join(" • ");
 
                 document.getElementById("gat-owner-banner").innerHTML =
-                    "<strong>" + escapeHtml(gatLabel) + "</strong> • <strong>" + escapeHtml(ownerLabel) + "</strong>" +
-                    escapeHtml(tenurePart + vtPart + cropPart);
+                    "<strong>" + escapeHtml(gatLabel) + "</strong> • <strong>" + escapeHtml(ownerLabel) + "</strong> • " +
+                    escapeHtml(locText) + (extra ? " • " + escapeHtml(extra) : "");
 
                 document.getElementById("ana-owner").innerText =
                     gat ? gatLabel + " (" + ownerLabel + ")" : ownerLabel;
 
-                document.getElementById("ana-satbara-area").innerText =
-                    satArea ? satArea : "—";
+                document.getElementById("ana-location").innerText = locText;
             }
 
             function lookupGatInMap() {
@@ -792,23 +838,26 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 );
 
                 if (matched) {
+                    if (matched.district_name && !document.getElementById("district-name").value.trim()) {
+                        document.getElementById("district-name").value = matched.district_name;
+                    }
+                    if (matched.taluka_name && !document.getElementById("taluka-name").value.trim()) {
+                        document.getElementById("taluka-name").value = matched.taluka_name;
+                    }
+                    if (matched.village_name && !document.getElementById("village-name").value.trim()) {
+                        document.getElementById("village-name").value = matched.village_name;
+                    }
                     if (matched.owner_name && matched.owner_name !== "—" && !document.getElementById("owner-name").value.trim()) {
                         document.getElementById("owner-name").value = matched.owner_name;
                     }
                     if (matched.tenure_type && !document.getElementById("tenure-type").value.trim()) {
                         document.getElementById("tenure-type").value = matched.tenure_type;
                     }
-                    if (matched.village_taluka && !document.getElementById("village-taluka").value.trim()) {
-                        document.getElementById("village-taluka").value = matched.village_taluka;
-                    }
                     if (matched.satbara_area_text && !document.getElementById("satbara-area-text").value.trim()) {
                         document.getElementById("satbara-area-text").value = matched.satbara_area_text;
                     }
                     if (matched.crop_note && !document.getElementById("crop-note").value.trim()) {
                         document.getElementById("crop-note").value = matched.crop_note;
-                    }
-                    if (matched.place_name && matched.place_name !== "—" && !document.getElementById("place-input").value.trim()) {
-                        document.getElementById("place-input").value = matched.place_name;
                     }
 
                     let parsedPts = [];
@@ -822,16 +871,18 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             map.fitBounds(polygonLayer.getBounds(), { padding: [24, 24] });
                         }
                     }
-                    document.getElementById("survey-msg").innerText = "जतन केलेल्या ७/१२ व मोजणी नोंदीवरून माहिती दाखवली आहे.";
+                    document.getElementById("survey-msg").innerText = "साठवलेल्या नोंदीवरून माहिती दाखवली आहे.";
                 } else {
-                    const vt = document.getElementById("village-taluka").value.trim();
-                    const place = document.getElementById("place-input").value.trim();
-                    const q = place || vt;
+                    const q = [
+                        document.getElementById("village-name").value.trim(),
+                        document.getElementById("taluka-name").value.trim(),
+                        document.getElementById("district-name").value.trim()
+                    ].filter(Boolean).join(" ");
                     if (q && !document.getElementById("search-place-input").value.trim()) {
                         document.getElementById("search-place-input").value = q;
                         searchPlace();
                     }
-                    document.getElementById("survey-msg").innerText = "गट व ७/१२ तपशील तयार आहे; नकाशावर बिंदू मोजा.";
+                    document.getElementById("survey-msg").innerText = "गट माहिती भरली आहे; नकाशावर बिंदू जोडून मोजणी करा.";
                 }
                 refreshSatbaraDisplay();
             }
@@ -906,7 +957,63 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 }
             }
 
+            function stopAutoWalk() {
+                isAutoWalking = false;
+                if (watchId !== null && navigator.geolocation) {
+                    navigator.geolocation.clearWatch(watchId);
+                    watchId = null;
+                }
+                const btn = document.getElementById("btn-auto-walk");
+                if (btn) {
+                    btn.innerText = "🚶 चालत मोजा";
+                }
+            }
+
+            function toggleAutoWalk() {
+                const statusEl = document.getElementById("gps-status");
+                const btn = document.getElementById("btn-auto-walk");
+
+                if (isAutoWalking) {
+                    stopAutoWalk();
+                    statusEl.innerText = "चालत मोजणी थांबवली.";
+                    return;
+                }
+
+                if (!navigator.geolocation) {
+                    statusEl.innerText = "या डिव्हाइसवर GPS उपलब्ध नाही.";
+                    return;
+                }
+
+                isAutoWalking = true;
+                btn.innerText = "⏹️ थांबवा";
+                statusEl.innerText = "चालत मोजणी सुरू: शेताच्या कडेने चालताना बिंदू आपोआप जोडले जातील...";
+
+                watchId = navigator.geolocation.watchPosition(
+                    function (pos) {
+                        const pt = [pos.coords.latitude, pos.coords.longitude];
+                        currentCenter = pt;
+                        if (map) {
+                            map.setView(pt, Math.max(map.getZoom(), 18));
+                        }
+                        if (points.length === 0) {
+                            addPoint(pt[0], pt[1]);
+                        } else {
+                            const last = points[points.length - 1];
+                            if (haversineMeters(last, pt) >= 4.0) {
+                                addPoint(pt[0], pt[1]);
+                            }
+                        }
+                    },
+                    function () {
+                        statusEl.innerText = "GPS लोकेशन मिळण्यात अडचण; नकाशावर बिंदू जोडा.";
+                        stopAutoWalk();
+                    },
+                    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+                );
+            }
+
             function goHome() {
+                stopAutoWalk();
                 document.getElementById("survey-screen").classList.remove("active");
                 document.getElementById("home-screen").classList.add("active");
                 window.scrollTo({ top: 0, behavior: "smooth" });
@@ -952,10 +1059,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
                         if (map) {
                             map.setView(currentCenter, 17);
                         }
-                        if (!document.getElementById("place-input").value.trim()) {
-                            document.getElementById("place-input").value = q;
+                        if (!document.getElementById("village-name").value.trim()) {
+                            document.getElementById("village-name").value = q;
                         }
                         statusEl.innerText = q + " (" + lat.toFixed(5) + ", " + lon.toFixed(5) + ")";
+                        refreshSatbaraDisplay();
                     } else {
                         statusEl.innerText = "ठिकाण सापडले नाही.";
                     }
@@ -995,18 +1103,22 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     const res = await fetch(url);
                     const data = await res.json();
                     const addr = data.address || {};
-                    const place = addr.village || addr.town || addr.suburb || addr.city || addr.county || "";
-                    if (place) {
-                        if (!document.getElementById("place-input").value.trim()) {
-                            document.getElementById("place-input").value = place;
-                        }
-                        if (!document.getElementById("village-taluka").value.trim()) {
-                            document.getElementById("village-taluka").value = place;
-                        }
-                        statusEl.innerText = place + " (" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")";
-                    } else {
-                        statusEl.innerText = "(" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")";
+                    const village = addr.village || addr.town || addr.suburb || addr.city || "";
+                    const taluka = addr.county || "";
+                    const district = addr.state_district || "";
+
+                    if (village && !document.getElementById("village-name").value.trim()) {
+                        document.getElementById("village-name").value = village;
                     }
+                    if (taluka && !document.getElementById("taluka-name").value.trim()) {
+                        document.getElementById("taluka-name").value = taluka;
+                    }
+                    if (district && !document.getElementById("district-name").value.trim()) {
+                        document.getElementById("district-name").value = district;
+                    }
+
+                    const label = [village, taluka, district].filter(Boolean).join(", ");
+                    statusEl.innerText = (label ? label + " • " : "") + "(" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")";
                     refreshSatbaraDisplay();
                 } catch (e) {
                     statusEl.innerText = "(" + lat.toFixed(5) + ", " + lng.toFixed(5) + ")";
@@ -1151,14 +1263,25 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 refreshSatbaraDisplay();
             }
 
+            function exportPdfReport() {
+                const sqMeters = computePolygonAreaSqMeters(points);
+                if (points.length < 3 || sqMeters <= 0) {
+                    document.getElementById("survey-msg").innerText = "PDF साठी नकाशावर किमान ३ बिंदू जोडून क्षेत्रफळ मोजा.";
+                    return;
+                }
+                window.print();
+            }
+
             async function saveSurvey() {
+                const district = document.getElementById("district-name").value.trim();
+                const taluka = document.getElementById("taluka-name").value.trim();
+                const village = document.getElementById("village-name").value.trim();
                 const gat = document.getElementById("gat-number").value.trim() || "—";
                 const owner = document.getElementById("owner-name").value.trim() || "—";
                 const tenure = document.getElementById("tenure-type").value.trim();
-                const vt = document.getElementById("village-taluka").value.trim();
                 const satArea = document.getElementById("satbara-area-text").value.trim();
                 const crop = document.getElementById("crop-note").value.trim();
-                const place = document.getElementById("place-input").value.trim() || "—";
+                const place = getCombinedPlaceText() || "—";
                 const sqMeters = computePolygonAreaSqMeters(points);
                 const perimeter = computePerimeterMeters(points);
 
@@ -1174,10 +1297,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
+                        district_name: district,
+                        taluka_name: taluka,
+                        village_name: village,
                         gat_number: gat,
                         owner_name: owner,
                         tenure_type: tenure,
-                        village_taluka: vt,
                         satbara_area_text: satArea,
                         crop_note: crop,
                         place_name: place,
@@ -1190,25 +1315,26 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 });
 
                 const data = await res.json();
-                document.getElementById("survey-msg").innerText = data.message || "जतन झाले.";
+                document.getElementById("survey-msg").innerText = data.message || "नोंद साठवली.";
                 loadSavedSurveys();
             }
 
             function viewSurveyOnMap(item, parsedPts) {
                 if (!Array.isArray(parsedPts) || parsedPts.length < 3) return;
                 points = parsedPts;
+                document.getElementById("district-name").value = item.district_name || "";
+                document.getElementById("taluka-name").value = item.taluka_name || "";
+                document.getElementById("village-name").value = item.village_name || "";
                 document.getElementById("gat-number").value = item.gat_number === "—" ? "" : item.gat_number;
                 document.getElementById("owner-name").value = item.owner_name === "—" ? "" : item.owner_name;
                 document.getElementById("tenure-type").value = item.tenure_type || "";
-                document.getElementById("village-taluka").value = item.village_taluka || "";
                 document.getElementById("satbara-area-text").value = item.satbara_area_text || "";
                 document.getElementById("crop-note").value = item.crop_note || "";
-                document.getElementById("place-input").value = item.place_name === "—" ? "" : item.place_name;
                 redrawPolygonAndCalculate();
                 if (map && polygonLayer) {
                     map.fitBounds(polygonLayer.getBounds(), { padding: [24, 24] });
                 }
-                document.getElementById("survey-msg").innerText = "७/१२ व मोजणी नोंद नकाशावर दाखवली आहे.";
+                document.getElementById("survey-msg").innerText = "नोंद नकाशावर दाखवली आहे.";
             }
 
             async function deleteSurvey(id) {
@@ -1235,13 +1361,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
                         } catch (e) {}
 
                         const ownerText = item.owner_name && item.owner_name !== "—" ? " • " + item.owner_name : "";
-                        const satText = item.satbara_area_text ? " • ७/१२: " + item.satbara_area_text : "";
+                        const locText = [item.village_name, item.taluka_name, item.district_name].filter(Boolean).join(", ");
                         const el = document.createElement("div");
                         el.className = "saved-item";
 
                         const infoSpan = document.createElement("span");
                         infoSpan.innerHTML = "<strong>" + escapeHtml(item.gat_number) + "</strong>" + escapeHtml(ownerText) +
-                            escapeHtml(satText) + " — <strong>" + escapeHtml(item.area_acres) + " एकर</strong> (" + escapeHtml(item.area_gunthas) + " गुंठे)";
+                            (locText ? " (" + escapeHtml(locText) + ")" : "") +
+                            " — <strong>" + escapeHtml(item.area_acres) + " एकर</strong> (" + escapeHtml(item.area_gunthas) + " गुंठे)";
 
                         const actionsDiv = document.createElement("div");
                         actionsDiv.className = "saved-actions";
@@ -1280,7 +1407,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 document.getElementById("btn-confirm-login").addEventListener("click", submitLogin);
                 document.getElementById("btn-cancel-login").addEventListener("click", closeAuthModal);
 
-                ["gat-number", "owner-name", "tenure-type", "village-taluka", "satbara-area-text", "crop-note"].forEach(id => {
+                ["district-name", "taluka-name", "village-name", "gat-number", "owner-name", "tenure-type", "satbara-area-text", "crop-note"].forEach(id => {
                     document.getElementById(id).addEventListener("input", refreshSatbaraDisplay);
                     document.getElementById(id).addEventListener("change", refreshSatbaraDisplay);
                 });
@@ -1288,10 +1415,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
                 document.getElementById("btn-search-place").addEventListener("click", searchPlace);
                 document.getElementById("btn-locate").addEventListener("click", locateMe);
+                document.getElementById("btn-auto-walk").addEventListener("click", toggleAutoWalk);
                 document.getElementById("btn-add-center").addEventListener("click", addCurrentCenterPoint);
                 document.getElementById("btn-undo").addEventListener("click", undoPoint);
                 document.getElementById("btn-clear").addEventListener("click", clearPoints);
                 document.getElementById("btn-save-survey").addEventListener("click", saveSurvey);
+                document.getElementById("btn-export-pdf").addEventListener("click", exportPdfReport);
 
                 document.getElementById("btn-weather").addEventListener("click", function () {
                     alert("हवामान व सल्ला विभाग पुढील टप्प्यात जोडला जाईल.");
@@ -1345,10 +1474,10 @@ def get_surveys():
   conn.row_factory = sqlite3.Row
   cursor = conn.cursor()
   cursor.execute(
-      "SELECT id, gat_number, owner_name, tenure_type, village_taluka,"
-      " satbara_area_text, crop_note, place_name, area_sq_m, perimeter_m,"
-      " area_acres, area_gunthas, points_json, created_at FROM land_surveys"
-      " ORDER BY id DESC LIMIT 15"
+      "SELECT id, district_name, taluka_name, village_name, gat_number,"
+      " owner_name, tenure_type, satbara_area_text, crop_note, place_name,"
+      " area_sq_m, perimeter_m, area_acres, area_gunthas, points_json,"
+      " created_at FROM land_surveys ORDER BY id DESC LIMIT 15"
   )
   rows = [dict(r) for r in cursor.fetchall()]
   conn.close()
@@ -1358,13 +1487,15 @@ def get_surveys():
 @app.route("/api/surveys", methods=["POST"])
 def create_survey():
   payload = request.get_json(silent=True) or {}
+  district_name = str(payload.get("district_name", "")).strip()[:60]
+  taluka_name = str(payload.get("taluka_name", "")).strip()[:60]
+  village_name = str(payload.get("village_name", "")).strip()[:60]
   gat_number = str(payload.get("gat_number", "")).strip()[:40] or "—"
   owner_name = str(payload.get("owner_name", "")).strip()[:80] or "—"
   tenure_type = str(payload.get("tenure_type", "")).strip()[:50]
-  village_taluka = str(payload.get("village_taluka", "")).strip()[:90]
   satbara_area_text = str(payload.get("satbara_area_text", "")).strip()[:60]
   crop_note = str(payload.get("crop_note", "")).strip()[:80]
-  place_name = str(payload.get("place_name", "")).strip()[:80] or "—"
+  place_name = str(payload.get("place_name", "")).strip()[:120] or "—"
   points = payload.get("points")
 
   if not isinstance(points, list) or len(points) < 3:
@@ -1386,17 +1517,20 @@ def create_survey():
   cursor.execute(
       """
         INSERT INTO land_surveys (
-            gat_number, owner_name, tenure_type, village_taluka,
-            satbara_area_text, crop_note, place_name, area_sq_m,
-            perimeter_m, area_acres, area_gunthas, points_json
+            district_name, taluka_name, village_name, gat_number,
+            owner_name, tenure_type, satbara_area_text, crop_note,
+            place_name, area_sq_m, perimeter_m, area_acres,
+            area_gunthas, points_json
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     """,
       (
+          district_name,
+          taluka_name,
+          village_name,
           gat_number,
           owner_name,
           tenure_type,
-          village_taluka,
           satbara_area_text,
           crop_note,
           place_name,
@@ -1410,7 +1544,7 @@ def create_survey():
   conn.commit()
   conn.close()
 
-  return jsonify({"message": "मोजणी व ७/१२ नोंद जतन झाली."}), 201
+  return jsonify({"message": "नोंद साठवली."}), 201
 
 
 @app.route("/api/surveys/<int:survey_id>", methods=["DELETE"])
