@@ -199,7 +199,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
         body.phone-preview .quick-grid,
         body.phone-preview .area-grid,
         body.phone-preview .analysis-grid,
-        body.phone-preview .satbara-grid {
+        body.phone-preview .satbara-grid,
+        body.phone-preview .weather-grid {
             grid-template-columns: 1fr;
         }
 
@@ -298,6 +299,94 @@ HTML_PAGE = r"""<!DOCTYPE html>
             font-size: 13px;
             font-weight: 700;
             cursor: pointer;
+        }
+
+        .weather-loc-box {
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .weather-loc-title {
+            font-size: 16px;
+            font-weight: 700;
+            color: #f8fafc;
+        }
+
+        .weather-loc-sub {
+            font-size: 13px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .season-pill {
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            color: #7dd3fc;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 6px 12px;
+            border-radius: 999px;
+        }
+
+        .weather-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .weather-card {
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px;
+            text-align: center;
+        }
+
+        .weather-lbl {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .weather-val {
+            font-size: 22px;
+            font-weight: 700;
+            color: #86efac;
+            margin-top: 4px;
+        }
+
+        .weather-note {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .advice-box {
+            background: var(--bg-soft);
+            border-left: 4px solid #22c55e;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+
+        .advice-head {
+            font-size: 15px;
+            font-weight: 700;
+            color: #fde68a;
+            margin-bottom: 6px;
+        }
+
+        .advice-text {
+            font-size: 14px;
+            color: var(--text-main);
         }
 
         .satbara-card {
@@ -674,8 +763,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
                 <button class="quick-btn" id="btn-weather" type="button">
                     <span class="quick-icon">🌦️</span>
-                    <span class="quick-name">हवामान व सल्ला</span>
-                    <span class="quick-desc">पाऊस, तापमान व कामाची वेळ</span>
+                    <span class="quick-name">हवामान</span>
+                    <span class="quick-desc">सध्याचे लोकेशन, ऋतू व अंदाज</span>
                 </button>
 
                 <button class="quick-btn" id="btn-crop" type="button">
@@ -690,6 +779,59 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     <span class="quick-desc">खर्च व कामाची माहिती</span>
                 </button>
             </div>
+        </section>
+
+        <section class="screen card" id="weather-screen">
+            <div class="top-bar-row">
+                <h2 class="screen-title">हवामान</h2>
+                <button class="back-btn" id="btn-weather-home" type="button">← मुख्य पान</button>
+            </div>
+
+            <div class="weather-loc-box">
+                <div>
+                    <div class="weather-loc-title" id="w-place-title">सध्याच्या लोकेशनचे हवामान शोधत आहे...</div>
+                    <div class="weather-loc-sub" id="w-coords-sub">लोकेशन परवानगी तपासात आहे.</div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span class="season-pill" id="w-season-badge">ऋतू तपासत आहे</span>
+                    <button class="btn btn-blue btn-sm" id="btn-w-refresh" type="button">📍 माझी जागा</button>
+                </div>
+            </div>
+
+            <div class="weather-grid">
+                <div class="weather-card">
+                    <div class="weather-lbl">तापमान</div>
+                    <div class="weather-val" id="w-temp">—</div>
+                    <div class="weather-note" id="w-sky">—</div>
+                </div>
+                <div class="weather-card">
+                    <div class="weather-lbl">पावसाची शक्यता</div>
+                    <div class="weather-val" id="w-rain">—</div>
+                    <div class="weather-note" id="w-precip">—</div>
+                </div>
+                <div class="weather-card">
+                    <div class="weather-lbl">आर्द्रता (दमटपणा)</div>
+                    <div class="weather-val" id="w-humidity">—</div>
+                    <div class="weather-note">हवेतील ओलावा</div>
+                </div>
+                <div class="weather-card">
+                    <div class="weather-lbl">वाऱ्याचा वेग</div>
+                    <div class="weather-val" id="w-wind">—</div>
+                    <div class="weather-note">सध्याचा वारा</div>
+                </div>
+            </div>
+
+            <div class="advice-box">
+                <div class="advice-head" id="w-season-title">ऋतूनुसार सल्ला</div>
+                <div class="advice-text" id="w-season-advice">लाईव्ह लोकेशन आल्यावर या ठिकाणचा सल्ला येथे दिसेल.</div>
+            </div>
+
+            <div class="advice-box" style="border-left-color: #38bdf8;">
+                <div class="advice-head">शेती कामाचा सल्ला</div>
+                <div class="advice-text" id="w-work-advice">फवारणी व कामाची स्थिती लोकेशननंतर दिसेल.</div>
+            </div>
+
+            <div class="status-msg" id="w-status-msg"></div>
         </section>
 
         <section class="screen card" id="survey-screen">
@@ -850,6 +992,155 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     .replace(/</g, "&lt;")
                     .replace(/>/g, "&gt;")
                     .replace(/"/g, "&quot;");
+            }
+
+            function getCurrentSeasonInfo() {
+                const month = new Date().getMonth() + 1;
+                if (month >= 6 && month <= 10) {
+                    return {
+                        name: "पावसाळा (मॉन्सून)",
+                        badge: "ऋतू: पावसाळा",
+                        advice: "पावसाळी हंगामात शेतात पाण्याचा निचरा मोकळा ठेवा आणि पिकांची नियमित पाहणी करा."
+                    };
+                }
+                if (month >= 3 && month <= 5) {
+                    return {
+                        name: "उन्हाळा",
+                        badge: "ऋतू: उन्हाळा",
+                        advice: "उन्हाळ्यात दुपारचे कडक ऊन टाळून सकाळी किंवा संध्याकाळीच पाणी व मशागतीची कामे करा."
+                    };
+                }
+                return {
+                    name: "हिवाळा",
+                    badge: "ऋतू: हिवाळा",
+                    advice: "हिवाळ्यात सकाळी थंडी व दव राहते; पिकांच्या मुळाशी आवश्यक तेवढाच ओलावा ठेवा."
+                };
+            }
+
+            function weatherCodeToMarathi(code) {
+                if (code === 0) return "स्वच्छ आकाश";
+                if (code === 1 || code === 2) return "आंशिक ढगाळ";
+                if (code === 3) return "ढगाळ वातावरण";
+                if (code === 45 || code === 48) return "धुके / दव";
+                if (code >= 51 && code <= 67) return "रिमझिम / पाऊस";
+                if (code >= 71 && code <= 77) return "थंड हवामान";
+                if (code >= 80 && code <= 82) return "पावसाच्या सरी";
+                if (code >= 95) return "विजांचा कडकडाट व पाऊस";
+                return "सर्वसाधारण हवामान";
+            }
+
+            function goHome() {
+                stopAutoWalk();
+                document.getElementById("survey-screen").classList.remove("active");
+                document.getElementById("weather-screen").classList.remove("active");
+                document.getElementById("home-screen").classList.add("active");
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+
+            function openWeather() {
+                stopAutoWalk();
+                document.getElementById("home-screen").classList.remove("active");
+                document.getElementById("survey-screen").classList.remove("active");
+                document.getElementById("weather-screen").classList.add("active");
+                fetchLiveLocationWeather();
+            }
+
+            function fetchLiveLocationWeather() {
+                const season = getCurrentSeasonInfo();
+                document.getElementById("w-season-badge").innerText = season.badge;
+                document.getElementById("w-season-title").innerText = "ऋतूनुसार सल्ला (" + season.name + ")";
+                document.getElementById("w-season-advice").innerText = season.advice;
+
+                const titleEl = document.getElementById("w-place-title");
+                const subEl = document.getElementById("w-coords-sub");
+                const statusEl = document.getElementById("w-status-msg");
+
+                if (!navigator.geolocation) {
+                    titleEl.innerText = "लोकेशन उपलब्ध नाही";
+                    subEl.innerText = "या डिव्हाइसवर GPS लोकेशन समर्थित नाही.";
+                    statusEl.innerText = "";
+                    return;
+                }
+
+                titleEl.innerText = "लाईव्ह लोकेशन घेत आहे...";
+                subEl.innerText = "कृपया लोकेशन परवानगी (Allow) द्या.";
+                statusEl.innerText = "";
+
+                navigator.geolocation.getCurrentPosition(
+                    async function (pos) {
+                        const lat = pos.coords.latitude;
+                        const lng = pos.coords.longitude;
+                        subEl.innerText = "सध्याचे लोकेशन: " + lat.toFixed(5) + ", " + lng.toFixed(5);
+
+                        let placeLabel = "सध्याची जागा";
+                        try {
+                            const geoUrl = "https://nominatim.openstreetmap.org/reverse?format=json&lat=" + lat + "&lon=" + lng + "&accept-language=mr";
+                            const geoRes = await fetch(geoUrl);
+                            if (geoRes.ok) {
+                                const geoData = await geoRes.json();
+                                const addr = geoData.address || {};
+                                const v = addr.village || addr.town || addr.suburb || addr.city || "";
+                                const t = addr.county || "";
+                                const d = addr.state_district || "";
+                                const parts = [v, t, d].filter(Boolean);
+                                if (parts.length > 0) {
+                                    placeLabel = parts.join(", ");
+                                }
+                            }
+                        } catch (e) {}
+
+                        titleEl.innerText = placeLabel;
+
+                        try {
+                            const wUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lng +
+                                "&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m" +
+                                "&hourly=precipitation_probability&forecast_days=1&timezone=auto";
+                            const wRes = await fetch(wUrl);
+                            if (!wRes.ok) {
+                                throw new Error("weather fetch failed");
+                            }
+                            const wData = await wRes.json();
+                            const cur = wData.current || {};
+                            const probs = (wData.hourly && Array.isArray(wData.hourly.precipitation_probability))
+                                ? wData.hourly.precipitation_probability
+                                : [];
+                            const maxRainProb = probs.length > 0 ? Math.max.apply(null, probs) : null;
+
+                            const temp = typeof cur.temperature_2m === "number" ? cur.temperature_2m.toFixed(1) + "°C" : "—";
+                            const hum = typeof cur.relative_humidity_2m === "number" ? cur.relative_humidity_2m + "%" : "—";
+                            const wind = typeof cur.wind_speed_10m === "number" ? cur.wind_speed_10m.toFixed(1) + " किमी/ता" : "—";
+                            const precip = typeof cur.precipitation === "number" ? "सध्याचा पाऊस: " + cur.precipitation + " मिमी" : "पावसाची नोंद नाही";
+                            const rainProbText = maxRainProb !== null ? maxRainProb + "%" : "—";
+                            const skyText = weatherCodeToMarathi(cur.weather_code);
+
+                            document.getElementById("w-temp").innerText = temp;
+                            document.getElementById("w-sky").innerText = skyText;
+                            document.getElementById("w-rain").innerText = rainProbText;
+                            document.getElementById("w-precip").innerText = precip;
+                            document.getElementById("w-humidity").innerText = hum;
+                            document.getElementById("w-wind").innerText = wind;
+
+                            const windNum = typeof cur.wind_speed_10m === "number" ? cur.wind_speed_10m : 0;
+                            const rainNum = maxRainProb !== null ? maxRainProb : 0;
+                            if (rainNum >= 50 || windNum >= 25) {
+                                document.getElementById("w-work-advice").innerText =
+                                    "सध्या पावसाची शक्यता किंवा वाऱ्याचा वेग जास्त आहे; फवारणी टाळा आणि पिकांचे संरक्षण करा.";
+                            } else {
+                                document.getElementById("w-work-advice").innerText =
+                                    "सध्याच्या लोकेशनवर वारा व पावसाची स्थिती कामासाठी अनुकूल आहे; गरजेनुसार शेतीची कामे करा.";
+                            }
+                            statusEl.innerText = "फक्त या लोकेशनचे हवामान अपडेट केले आहे.";
+                        } catch (e) {
+                            statusEl.innerText = "हवामानाची माहिती आणता आली नाही; इंटरनेट तपासा.";
+                        }
+                    },
+                    function () {
+                        titleEl.innerText = "लोकेशन मिळाले नाही";
+                        subEl.innerText = "फोनचे GPS/लोकेशन चालू करून परवानगी द्या.";
+                        statusEl.innerText = "";
+                    },
+                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                );
             }
 
             function setAreaUnit(unit) {
@@ -1097,15 +1388,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 );
             }
 
-            function goHome() {
-                stopAutoWalk();
-                document.getElementById("survey-screen").classList.remove("active");
-                document.getElementById("home-screen").classList.add("active");
-                window.scrollTo({ top: 0, behavior: "smooth" });
-            }
-
             function openLandSurvey() {
                 document.getElementById("home-screen").classList.remove("active");
+                document.getElementById("weather-screen").classList.remove("active");
                 document.getElementById("survey-screen").classList.add("active");
 
                 if (!map && typeof L !== "undefined") {
@@ -1485,6 +1770,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
             document.addEventListener("DOMContentLoaded", function () {
                 document.getElementById("btn-open-survey").addEventListener("click", openLandSurvey);
+                document.getElementById("btn-weather").addEventListener("click", openWeather);
+                document.getElementById("btn-weather-home").addEventListener("click", goHome);
+                document.getElementById("btn-w-refresh").addEventListener("click", fetchLiveLocationWeather);
+
                 document.getElementById("btn-go-home").addEventListener("click", goHome);
                 document.getElementById("phone-toggle").addEventListener("click", togglePhonePreview);
                 document.getElementById("auth-btn").addEventListener("click", openAuthModal);
@@ -1514,9 +1803,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 document.getElementById("btn-save-survey").addEventListener("click", saveSurvey);
                 document.getElementById("btn-export-pdf").addEventListener("click", exportPdfReport);
 
-                document.getElementById("btn-weather").addEventListener("click", function () {
-                    alert("हवामान व सल्ला विभाग पुढील टप्प्यात जोडला जाईल.");
-                });
                 document.getElementById("btn-crop").addEventListener("click", function () {
                     alert("पीक व रोग मदत विभाग पुढील टप्प्यात जोडला जाईल.");
                 });
