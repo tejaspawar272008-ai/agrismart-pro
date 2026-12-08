@@ -19,6 +19,7 @@ def init_db():
         CREATE TABLE IF NOT EXISTS land_surveys (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             gat_number TEXT NOT NULL,
+            owner_name TEXT NOT NULL DEFAULT '',
             place_name TEXT NOT NULL,
             area_sq_m REAL NOT NULL,
             perimeter_m REAL NOT NULL,
@@ -28,6 +29,13 @@ def init_db():
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
+  cursor.execute("PRAGMA table_info(land_surveys)")
+  cols = [r[1] for r in cursor.fetchall()]
+  if "owner_name" not in cols:
+    cursor.execute(
+        "ALTER TABLE land_surveys ADD COLUMN owner_name TEXT NOT NULL DEFAULT"
+        " ''"
+    )
   conn.commit()
   conn.close()
 
@@ -278,8 +286,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
         .controls-row {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
             gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .gat-lookup-row {
+            display: flex;
+            gap: 8px;
             margin-bottom: 10px;
         }
 
@@ -297,6 +311,19 @@ HTML_PAGE = r"""<!DOCTYPE html>
             color: var(--text-main);
             font-size: 14px;
             width: 100%;
+        }
+
+        .owner-banner {
+            background: var(--bg-soft);
+            border-left: 4px solid var(--accent);
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+
+        .owner-banner strong {
+            color: #86efac;
         }
 
         .action-bar {
@@ -542,7 +569,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 <button class="quick-btn" id="btn-open-survey" type="button">
                     <span class="quick-icon">📐</span>
                     <span class="quick-name">जमीन मोजणी</span>
-                    <span class="quick-desc">नकाशा, लोकेशन व क्षेत्रफळ</span>
+                    <span class="quick-desc">नकाशा, गट नंबर व क्षेत्रफळ</span>
                 </button>
 
                 <button class="quick-btn" id="btn-weather" type="button">
@@ -571,9 +598,18 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 <button class="back-btn" id="btn-go-home" type="button">← मुख्य पान</button>
             </div>
 
-            <div class="controls-row">
+            <div class="gat-lookup-row">
                 <input type="text" id="gat-number" placeholder="गट नंबर / सर्वे नंबर">
+                <button class="btn btn-blue" id="btn-lookup-gat" type="button">गट तपासा</button>
+            </div>
+
+            <div class="controls-row">
+                <input type="text" id="owner-name" placeholder="नोंदीतील नाव (खातेदार / धारक)">
                 <input type="text" id="place-input" placeholder="गाव / शिवार">
+            </div>
+
+            <div class="owner-banner" id="gat-owner-banner">
+                गट नंबर व नाव टाकून "गट तपासा" दाबा किंवा नकाशावर बिंदू जोडा.
             </div>
 
             <div class="search-row">
@@ -616,16 +652,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 <div class="analysis-title">मोजणी तपशील</div>
                 <div class="analysis-grid">
                     <div class="analysis-item">
+                        गट व नाव नोंद
+                        <strong id="ana-owner">—</strong>
+                    </div>
+                    <div class="analysis-item">
                         बिंदू व परिमिती
                         <strong id="ana-points">० बिंदू • ० मी.</strong>
                     </div>
                     <div class="analysis-item">
                         आकार
                         <strong id="ana-shape">—</strong>
-                    </div>
-                    <div class="analysis-item">
-                        हद्द लांबी
-                        <strong id="ana-fence">० मी.</strong>
                     </div>
                     <div class="analysis-item">
                         जतन नोंदी
@@ -667,6 +703,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             let polygonLayer = null;
             let currentCenter = [19.7515, 75.7139];
             let isSignedIn = false;
+            let cachedSurveys = [];
 
             function escapeHtml(str) {
                 return String(str)
@@ -674,6 +711,63 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     .replace(/</g, "&lt;")
                     .replace(/>/g, "&gt;")
                     .replace(/"/g, "&quot;");
+            }
+
+            function refreshOwnerDisplay() {
+                const gat = document.getElementById("gat-number").value.trim();
+                const owner = document.getElementById("owner-name").value.trim();
+                const banner = document.getElementById("gat-owner-banner");
+                const anaOwner = document.getElementById("ana-owner");
+
+                const gatLabel = gat ? "गट नं. " + gat : "गट नंबर नोंद नाही";
+                const ownerLabel = owner ? owner : "नाव नोंद नाही";
+
+                banner.innerHTML = "<strong>" + escapeHtml(gatLabel) + "</strong> • नाव: <strong>" + escapeHtml(ownerLabel) + "</strong>";
+                anaOwner.innerText = gat ? gatLabel + " (" + ownerLabel + ")" : ownerLabel;
+            }
+
+            function lookupGatInMap() {
+                const gat = document.getElementById("gat-number").value.trim();
+                const typedOwner = document.getElementById("owner-name").value.trim();
+                const place = document.getElementById("place-input").value.trim();
+
+                if (!gat) {
+                    refreshOwnerDisplay();
+                    document.getElementById("survey-msg").innerText = "कृपया गट नंबर टाका.";
+                    return;
+                }
+
+                const matched = cachedSurveys.find(
+                    s => String(s.gat_number || "").trim().toLowerCase() === gat.toLowerCase()
+                );
+
+                if (matched) {
+                    if (matched.owner_name && !typedOwner) {
+                        document.getElementById("owner-name").value = matched.owner_name;
+                    }
+                    if (matched.place_name && !place) {
+                        document.getElementById("place-input").value = matched.place_name;
+                    }
+                    let parsedPts = [];
+                    try {
+                        parsedPts = JSON.parse(matched.points_json || "[]");
+                    } catch (e) {}
+                    if (Array.isArray(parsedPts) && parsedPts.length >= 3) {
+                        points = parsedPts;
+                        redrawPolygonAndCalculate();
+                        if (map && polygonLayer) {
+                            map.fitBounds(polygonLayer.getBounds(), { padding: [24, 24] });
+                        }
+                    }
+                    document.getElementById("survey-msg").innerText = "जतन केलेल्या नोंदीवरून गट व नाव दाखवले आहे.";
+                } else {
+                    if (place && !document.getElementById("search-place-input").value.trim()) {
+                        document.getElementById("search-place-input").value = place;
+                        searchPlace();
+                    }
+                    document.getElementById("survey-msg").innerText = "गट नंबर सेट केला; नाव टाकून नकाशावर बिंदू मोजा.";
+                }
+                refreshOwnerDisplay();
             }
 
             function applyAuthState(userName) {
@@ -771,6 +865,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 if (map) {
                     setTimeout(() => map.invalidateSize(), 160);
                 }
+                refreshOwnerDisplay();
                 locateMe();
                 loadSavedSurveys();
             }
@@ -922,6 +1017,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
             }
 
             function redrawPolygonAndCalculate() {
+                const gat = document.getElementById("gat-number").value.trim();
+                const owner = document.getElementById("owner-name").value.trim();
+                const tagPrefix = gat ? "गट " + gat + (owner ? " • " + owner : "") : (owner || "");
+
                 if (map && markersLayer) {
                     markersLayer.clearLayers();
                     if (polygonLayer) {
@@ -943,7 +1042,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             weight: 3,
                             fillColor: "#16a34a",
                             fillOpacity: 0.32
-                        }).addTo(map);
+                        });
+                        if (tagPrefix) {
+                            polygonLayer.bindPopup(escapeHtml(tagPrefix));
+                        }
+                        polygonLayer.addTo(map);
                     }
                 }
 
@@ -960,7 +1063,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 document.getElementById("out-hectares").innerText = hectares.toFixed(2);
 
                 document.getElementById("ana-points").innerText = points.length + " बिंदू • " + Math.round(perimeter) + " मी.";
-                document.getElementById("ana-fence").innerText = Math.round(perimeter) + " मी.";
 
                 let shapeText = "—";
                 if (points.length === 3) {
@@ -978,10 +1080,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 } else {
                     sidesBox.innerText = "बाजूंचे अंतर: " + sides.map(s => s.label + " (" + Math.round(s.meters) + " मी.)").join(" • ");
                 }
+                refreshOwnerDisplay();
             }
 
             async function saveSurvey() {
                 const gat = document.getElementById("gat-number").value.trim() || "—";
+                const owner = document.getElementById("owner-name").value.trim() || "—";
                 const place = document.getElementById("place-input").value.trim() || "—";
                 const sqMeters = computePolygonAreaSqMeters(points);
                 const perimeter = computePerimeterMeters(points);
@@ -999,6 +1103,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         gat_number: gat,
+                        owner_name: owner,
                         place_name: place,
                         area_sq_m: Number(sqMeters.toFixed(2)),
                         perimeter_m: Number(perimeter.toFixed(2)),
@@ -1013,16 +1118,17 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 loadSavedSurveys();
             }
 
-            function viewSurveyOnMap(rawPoints, gat, place) {
+            function viewSurveyOnMap(rawPoints, gat, owner, place) {
                 if (!Array.isArray(rawPoints) || rawPoints.length < 3) return;
                 points = rawPoints;
                 document.getElementById("gat-number").value = gat === "—" ? "" : gat;
+                document.getElementById("owner-name").value = owner === "—" ? "" : owner;
                 document.getElementById("place-input").value = place === "—" ? "" : place;
                 redrawPolygonAndCalculate();
                 if (map && polygonLayer) {
                     map.fitBounds(polygonLayer.getBounds(), { padding: [24, 24] });
                 }
-                document.getElementById("survey-msg").innerText = "नकाशावर मोजणी दाखवली आहे.";
+                document.getElementById("survey-msg").innerText = "नकाशावर गट व नाव दाखवले आहे.";
             }
 
             async function deleteSurvey(id) {
@@ -1038,6 +1144,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     const res = await fetch("/api/surveys");
                     const data = await res.json();
                     const surveys = data.surveys || [];
+                    cachedSurveys = surveys;
                     document.getElementById("ana-total-saved").innerText = surveys.length + " नोंदी";
 
                     const container = document.getElementById("saved-surveys");
@@ -1048,11 +1155,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             parsedPts = JSON.parse(item.points_json || "[]");
                         } catch (e) {}
 
+                        const ownerText = item.owner_name && item.owner_name !== "—" ? " • " + item.owner_name : "";
                         const el = document.createElement("div");
                         el.className = "saved-item";
 
                         const infoSpan = document.createElement("span");
-                        infoSpan.innerHTML = "<strong>" + escapeHtml(item.gat_number) + "</strong> (" + escapeHtml(item.place_name) + ") — " +
+                        infoSpan.innerHTML = "<strong>" + escapeHtml(item.gat_number) + "</strong>" + escapeHtml(ownerText) +
+                            " (" + escapeHtml(item.place_name) + ") — " +
                             "<strong>" + escapeHtml(item.area_acres) + " एकर</strong> (" + escapeHtml(item.area_gunthas) + " गुंठे)";
 
                         const actionsDiv = document.createElement("div");
@@ -1063,7 +1172,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                         viewBtn.className = "btn btn-blue btn-sm";
                         viewBtn.innerText = "नकाशावर पहा";
                         viewBtn.addEventListener("click", function () {
-                            viewSurveyOnMap(parsedPts, item.gat_number, item.place_name);
+                            viewSurveyOnMap(parsedPts, item.gat_number, item.owner_name, item.place_name);
                         });
 
                         const delBtn = document.createElement("button");
@@ -1090,6 +1199,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 document.getElementById("auth-btn").addEventListener("click", openAuthModal);
                 document.getElementById("btn-confirm-login").addEventListener("click", submitLogin);
                 document.getElementById("btn-cancel-login").addEventListener("click", closeAuthModal);
+
+                document.getElementById("gat-number").addEventListener("input", refreshOwnerDisplay);
+                document.getElementById("owner-name").addEventListener("input", refreshOwnerDisplay);
+                document.getElementById("btn-lookup-gat").addEventListener("click", lookupGatInMap);
 
                 document.getElementById("btn-search-place").addEventListener("click", searchPlace);
                 document.getElementById("btn-locate").addEventListener("click", locateMe);
@@ -1150,9 +1263,9 @@ def get_surveys():
   conn.row_factory = sqlite3.Row
   cursor = conn.cursor()
   cursor.execute(
-      "SELECT id, gat_number, place_name, area_sq_m, perimeter_m, area_acres,"
-      " area_gunthas, points_json, created_at FROM land_surveys ORDER BY id DESC"
-      " LIMIT 15"
+      "SELECT id, gat_number, owner_name, place_name, area_sq_m, perimeter_m,"
+      " area_acres, area_gunthas, points_json, created_at FROM land_surveys"
+      " ORDER BY id DESC LIMIT 15"
   )
   rows = [dict(r) for r in cursor.fetchall()]
   conn.close()
@@ -1163,6 +1276,7 @@ def get_surveys():
 def create_survey():
   payload = request.get_json(silent=True) or {}
   gat_number = str(payload.get("gat_number", "")).strip()[:40] or "—"
+  owner_name = str(payload.get("owner_name", "")).strip()[:80] or "—"
   place_name = str(payload.get("place_name", "")).strip()[:80] or "—"
   points = payload.get("points")
 
@@ -1184,11 +1298,12 @@ def create_survey():
   cursor = conn.cursor()
   cursor.execute(
       """
-        INSERT INTO land_surveys (gat_number, place_name, area_sq_m, perimeter_m, area_acres, area_gunthas, points_json)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO land_surveys (gat_number, owner_name, place_name, area_sq_m, perimeter_m, area_acres, area_gunthas, points_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     """,
       (
           gat_number,
+          owner_name,
           place_name,
           area_sq_m,
           perimeter_m,
