@@ -60,6 +60,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             --text-muted: #9fb0c7;
             --accent: #16a34a;
             --accent-hover: #15803d;
+            --danger: #dc2626;
             --border: rgba(159, 176, 199, 0.16);
         }
 
@@ -279,6 +280,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
             gap: 10px;
+            margin-bottom: 10px;
+        }
+
+        .search-row {
+            display: flex;
+            gap: 8px;
             margin-bottom: 12px;
         }
 
@@ -294,7 +301,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
         .action-bar {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
             gap: 10px;
             margin-bottom: 14px;
         }
@@ -302,10 +309,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
         .btn {
             border: none;
             border-radius: 10px;
-            padding: 11px 14px;
+            padding: 10px 14px;
             font-size: 14px;
             font-weight: 700;
             cursor: pointer;
+        }
+
+        .btn-sm {
+            padding: 6px 10px;
+            font-size: 12px;
+            border-radius: 8px;
         }
 
         .btn-green {
@@ -319,6 +332,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
         .btn-blue {
             background: #2563eb;
+            color: #fff;
+        }
+
+        .btn-danger {
+            background: var(--danger);
             color: #fff;
         }
 
@@ -412,6 +430,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
             margin-top: 2px;
         }
 
+        .sides-box {
+            margin-top: 10px;
+            font-size: 13px;
+            color: var(--text-muted);
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+
         .status-msg {
             margin-top: 10px;
             font-size: 13px;
@@ -434,8 +462,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
             font-size: 13px;
             display: flex;
             justify-content: space-between;
+            align-items: center;
             gap: 10px;
             flex-wrap: wrap;
+        }
+
+        .saved-actions {
+            display: flex;
+            gap: 6px;
         }
 
         .modal-backdrop {
@@ -542,6 +576,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 <input type="text" id="place-input" placeholder="गाव / शिवार">
             </div>
 
+            <div class="search-row">
+                <input type="text" id="search-place-input" placeholder="नकाशावर गाव किंवा भाग शोधा">
+                <button class="btn btn-muted" id="btn-search-place" type="button">🔍 शोधा</button>
+            </div>
+
             <div class="action-bar">
                 <button class="btn btn-blue" id="btn-locate" type="button">📍 लोकेशन</button>
                 <button class="btn btn-green" id="btn-add-center" type="button">➕ बिंदू जोडा</button>
@@ -592,6 +631,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
                         जतन नोंदी
                         <strong id="ana-total-saved">० नोंदी</strong>
                     </div>
+                </div>
+                <div class="sides-box" id="ana-sides">
+                    बाजूंचे अंतर: बिंदू जोडल्यावर प्रत्येक बाजूची लांबी येथे दिसेल.
                 </div>
             </div>
 
@@ -733,6 +775,35 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 loadSavedSurveys();
             }
 
+            async function searchPlace() {
+                const q = document.getElementById("search-place-input").value.trim();
+                const statusEl = document.getElementById("gps-status");
+                if (!q) return;
+                statusEl.innerText = "ठिकाण शोधत आहे...";
+                try {
+                    const url = "https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + encodeURIComponent(q);
+                    const res = await fetch(url);
+                    const list = await res.json();
+                    if (Array.isArray(list) && list.length > 0) {
+                        const lat = parseFloat(list[0].lat);
+                        const lon = parseFloat(list[0].lon);
+                        currentCenter = [lat, lon];
+                        if (map) {
+                            map.setView(currentCenter, 17);
+                        }
+                        const placeInput = document.getElementById("place-input");
+                        if (!placeInput.value.trim()) {
+                            placeInput.value = q;
+                        }
+                        statusEl.innerText = q + " (" + lat.toFixed(5) + ", " + lon.toFixed(5) + ")";
+                    } else {
+                        statusEl.innerText = "ठिकाण सापडले नाही.";
+                    }
+                } catch (e) {
+                    statusEl.innerText = "शोधताना अडचण आली.";
+                }
+            }
+
             function locateMe() {
                 const statusEl = document.getElementById("gps-status");
                 if (!navigator.geolocation) {
@@ -811,16 +882,26 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
             }
 
-            function computePerimeterMeters(coords) {
-                if (coords.length < 2) return 0;
-                let perim = 0;
+            function getSideLengths(coords) {
+                const sides = [];
+                if (coords.length < 2) return sides;
                 for (let i = 0; i < coords.length - 1; i++) {
-                    perim += haversineMeters(coords[i], coords[i + 1]);
+                    sides.push({
+                        label: (i + 1) + "→" + (i + 2),
+                        meters: haversineMeters(coords[i], coords[i + 1])
+                    });
                 }
                 if (coords.length >= 3) {
-                    perim += haversineMeters(coords[coords.length - 1], coords[0]);
+                    sides.push({
+                        label: coords.length + "→1",
+                        meters: haversineMeters(coords[coords.length - 1], coords[0])
+                    });
                 }
-                return perim;
+                return sides;
+            }
+
+            function computePerimeterMeters(coords) {
+                return getSideLengths(coords).reduce((sum, s) => sum + s.meters, 0);
             }
 
             function computePolygonAreaSqMeters(coords) {
@@ -867,7 +948,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 }
 
                 const sqMeters = computePolygonAreaSqMeters(points);
-                const perimeter = computePerimeterMeters(points);
+                const sides = getSideLengths(points);
+                const perimeter = sides.reduce((sum, s) => sum + s.meters, 0);
                 const acres = sqMeters / 4046.8564224;
                 const gunthas = acres * 40.0;
                 const hectares = sqMeters / 10000.0;
@@ -889,6 +971,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     shapeText = points.length + " कोन";
                 }
                 document.getElementById("ana-shape").innerText = shapeText;
+
+                const sidesBox = document.getElementById("ana-sides");
+                if (sides.length === 0) {
+                    sidesBox.innerText = "बाजूंचे अंतर: बिंदू जोडल्यावर प्रत्येक बाजूची लांबी येथे दिसेल.";
+                } else {
+                    sidesBox.innerText = "बाजूंचे अंतर: " + sides.map(s => s.label + " (" + Math.round(s.meters) + " मी.)").join(" • ");
+                }
             }
 
             async function saveSurvey() {
@@ -924,6 +1013,26 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 loadSavedSurveys();
             }
 
+            function viewSurveyOnMap(rawPoints, gat, place) {
+                if (!Array.isArray(rawPoints) || rawPoints.length < 3) return;
+                points = rawPoints;
+                document.getElementById("gat-number").value = gat === "—" ? "" : gat;
+                document.getElementById("place-input").value = place === "—" ? "" : place;
+                redrawPolygonAndCalculate();
+                if (map && polygonLayer) {
+                    map.fitBounds(polygonLayer.getBounds(), { padding: [24, 24] });
+                }
+                document.getElementById("survey-msg").innerText = "नकाशावर मोजणी दाखवली आहे.";
+            }
+
+            async function deleteSurvey(id) {
+                const res = await fetch("/api/surveys/" + id, { method: "DELETE" });
+                if (res.ok) {
+                    document.getElementById("survey-msg").innerText = "नोंद काढून टाकली.";
+                    loadSavedSurveys();
+                }
+            }
+
             async function loadSavedSurveys() {
                 try {
                     const res = await fetch("/api/surveys");
@@ -934,10 +1043,41 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     const container = document.getElementById("saved-surveys");
                     container.innerHTML = "";
                     surveys.forEach(item => {
+                        let parsedPts = [];
+                        try {
+                            parsedPts = JSON.parse(item.points_json || "[]");
+                        } catch (e) {}
+
                         const el = document.createElement("div");
                         el.className = "saved-item";
-                        el.innerHTML = "<span><strong>" + escapeHtml(item.gat_number) + "</strong> (" + escapeHtml(item.place_name) + ")</span>" +
-                            "<span><strong>" + escapeHtml(item.area_acres) + " एकर</strong> (" + escapeHtml(item.area_gunthas) + " गुंठे)</span>";
+
+                        const infoSpan = document.createElement("span");
+                        infoSpan.innerHTML = "<strong>" + escapeHtml(item.gat_number) + "</strong> (" + escapeHtml(item.place_name) + ") — " +
+                            "<strong>" + escapeHtml(item.area_acres) + " एकर</strong> (" + escapeHtml(item.area_gunthas) + " गुंठे)";
+
+                        const actionsDiv = document.createElement("div");
+                        actionsDiv.className = "saved-actions";
+
+                        const viewBtn = document.createElement("button");
+                        viewBtn.type = "button";
+                        viewBtn.className = "btn btn-blue btn-sm";
+                        viewBtn.innerText = "नकाशावर पहा";
+                        viewBtn.addEventListener("click", function () {
+                            viewSurveyOnMap(parsedPts, item.gat_number, item.place_name);
+                        });
+
+                        const delBtn = document.createElement("button");
+                        delBtn.type = "button";
+                        delBtn.className = "btn btn-danger btn-sm";
+                        delBtn.innerText = "काढा";
+                        delBtn.addEventListener("click", function () {
+                            deleteSurvey(item.id);
+                        });
+
+                        actionsDiv.appendChild(viewBtn);
+                        actionsDiv.appendChild(delBtn);
+                        el.appendChild(infoSpan);
+                        el.appendChild(actionsDiv);
                         container.appendChild(el);
                     });
                 } catch (e) {}
@@ -951,6 +1091,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 document.getElementById("btn-confirm-login").addEventListener("click", submitLogin);
                 document.getElementById("btn-cancel-login").addEventListener("click", closeAuthModal);
 
+                document.getElementById("btn-search-place").addEventListener("click", searchPlace);
                 document.getElementById("btn-locate").addEventListener("click", locateMe);
                 document.getElementById("btn-add-center").addEventListener("click", addCurrentCenterPoint);
                 document.getElementById("btn-undo").addEventListener("click", undoPoint);
@@ -1009,8 +1150,9 @@ def get_surveys():
   conn.row_factory = sqlite3.Row
   cursor = conn.cursor()
   cursor.execute(
-      "SELECT gat_number, place_name, area_sq_m, perimeter_m, area_acres,"
-      " area_gunthas, created_at FROM land_surveys ORDER BY id DESC LIMIT 10"
+      "SELECT id, gat_number, place_name, area_sq_m, perimeter_m, area_acres,"
+      " area_gunthas, points_json, created_at FROM land_surveys ORDER BY id DESC"
+      " LIMIT 15"
   )
   rows = [dict(r) for r in cursor.fetchall()]
   conn.close()
@@ -1059,6 +1201,16 @@ def create_survey():
   conn.close()
 
   return jsonify({"message": "मोजणी जतन झाली."}), 201
+
+
+@app.route("/api/surveys/<int:survey_id>", methods=["DELETE"])
+def delete_survey(survey_id):
+  conn = sqlite3.connect(DB_PATH)
+  cursor = conn.cursor()
+  cursor.execute("DELETE FROM land_surveys WHERE id = ?", (survey_id,))
+  conn.commit()
+  conn.close()
+  return jsonify({"message": "नोंद काढून टाकली."}), 200
 
 
 if __name__ == "__main__":
