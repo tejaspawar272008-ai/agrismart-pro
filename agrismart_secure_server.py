@@ -51,6 +51,17 @@ def init_db():
       cursor.execute(
           f"ALTER TABLE land_surveys ADD COLUMN {col_name} {col_def}"
       )
+
+  cursor.execute("""
+        CREATE TABLE IF NOT EXISTS saved_crops (
+            crop_id TEXT PRIMARY KEY,
+            variety TEXT NOT NULL DEFAULT '',
+            start_date TEXT NOT NULL DEFAULT '',
+            stage_index INTEGER NOT NULL DEFAULT 0,
+            notes TEXT NOT NULL DEFAULT '',
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
   conn.commit()
   conn.close()
 
@@ -99,7 +110,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             color: var(--text-main);
             min-height: 100vh;
             line-height: 1.65;
-            padding-bottom: 84px;
+            padding-bottom: 88px;
         }
 
         .header {
@@ -202,7 +213,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
         body.phone-preview .analysis-grid,
         body.phone-preview .satbara-grid,
         body.phone-preview .weather-grid,
-        body.phone-preview .two-day-grid {
+        body.phone-preview .two-day-grid,
+        body.phone-preview .detail-setup-grid {
             grid-template-columns: 1fr;
         }
 
@@ -421,6 +433,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
             font-weight: 700;
             color: #fde68a;
             margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
         }
 
         .advice-text {
@@ -428,29 +445,21 @@ HTML_PAGE = r"""<!DOCTYPE html>
             color: var(--text-main);
         }
 
-        .speak-bar {
-            margin-top: 12px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .mic-listen-btn {
+        .speaker-btn {
             background: #2563eb;
             color: #ffffff;
             border: none;
-            border-radius: 12px;
-            padding: 12px 18px;
-            font-size: 15px;
+            border-radius: 10px;
+            padding: 8px 14px;
+            font-size: 13px;
             font-weight: 700;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
         }
 
-        .mic-listen-btn.speaking {
+        .speaker-btn.speaking {
             background: #dc2626;
         }
 
@@ -458,24 +467,22 @@ HTML_PAGE = r"""<!DOCTYPE html>
         .crop-search-bar {
             display: flex;
             gap: 8px;
-            margin-bottom: 14px;
+            margin-bottom: 12px;
             align-items: center;
+            flex-wrap: wrap;
         }
 
-        .mic-search-btn {
-            background: #d97706;
-            color: #fff;
-            border: none;
-            border-radius: 10px;
-            padding: 11px 14px;
-            font-size: 15px;
-            font-weight: 700;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-
-        .mic-search-btn.listening {
-            background: #dc2626;
+        .save-crops-bar {
+            background: rgba(22, 163, 74, 0.14);
+            border: 1px solid rgba(22, 163, 74, 0.45);
+            border-radius: 14px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
         }
 
         .crop-section-label {
@@ -487,7 +494,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
         .crop-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
             gap: 10px;
             margin-bottom: 14px;
         }
@@ -551,6 +558,155 @@ HTML_PAGE = r"""<!DOCTYPE html>
             margin-top: 2px;
         }
 
+        /* निवडलेल्या पिकाचा सविस्तर शेती मेनू */
+        .detail-hero {
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .detail-hero-left {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .detail-big-icon {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: var(--bg-main);
+            border: 2px solid #22c55e;
+            display: grid;
+            place-items: center;
+            font-size: 36px;
+            flex-shrink: 0;
+        }
+
+        .detail-setup-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .setup-field-box {
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 10px 12px;
+        }
+
+        .setup-lbl {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 5px;
+            display: block;
+            font-weight: 600;
+        }
+
+        .day-counter-pill {
+            background: rgba(234, 179, 8, 0.15);
+            border: 1px solid rgba(234, 179, 8, 0.45);
+            color: #fde68a;
+            font-size: 14px;
+            font-weight: 700;
+            padding: 6px 12px;
+            border-radius: 999px;
+        }
+
+        .stage-tabs {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 6px;
+            margin-bottom: 14px;
+        }
+
+        .stage-tab-btn {
+            background: var(--bg-soft);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 9px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .stage-tab-btn.active {
+            background: rgba(22, 163, 74, 0.25);
+            border-color: #22c55e;
+            color: #86efac;
+        }
+
+        .guide-section-card {
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px;
+            margin-bottom: 12px;
+        }
+
+        .guide-section-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+
+        .guide-section-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #fde68a;
+        }
+
+        .guide-body-text {
+            font-size: 14px;
+            color: var(--text-main);
+            line-height: 1.75;
+        }
+
+        .timeline-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 8px;
+        }
+
+        .timeline-step {
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-left: 4px solid #22c55e;
+            border-radius: 10px;
+            padding: 10px 12px;
+        }
+
+        .timeline-step-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+            flex-wrap: wrap;
+        }
+
+        .timeline-step-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #86efac;
+        }
+
         /* खालचा टास्क बार (Bottom Taskbar) */
         .bottom-taskbar {
             position: fixed;
@@ -600,22 +756,27 @@ HTML_PAGE = r"""<!DOCTYPE html>
             background: var(--bg-soft);
             border: 1px solid rgba(34, 197, 94, 0.6);
             border-radius: 12px;
-            padding: 5px 10px;
+            padding: 5px 11px;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 7px;
             flex-shrink: 0;
             cursor: pointer;
         }
 
+        .taskbar-crop-chip.active-crop {
+            background: rgba(22, 163, 74, 0.28);
+            border-color: #4ade80;
+        }
+
         .taskbar-crop-pic {
-            width: 30px;
-            height: 30px;
+            width: 32px;
+            height: 32px;
             border-radius: 50%;
             background: var(--bg-main);
             display: grid;
             place-items: center;
-            font-size: 18px;
+            font-size: 19px;
         }
 
         .taskbar-crop-label {
@@ -1013,7 +1174,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 <button class="quick-btn" id="btn-crop" type="button">
                     <span class="quick-icon">🌱</span>
                     <span class="quick-name">पीक निवडा</span>
-                    <span class="quick-desc">तुमच्या भागातील पिके चित्रासह निवडा</span>
+                    <span class="quick-desc">पिके सेव्ह करा व संपूर्ण शेती मार्गदर्शन पहा</span>
                 </button>
 
                 <button class="quick-btn" id="btn-records" type="button">
@@ -1079,21 +1240,19 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
 
             <div class="advice-box">
-                <div class="advice-head" id="w-season-title">ऋतूनुसार सल्ला</div>
+                <div class="advice-head">
+                    <span id="w-season-title">ऋतूनुसार सल्ला</span>
+                    <button class="speaker-btn" id="btn-speak-weather" type="button">🔊 ऐका</button>
+                </div>
                 <div class="advice-text" id="w-season-advice">लाईव्ह लोकेशन आल्यावर या ठिकाणचा सल्ला येथे दिसेल.</div>
             </div>
 
             <div class="advice-box" style="border-left-color: #38bdf8;">
-                <div class="advice-head">शेती कामाचा सल्ला</div>
+                <div class="advice-head">
+                    <span>शेती कामाचा सल्ला</span>
+                    <button class="speaker-btn" id="btn-speak-work" type="button">🔊 ऐका</button>
+                </div>
                 <div class="advice-text" id="w-work-advice">फवारणी व कामाची स्थिती लोकेशननंतर दिसेल.</div>
-            </div>
-
-            <div class="speak-bar">
-                <button class="mic-listen-btn" id="btn-speak-weather" type="button">
-                    <span>🎤🔊</span>
-                    <span id="speak-weather-label">सल्ला वाचून ऐका</span>
-                </button>
-                <span style="font-size:13px; color:var(--text-muted);">वाचता येत नसल्यास हे बटण दाबून सल्ला ऐका.</span>
             </div>
 
             <div class="status-msg" id="w-status-msg"></div>
@@ -1109,20 +1268,104 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div class="weather-loc-box">
                 <div>
                     <div class="weather-loc-title" id="crop-loc-title">तुमच्या भागातील पिके शोधत आहे...</div>
-                    <div class="weather-loc-sub" id="crop-loc-sub">GPS लोकेशननुसार तुमच्या परिसरात होणारी पिके वर दिसतील.</div>
+                    <div class="weather-loc-sub" id="crop-loc-sub">पिकावर दाबून निवडा आणि खाली "पिके सेव्ह करा" दाबा.</div>
                 </div>
                 <button class="btn btn-blue btn-sm" id="btn-crop-refresh-loc" type="button">📍 माझा भाग</button>
             </div>
 
-            <div class="crop-search-bar">
-                <input type="text" id="crop-search-input" placeholder="पीक शोधा (उदा. द्राक्ष, कोबी, कांदा...)">
-                <button class="mic-search-btn" id="btn-crop-voice-search" type="button">🎤 बोला</button>
+            <div class="save-crops-bar">
+                <span style="font-size:14px; font-weight:700; color:#86efac;" id="selected-count-label">निवडलेली पिके: ०</span>
+                <button class="btn btn-green" id="btn-save-crops" type="button">💾 पिके सेव्ह करा</button>
             </div>
 
-            <div class="status-msg" id="crop-voice-status"></div>
+            <div class="crop-search-bar">
+                <input type="text" id="crop-search-input" placeholder="पीक शोधा (उदा. द्राक्ष, कोबी, कांदा...)">
+            </div>
 
-            <div class="crop-section-label" id="crop-grid-heading">तुमच्या भागातील व सर्व पिके (चित्रावर दाबून निवडा)</div>
+            <div class="status-msg" id="crop-save-status"></div>
+
+            <div class="crop-section-label">तुमच्या भागातील व सर्व पिके (चित्रावर दाबून निवडा)</div>
             <div class="crop-grid" id="crop-grid"></div>
+        </section>
+
+        <!-- निवडलेल्या पिकाचा संपूर्ण शेती मार्गदर्शक मेनू -->
+        <section class="screen card" id="crop-detail-screen">
+            <div class="top-bar-row">
+                <h2 class="screen-title" id="cd-screen-title">पीक व्यवस्थापन</h2>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button class="back-btn" id="btn-cd-pick-more" type="button">+ पीक निवडा</button>
+                    <button class="back-btn" id="btn-cd-home" type="button">← मुख्य पान</button>
+                </div>
+            </div>
+
+            <div class="detail-hero">
+                <div class="detail-hero-left">
+                    <div class="detail-big-icon" id="cd-big-icon">🍇</div>
+                    <div>
+                        <div style="font-size:20px; font-weight:700; color:#f8fafc;" id="cd-crop-name">द्राक्ष</div>
+                        <div style="font-size:13px; color:var(--text-muted);" id="cd-crop-subtitle">सुरुवातीपासून काढणीपर्यंत संपूर्ण माहिती</div>
+                    </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <span class="day-counter-pill" id="cd-days-badge">आजचा दिवस: दिवस १</span>
+                    <button class="speaker-btn" id="btn-speak-crop-all" type="button">🔊 संपूर्ण ऐका</button>
+                </div>
+            </div>
+
+            <div class="detail-setup-grid">
+                <div class="setup-field-box">
+                    <label class="setup-lbl" for="cd-variety-select">जात (व्हरायटी) निवडा</label>
+                    <select id="cd-variety-select"></select>
+                </div>
+                <div class="setup-field-box">
+                    <label class="setup-lbl" for="cd-start-date">छाटणी / लागवड / पेरणी तारीख</label>
+                    <input type="date" id="cd-start-date">
+                </div>
+                <div class="setup-field-box">
+                    <label class="setup-lbl" for="cd-stage-select">सध्याची अवस्था (स्टेज)</label>
+                    <select id="cd-stage-select"></select>
+                </div>
+            </div>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
+                <button class="btn btn-green" id="btn-save-crop-detail" type="button">💾 ही माहिती सेव्ह करा</button>
+                <button class="btn btn-danger btn-sm" id="btn-remove-this-crop" type="button">🗑️ हे पीक काढा</button>
+            </div>
+
+            <div class="status-msg" id="cd-save-msg"></div>
+
+            <!-- अवस्थांचे टप्पे -->
+            <div class="stage-tabs" id="cd-stage-tabs"></div>
+
+            <!-- १. सध्याच्या अवस्थेत काय करावे -->
+            <div class="guide-section-card">
+                <div class="guide-section-head">
+                    <span class="guide-section-title" id="cd-stage-work-title">१. सध्याच्या अवस्थेत नेमके काय करावे?</span>
+                    <button class="speaker-btn" id="btn-speak-stage-work" type="button">🔊 ऐका</button>
+                </div>
+                <div class="guide-body-text" id="cd-stage-work-text"></div>
+            </div>
+
+            <!-- २. पावडर, औषधे व फवारणी मार्गदर्शन -->
+            <div class="guide-section-card" style="border-left: 4px solid #38bdf8;">
+                <div class="guide-section-head">
+                    <span class="guide-section-title">२. पावडर, बुरशीनाशक, कीड व खत नियोजन</span>
+                    <button class="speaker-btn" id="btn-speak-powder" type="button">🔊 ऐका</button>
+                </div>
+                <div class="guide-body-text" id="cd-powder-text"></div>
+                <div style="font-size:12px; color:#fde68a; margin-top:8px;">
+                    टीप: फवारणी करण्यापूर्वी स्थानिक कृषी सेवा केंद्राकडून पिकाच्या अवस्थेनुसार अचूक प्रमाण तपासून घ्यावे.
+                </div>
+            </div>
+
+            <!-- ३. नवीन शेतकऱ्यांसाठी दिवस १ पासून काढणीपर्यंत संपूर्ण वेळापत्रक -->
+            <div class="guide-section-card" style="border-left: 4px solid #22c55e;">
+                <div class="guide-section-head">
+                    <span class="guide-section-title">३. दिवस १ पासून काढणीपर्यंत संपूर्ण वेळापत्रक</span>
+                    <button class="speaker-btn" id="btn-speak-timeline" type="button">🔊 ऐका</button>
+                </div>
+                <div class="timeline-list" id="cd-timeline-list"></div>
+            </div>
         </section>
 
         <!-- जमीन मोजणी स्क्रीन -->
@@ -1252,15 +1495,15 @@ HTML_PAGE = r"""<!DOCTYPE html>
         </section>
     </main>
 
-    <!-- खालचा टास्क बार -->
-    <nav class="bottom-taskbar" aria-label="मुख्य व निवडलेली पिके">
+    <!-- खालचा कायमस्वरूपी टास्क बार -->
+    <nav class="bottom-taskbar" aria-label="मुख्य व सेव्ह केलेली पिके">
         <div class="taskbar-inner">
             <button class="taskbar-home-btn" id="taskbar-home-btn" type="button">
                 <span>🏠</span>
                 <span>मुख्य पान</span>
             </button>
             <div class="taskbar-crops-strip" id="taskbar-crops-strip">
-                <span class="taskbar-empty-hint">निवडलेली पिके येथे चित्रासह दिसतील</span>
+                <span class="taskbar-empty-hint">निवडलेली पिके येथे चित्रासह कायम राहतील</span>
             </div>
         </div>
     </nav>
@@ -1290,67 +1533,472 @@ HTML_PAGE = r"""<!DOCTYPE html>
             let watchId = null;
             let isAutoWalking = false;
             let selectedAreaUnit = "एकर";
-            let isSpeakingWeather = false;
+            let activeSpeakingBtn = null;
 
             const ALL_CROPS = [
-                { id: "grapes", name: "द्राक्ष", icon: "🍇", keywords: "द्राक्ष द्राक्षे grapes draksha", regions: ["दिंडोरी", "नाशिक", "निफाड", "सांगली", "तासगाव", "सोलापूर", "पुणे", "बारामती", "इंदापूर"] },
-                { id: "onion", name: "कांदा", icon: "🧅", keywords: "कांदा कांदे onion kanda", regions: ["दिंडोरी", "नाशिक", "निफाड", "चांदवड", "येवला", "अहमदनगर", "पुणे", "सोलापूर"] },
-                { id: "tomato", name: "टोमॅटो", icon: "🍅", keywords: "टोमॅटो टमाटर tomato", regions: ["दिंडोरी", "नाशिक", "जुन्नर", "पुणे", "अहमदनगर", "सातारा"] },
-                { id: "cabbage", name: "कोबी", icon: "🥬", keywords: "कोबी पत्ता कोबी cabbage kobi", regions: ["दिंडोरी", "नाशिक", "पुणे", "सातारा", "अहमदनगर"] },
-                { id: "cauliflower", name: "फ्लॉवर", icon: "🥦", keywords: "फ्लॉवर फुलकोबी cauliflower flower", regions: ["दिंडोरी", "नाशिक", "पुणे", "सातारा", "कोल्हापूर"] },
-                { id: "sugarcane", name: "ऊस", icon: "🎋", keywords: "ऊस उस sugarcane oos", regions: ["कोल्हापूर", "सांगली", "सातारा", "पुणे", "सोलापूर", "अहमदनगर", "नाशिक", "दिंडोरी"] },
-                { id: "soybean", name: "सोयाबीन", icon: "🫘", keywords: "सोयाबीन soybean soyabean", regions: ["लातूर", "नांदेड", "परभणी", "अकोला", "अमरावती", "यवतमाळ", "बुलढाणा", "नाशिक", "दिंडोरी"] },
-                { id: "wheat", name: "गहू", icon: "🌾", keywords: "गहू गहु wheat gahu", regions: ["नाशिक", "दिंडोरी", "अहमदनगर", "पुणे", "जळगाव", "नागपूर", "अकोला"] },
-                { id: "gram", name: "हरभरा", icon: "🫛", keywords: "हरभरा चणा gram chana harbhara", regions: ["अहमदनगर", "सोलापूर", "लातूर", "अकोला", "अमरावती", "नाशिक", "दिंडोरी"] },
-                { id: "maize", name: "मका", icon: "🌽", keywords: "मका मक्का maize corn maka", regions: ["नाशिक", "दिंडोरी", "जळगाव", "औरंगाबाद", "छत्रपती संभाजीनगर", "अहमदनगर"] },
-                { id: "cotton", name: "कापूस", icon: "☁️", keywords: "कापूस कापुस cotton kapus", regions: ["जळगाव", "धुळे", "अकोला", "अमरावती", "यवतमाळ", "नागपूर", "वर्धा", "जालना", "परभणी"] },
-                { id: "pomegranate", name: "डाळिंब", icon: "🍎", keywords: "डाळिंब डाळिंबे pomegranate dalimb", regions: ["सोलापूर", "सांगोला", "नाशिक", "अहमदनगर", "पुणे", "सांगली"] },
-                { id: "banana", name: "केळी", icon: "🍌", keywords: "केळी केळे banana keli", regions: ["जळगाव", "रावेर", "नांदेड", "सोलापूर", "कोल्हापूर"] },
-                { id: "mango", name: "आंबा", icon: "🥭", keywords: "आंबा आंबे हापूस केशर mango amba", regions: ["रत्नागिरी", "सिंधुदुर्ग", "रायगड", "नाशिक", "औरंगाबाद", "पालघर"] },
-                { id: "orange", name: "संत्रा", icon: "🍊", keywords: "संत्रा संत्री मोसंबी orange santra", regions: ["नागपूर", "अमरावती", "वर्धा", "जालना", "औरंगाबाद"] },
-                { id: "chilli", name: "मिरची", icon: "🌶️", keywords: "मिरची मिरच्या chilli mirchi", regions: ["नंदुरबार", "धुळे", "जळगाव", "नाशिक", "दिंडोरी", "कोल्हापूर", "सांगली"] },
-                { id: "brinjal", name: "वांगी", icon: "🍆", keywords: "वांगी वांगे brinjal vangi", regions: ["नाशिक", "दिंडोरी", "पुणे", "अहमदनगर", "सोलापूर", "जळगाव"] },
-                { id: "potato", name: "बटाटा", icon: "🥔", keywords: "बटाटा बटाटे potato batata", regions: ["पुणे", "आंबेगाव", "खेड", "सातारा", "नाशिक"] },
-                { id: "groundnut", name: "भुईमूग", icon: "🥜", keywords: "भुईमूग शेंगदाणा groundnut bhuimug", regions: ["कोल्हापूर", "सांगली", "सातारा", "धुळे", "जळगाव", "नाशिक", "दिंडोरी"] },
-                { id: "turmeric", name: "हळद", icon: "🟡", keywords: "हळद turmeric halad", regions: ["सांगली", "हिंगोली", "नांदेड", "सातारा", "वाशिम"] },
-                { id: "ginger", name: "आले", icon: "🫚", keywords: "आले अद्रक ginger ale", regions: ["सातारा", "औरंगाबाद", "जालना", "पुणे", "नाशिक"] },
-                { id: "jowar", name: "ज्वारी", icon: "🌿", keywords: "ज्वारी jowar jwari", regions: ["सोलापूर", "अहमदनगर", "पुणे", "बीड", "उस्मानाबाद", "धाराशिव", "सांगली"] },
-                { id: "bajra", name: "बाजरी", icon: "🌱", keywords: "बाजरी bajra bajri", regions: ["नाशिक", "दिंडोरी", "अहमदनगर", "धुळे", "जळगाव", "पुणे"] },
-                { id: "rice", name: "भात (तांदूळ)", icon: "🍚", keywords: "भात तांदूळ rice bhat", regions: ["ठाणे", "पालघर", "रायगड", "रत्नागिरी", "सिंधुदुर्ग", "कोल्हापूर", "गोंदिया", "भंडारा", "इगतपुरी", "दिंडोरी"] },
-                { id: "watermelon", name: "कलिंगड", icon: "🍉", keywords: "कलिंगड टरबूज watermelon kalingad", regions: ["नाशिक", "अहमदनगर", "सोलापूर", "पुणे", "जळगाव"] },
-                { id: "okra", name: "भेंडी", icon: "🥒", keywords: "भेंडी okra bhendi", regions: ["नाशिक", "दिंडोरी", "पुणे", "ठाणे", "अहमदनगर"] }
+                {
+                    id: "grapes",
+                    name: "द्राक्ष",
+                    icon: "🍇",
+                    keywords: "द्राक्ष द्राक्षे grapes draksha",
+                    regions: ["दिंडोरी", "नाशिक", "निफाड", "सांगली", "तासगाव", "सोलापूर", "पुणे", "बारामती", "इंदापूर"],
+                    varieties: ["थॉम्पसन सीडलेस", "सोनाका", "माणिक चमन", "शरद सीडलेस", "नाना पर्पल", "सुधाकर सीडलेस"],
+                    stages: [
+                        {
+                            dayRange: "दिवस १ ते १५",
+                            minDay: 1, maxDay: 15,
+                            name: "छाटणी व डोळे फुटणे",
+                            work: "गोडी बहार किंवा खरड छाटणीनंतर बागेत स्वच्छता करा. काडीवरील सुप्त डोळे एकसमान फुटण्यासाठी पेस्टिंग व हलके पाणी द्या. तण काढून मुळांशी हवा खेळती ठेवा.",
+                            powder: "छाटणीनंतर बुरशीचा प्रादुर्भाव टाळण्यासाठी बोर्डो मिश्रण किंवा कॉपर ऑक्सिक्लोराईड पावडर फवारणी करा. डोळे फुटताना सुक्ष्म अन्नद्रव्ये (झिंक, बोरॉन) द्या."
+                        },
+                        {
+                            dayRange: "दिवस १६ ते ३५",
+                            minDay: 16, maxDay: 35,
+                            name: "फुटवा वाढ व घड निर्मिती",
+                            work: "अतिरिक्त कमजोर फुटी काढून (विनाकारण फूट विरळणी) मजबूत घड असलेल्या काड्या ठेवा. पोंगा अवस्थेत थ्रिप्स व उडद्या किडीवर लक्ष ठेवा.",
+                            powder: "डाऊनी मिल्ड्यू व करपा रोखण्यासाठी मॅन्कोझेब (M-45) किंवा प्रॉपिनिब पावडरची फवारणी करा. खोड व मुळांच्या बळकटीसाठी १९:१९:१९ विद्राव्य खत द्या."
+                        },
+                        {
+                            dayRange: "दिवस ३६ ते ५५",
+                            minDay: 36, maxDay: 55,
+                            name: "फुलोरा व सेटिंग अवस्था",
+                            work: "फुलोरा व सेटिंग काळात बागेत अतिपाणी टाळा; फक्त वाफसा स्थिती ठेवा. घड लांबवण्यासाठी व सेटिंग चांगली होण्यासाठी संजीवकांचे अचूक नियोजन करा.",
+                            powder: "फुलोऱ्यात भुरी (पावडरी मिल्ड्यू) व डाऊनी टाळण्यासाठी सल्फर पावडर (गंधक) किंवा कार्बेन्डाझिम/अँट्राकॉल पावडरचा वापर करा. बोरॉन व कॅल्शियम फवारणी करा."
+                        },
+                        {
+                            dayRange: "दिवस ५६ ते ९०",
+                            minDay: 56, maxDay: 90,
+                            name: "मणी वाढ व फुगवण अवस्था",
+                            work: "मणी ३ ते ४ मिमी व ६ ते ८ मिमी झाल्यावर घड विरळणी (थिनिंग) करा जेणेकरून मणी एकसमान मोठे होतील. बागेत ओलावा संतुलित ठेवा.",
+                            powder: "भुरी रोगासाठी पाण्यात विरघळणारे गंधक (सल्फर पावडर) आणि डाऊनीसाठी मेटॅलॅक्सिल + मॅन्कोझेब पावडर फवारा. फुगवणीसाठी १२:६१:०० व पोटॅश खते द्या."
+                        },
+                        {
+                            dayRange: "दिवस ९१ ते १२५",
+                            minDay: 91, maxDay: 125,
+                            name: "गोडी उतरणे व काढणी",
+                            work: "मण्यांमध्ये साखर (ब्रिक्स) उतरताना पाण्याचे प्रमाण हळूहळू कमी करा. कडक व खराब मणी काढून घड स्वच्छ करा व काढणीची तयारी करा.",
+                            powder: "काढणीच्या १५ ते २० दिवस आधी रासायनिक पावडर फवारणी बंद करा; आवश्यक असल्यास जैविक बुरशीनाशक (ट्रायकोडर्मा / स्यूडोमोनास पावडर) वापरा आणि ०:०:५० पोटॅश द्या."
+                        }
+                    ]
+                },
+                {
+                    id: "onion",
+                    name: "कांदा",
+                    icon: "🧅",
+                    keywords: "कांदा कांदे onion kanda",
+                    regions: ["दिंडोरी", "नाशिक", "निफाड", "चांदवड", "येवला", "अहमदनगर", "पुणे", "सोलापूर"],
+                    varieties: ["एन-५३ (लाल)", "भीमा सुपर", "भीमा किरण", "भीमा शक्ती", "पंचगंगा", "फुले समर्थ"],
+                    stages: [
+                        {
+                            dayRange: "दिवस १ ते २०",
+                            minDay: 1, maxDay: 20,
+                            name: "रोप पुनर्लागवड व मुळे धरणे",
+                            work: "गादी वाफ्यावर तयार झालेली ४०-४५ दिवसांची निरोगी रोपे शेतात लावा. लागवडीनंतर लगेच हलके पाणी द्या.",
+                            powder: "लागवडीपूर्वी रोपांची मुळे कार्बेन्डाझिम पावडर व कीटकनाशकाच्या द्रावणात बुडवून लावा; यामुळे मर रोग व करपा टळतो."
+                        },
+                        {
+                            dayRange: "दिवस २१ ते ५५",
+                            minDay: 21, maxDay: 55,
+                            name: "पातीची जोमदार वाढ",
+                            work: "खुरपणी करून शेत तणमुक्त ठेवा. नियमित ८-१० दिवसांच्या अंतराने पाणी द्या. पातीवर फुलकिडे (थ्रिप्स) तपासत रहा.",
+                            powder: "करपा रोगासाठी मॅन्कोझेब पावडर व थ्रिप्स नियंत्रणासाठी योग्य फवारणी करा. नत्र व स्फुरद खताचा पहिला हप्ता द्या."
+                        },
+                        {
+                            dayRange: "दिवस ५६ ते ८५",
+                            minDay: 56, maxDay: 85,
+                            name: "कांदा पोसणे (गाठा भरणे)",
+                            work: "जमिनीत कांद्याचा गाठा फुगण्यास सुरुवात होते; या काळात पाण्याचा ताण पडू देऊ नका आणि तण होऊ देऊ नका.",
+                            powder: "जांभळा करपा रोखण्यासाठी कॉपर ऑक्सिक्लोराईड किंवा प्रोपीकोनॅझोलसोबत झिंक व बोरॉन फवारणी करा; पोटॅश खत द्या."
+                        },
+                        {
+                            dayRange: "दिवस ८६ ते ११०",
+                            minDay: 86, maxDay: 110,
+                            name: "मान मोडणे व काढणी",
+                            work: "५०% कांद्याची मान नैसर्गिकरीत्या पडल्यावर पाणी बंद करा. कांदा काढून शेतात ३-४ दिवस पातीने झाकून सुकवा.",
+                            powder: "साठवणुकीत सड होऊ नये म्हणून काढणीपूर्वी १० दिवस फवारणी बंद ठेवा व सावलीत कांदा वाळवून चाळीत साठवा."
+                        }
+                    ]
+                },
+                {
+                    id: "tomato",
+                    name: "टोमॅटो",
+                    icon: "🍅",
+                    keywords: "टोमॅटो टमाटर tomato",
+                    regions: ["दिंडोरी", "नाशिक", "जुन्नर", "पुणे", "अहमदनगर", "सातारा"],
+                    varieties: ["अभिनव", "अर्का रक्षक", "भाग्यश्री", "वैशाली", "धनश्री", "साहो"],
+                    stages: [
+                        {
+                            dayRange: "दिवस १ ते २०",
+                            minDay: 1, maxDay: 20,
+                            name: "लागवड व मुळे स्थिर होणे",
+                            work: "मल्चिंग पेपर व ठिबक सिंचनावर रोपांची लागवड करा. मर रोगापासून बचावासाठी पाण्याचा निचरा नीट ठेवा.",
+                            powder: "लागवडीनंतर आळवणीसाठी कॉपर ऑक्सिक्लोराईड किंवा ट्रायकोडर्मा पावडर वापरा. रसशोषक किडींसाठी पिवळे चिकट सापळे लावा."
+                        },
+                        {
+                            dayRange: "दिवस २१ ते ४५",
+                            minDay: 21, maxDay: 45,
+                            name: "फांद्या वाढ व आधार (बांधणी)",
+                            work: "झाडांना बांबू व तारेचा आधार देऊन बांधणी करा. जमिनीलगतची जुनी पाने काढा जेणेकरून हवा खेळती राहील.",
+                            powder: "लवकर व उशिरा येणाऱ्या करप्यासाठी मॅन्कोझेब पावडर फवारा. पांढरी माशी व नागअळीवर नियंत्रण ठेवा."
+                        },
+                        {
+                            dayRange: "दिवस ४६ ते ७०",
+                            minDay: 46, maxDay: 70,
+                            name: "फुलोरा व फळधारणा",
+                            work: "फुले गळू नयेत म्हणून ठिबकद्वारे संतुलित पाणी द्या. कॅल्शियम व बोरॉनची कमतरता भासू देऊ नका.",
+                            powder: "फळ पोखरणाऱ्या अळीसाठी व करप्यासाठी योग्य पावडर/औषध फवारा आणि १२:६१:०० व कॅल्शियम नायट्रेट द्या."
+                        },
+                        {
+                            dayRange: "दिवस ७१ ते ११५",
+                            minDay: 71, maxDay: 115,
+                            name: "फळे भरणे व तोडणी",
+                            work: "फळांना लाल रंग येण्यास सुरुवात झाल्यावर दर ३-४ दिवसांनी तोडणी करा.",
+                            powder: "फळांवर डाग पडू नयेत म्हणून ०:०:५० पोटॅश द्या व तोडणीच्या काळात सुरक्षित जैविक पावडर वापरा."
+                        }
+                    ]
+                },
+                {
+                    id: "cabbage",
+                    name: "कोबी",
+                    icon: "🥬",
+                    keywords: "कोबी पत्ता कोबी cabbage kobi",
+                    regions: ["दिंडोरी", "नाशिक", "पुणे", "सातारा", "अहमदनगर"],
+                    varieties: ["गोल्डन एकर", "प्राईड ऑफ इंडिया", "सेंट", "ग्रीन एक्सप्रेस"],
+                    stages: [
+                        {
+                            dayRange: "दिवस १ ते २०",
+                            minDay: 1, maxDay: 20,
+                            name: "रोप लागवड व मुळे धरणे",
+                            work: "सरी-वरंबा किंवा गादी वाफ्यावर रोपांची लागवड करा व हलके पाणी द्या.",
+                            powder: "रोप मर टाळण्यासाठी कॉपर ऑक्सिक्लोराईड पावडरची आळवणी करा."
+                        },
+                        {
+                            dayRange: "दिवस २१ ते ४५",
+                            minDay: 21, maxDay: 45,
+                            name: "पाने पसरणे व वाढ",
+                            work: "खुरपणी करून माती मोकळी करा. चौकोनी ठिपक्यांच्या पतंगाच्या अळीवर लक्ष ठेवा.",
+                            powder: "अळी नियंत्रणासाठी निंबोळी पावडर/अर्क किंवा शिफारस केलेली फवारणी करा व नत्र खत द्या."
+                        },
+                        {
+                            dayRange: "दिवस ४६ ते ७५",
+                            minDay: 46, maxDay: 75,
+                            name: "गड्डा भरणे व काढणी",
+                            work: "कोबीचा गड्डा घट्ट व टणक झाल्यावर धारदार विळ्याने कापून काढणी करा.",
+                            powder: "गड्डा चांगला भरण्यासाठी पोटॅश व बोरॉन द्या; काढणीच्या १० दिवस आधी फवारणी थांबवा."
+                        }
+                    ]
+                },
+                {
+                    id: "cauliflower",
+                    name: "फ्लॉवर",
+                    icon: "🥦",
+                    keywords: "फ्लॉवर फुलकोबी cauliflower flower",
+                    regions: ["दिंडोरी", "नाशिक", "पुणे", "सातारा", "कोल्हापूर"],
+                    varieties: ["स्नोबॉल-१६", "पुसा दिपाली", "गिरिजा", "व्हाईट मार्व्हल"],
+                    stages: [
+                        {
+                            dayRange: "दिवस १ ते २०",
+                            minDay: 1, maxDay: 20,
+                            name: "लागवड व वाढ",
+                            work: "निरोगी रोपांची लागवड करून सुरुवातीला नियमित पाणी द्या.",
+                            powder: "बुरशीजन्य मर रोखण्यासाठी कार्बेन्डाझिम किंवा ट्रायकोडर्मा पावडर वापरा."
+                        },
+                        {
+                            dayRange: "दिवस २१ ते ५०",
+                            minDay: 21, maxDay: 50,
+                            name: "गड्डा तयार होणे",
+                            work: "गड्डा पांढराशुभ्र राहण्यासाठी बाहेरील मोठी पाने गड्ड्यावर झाकून बांधा (ब्लाँचिंग).",
+                            powder: "गड्डा पोकळ पडू नये म्हणून बोरॉन व मॉलिब्डेनम सूक्ष्म अन्नद्रव्ये फवारा."
+                        },
+                        {
+                            dayRange: "दिवस ५१ ते ८०",
+                            minDay: 51, maxDay: 80,
+                            name: "काढणी अवस्था",
+                            work: "गड्डा पूर्ण भरल्यावर पिवळा पडण्यापूर्वीच कापून बाजारात पाठवा.",
+                            powder: "काढणीपूर्वी रासायनिक फवारणी टाळा व स्वच्छ पाण्याने मशागत ठेवा."
+                        }
+                    ]
+                },
+                {
+                    id: "sugarcane",
+                    name: "ऊस",
+                    icon: "🎋",
+                    keywords: "ऊस उस sugarcane oos",
+                    regions: ["कोल्हापूर", "सांगली", "सातारा", "पुणे", "सोलापूर", "अहमदनगर", "नाशिक", "दिंडोरी"],
+                    varieties: ["को-८६०३२", "कोएम-०२६५ (फुले २६५)", "को-९२००५", "व्हीएसआय-८००५"],
+                    stages: [
+                        {
+                            dayRange: "दिवस १ ते ४५",
+                            minDay: 1, maxDay: 45,
+                            name: "उगवण अवस्था",
+                            work: "एक किंवा दोन डोळ्यांची बेणे प्रक्रिया करून लागवड करा. तणनाशक किंवा खुरपणीने शेत स्वच्छ ठेवा.",
+                            powder: "बेणे प्रक्रियेसाठी कार्बेन्डाझिम पावडर व ॲसिटोबॅक्टर जिवाणू संवर्धक वापरा."
+                        },
+                        {
+                            dayRange: "दिवस ४६ ते १२०",
+                            minDay: 46, maxDay: 120,
+                            name: "फुटवे येणे व बाळबांधणी",
+                            work: "भरपूर फुटवे येण्यासाठी ६०-७५ दिवसांनी बाळबांधणी करा. खोडकिडीवर लक्ष ठेवा.",
+                            powder: "हुमणी व खोडकिडीसाठी शिफारस केलेली पावडर/दाणेदार औषध व नत्र-स्फुरद खते द्या."
+                        },
+                        {
+                            dayRange: "दिवस १२१ ते २४०",
+                            minDay: 121, maxDay: 240,
+                            name: "मोठी बांधणी व जोमदार वाढ",
+                            work: "१२० दिवसांनी मोठी बांधणी करून सरी बदलून घ्या. पाण्याचा नियमित पुरवठा ठेवा.",
+                            powder: "तांबेरा व लोकरी मावा आढळल्यास मॅन्कोझेब पावडर फवारा आणि पोटॅश खताचा हप्ता द्या."
+                        },
+                        {
+                            dayRange: "दिवस २४१ ते ३६०",
+                            minDay: 241, maxDay: 360,
+                            name: "पक्वता व ऊस तोडणी",
+                            work: "साखर उतारा चांगला मिळण्यासाठी तोडणीपूर्वी २०-२५ दिवस पाणी बंद करा.",
+                            powder: "पक्वतेच्या काळात खते व फवारणी बंद ठेवा."
+                        }
+                    ]
+                },
+                {
+                    id: "soybean",
+                    name: "सोयाबीन",
+                    icon: "🫘",
+                    keywords: "सोयाबीन soybean soyabean",
+                    regions: ["लातूर", "नांदेड", "परभणी", "अकोला", "अमरावती", "यवतमाळ", "बुलढाणा", "नाशिक", "दिंडोरी"],
+                    varieties: ["जेएस-३३५", "फुले संगम (केडीएस-७२६)", "फुले किमया", "एमएयूएस-१५८"],
+                    stages: [
+                        {
+                            dayRange: "दिवस १ ते २०",
+                            minDay: 1, maxDay: 20,
+                            name: "पेरणी व उगवण",
+                            work: "पेरणीपूर्वी बियाण्याची उगवण क्षमता तपासा व ओलावा असताना पेरणी करा.",
+                            powder: "थायरम किंवा कार्बेन्डाझिम पावडर आणि रायझोबियम जिवाणू संवर्धकाची बीजप्रक्रिया करा."
+                        },
+                        {
+                            dayRange: "दिवस २१ ते ४५",
+                            minDay: 21, maxDay: 45,
+                            name: "शाखीय वाढ व फुलोरा",
+                            work: "कोळपणी व खुरपणी करून तण काढा. पाने खाणाऱ्या अळीवर नियंत्रण ठेवा.",
+                            powder: "पिवळा मोझॅक व अळीसाठी योग्य फवारणी करा आणि १९:१९:१९ विद्राव्य खत द्या."
+                        },
+                        {
+                            dayRange: "दिवस ४६ ते ७५",
+                            minDay: 46, maxDay: 75,
+                            name: "शेंगा भरणे",
+                            work: "शेंगांमध्ये दाणे भरताना पाण्याचा ताण पडल्यास संरक्षित पाणी द्या.",
+                            powder: "शेंगा पोखरणाऱ्या अळीसाठी व बुरशीसाठी योग्य पावडर/औषध फवारा; ०:५२:३४ खत द्या."
+                        },
+                        {
+                            dayRange: "दिवस ७६ ते १००",
+                            minDay: 76, maxDay: 100,
+                            name: "पक्वता व काढणी",
+                            work: "पाने पिवळी पडून गळाल्यावर व शेंगा वाळल्यावर काढणी व मळणी करा.",
+                            powder: "काढणीपूर्वी कोणतीही फवारणी करू नका; दाणे वाळवून साठवा."
+                        }
+                    ]
+                },
+                {
+                    id: "wheat",
+                    name: "गहू",
+                    icon: "🌾",
+                    keywords: "गहू गहु wheat gahu",
+                    regions: ["नाशिक", "दिंडोरी", "अहमदनगर", "पुणे", "जळगाव", "नागपूर", "अकोला"],
+                    varieties: ["त्र्यंबक", "तपोवन", "फुले समाधान", "लोक-१", "एचडी-२१८९"],
+                    stages: [
+                        {
+                            dayRange: "दिवस १ ते २१",
+                            minDay: 1, maxDay: 21,
+                            name: "पेरणी व मुकुटमुळे फुटणे",
+                            work: "पेरणीसाठी बीजप्रक्रिया करा. पेरणीनंतर १८ ते २१ दिवसांनी मुकुटमुळे फुटताना पहिले महत्त्वाचे पाणी द्या.",
+                            powder: "थायरम किंवा ट्रायकोडर्मा पावडर चोळून पेरणी करा; खताचा पहिला हप्ता द्या."
+                        },
+                        {
+                            dayRange: "दिवस २२ ते ६०",
+                            minDay: 22, maxDay: 60,
+                            name: "फुटवे व कांडी भरणे",
+                            work: "तण नियंत्रण करा आणि ४०-४५ दिवसांनी दुसरे पाणी द्या.",
+                            powder: "तांबेरा रोगाची लक्षणे दिसल्यास मॅन्कोझेब पावडर फवारा."
+                        },
+                        {
+                            dayRange: "दिवस ६१ ते ११०",
+                            minDay: 61, maxDay: 110,
+                            name: "ओंब्या व दाणे भरणे",
+                            work: "ओंब्या बाहेर पडताना व दाणे भरताना पाण्याचा ताण पडू देऊ नका; पीक पिवळे पडल्यावर काढणी करा.",
+                            powder: "ओंब्या भरण्यासाठी ०:५२:३४ फवारणी करा व काढणीपूर्वी १५ दिवस पाणी बंद करा."
+                        }
+                    ]
+                }
             ];
 
-            let selectedCropIds = [];
+            function buildGenericCropStages(cropName) {
+                return [
+                    {
+                        dayRange: "दिवस १ ते २०",
+                        minDay: 1, maxDay: 20,
+                        name: "पेरणी / लागवड व उगवण",
+                        work: cropName + " पिकासाठी जमीन भुसभुशीत करून निरोगी बियाणे किंवा रोपांची लागवड करा. सुरुवातीला हलके व नियमित पाणी द्या.",
+                        powder: "बियाणे किंवा रोपांना कार्बेन्डाझिम / ट्रायकोडर्मा पावडरची बीजप्रक्रिया करा जेणेकरून मर रोग व बुरशी टळेल."
+                    },
+                    {
+                        dayRange: "दिवस २१ ते ५०",
+                        minDay: 21, maxDay: 50,
+                        name: "जोमदार वाढ व मशागत",
+                        work: cropName + " पिकातील तण खुरपणी करून काढा. पानांवर रसशोषक कीड किंवा अळीचा प्रादुर्भाव तपासा.",
+                        powder: "करपा व बुरशी रोखण्यासाठी मॅन्कोझेब पावडर फवारा आणि वाढीसाठी १९:१९:१९ विद्राव्य खत द्या."
+                    },
+                    {
+                        dayRange: "दिवस ५१ ते ८०",
+                        minDay: 51, maxDay: 80,
+                        name: "फुलोरा व फळ/दाणे भरणे",
+                        work: "फुलोरा व उत्पादनाच्या टप्प्यात बागेत/शेतात ओलावा टिकवून ठेवा; अतिपाणी किंवा ताण टाळा.",
+                        powder: "फुलगळ टाळण्यासाठी बोरॉन व ०:५२:३४ खत फवारा; आवश्यक असल्यास शिफारस केलेली बुरशीनाशक पावडर वापरा."
+                    },
+                    {
+                        dayRange: "दिवस ८१ ते ११५",
+                        minDay: 81, maxDay: 115,
+                        name: "पक्वता व काढणी",
+                        work: cropName + " पीक पूर्ण पक्व झाल्यावर योग्य वेळी काढणी व प्रतवारी करा.",
+                        powder: "काढणीपूर्वी १० ते १५ दिवस रासायनिक पावडर फवारणी बंद ठेवा व ०:०:५० पोटॅश द्या."
+                    }
+                ];
+            }
+
+            const EXTRA_CROPS_META = [
+                { id: "gram", name: "हरभरा", icon: "🫛", keywords: "हरभरा चणा gram chana harbhara", regions: ["अहमदनगर", "सोलापूर", "लातूर", "अकोला", "अमरावती", "नाशिक", "दिंडोरी"], varieties: ["विजय", "दिग्विजय", "फुले विक्रम", "जाकी-९२१८"] },
+                { id: "maize", name: "मका", icon: "🌽", keywords: "मका मक्का maize corn maka", regions: ["नाशिक", "दिंडोरी", "जळगाव", "औरंगाबाद", "छत्रपती संभाजीनगर", "अहमदनगर"], varieties: ["राजर्षी", "फुले महर्षी", "पायोनियर", "बायो-९६८१"] },
+                { id: "cotton", name: "कापूस", icon: "☁️", keywords: "कापूस कापुस cotton kapus", regions: ["जळगाव", "धुळे", "अकोला", "अमरावती", "यवतमाळ", "नागपूर", "वर्धा", "जालना", "परभणी"], varieties: ["अजित-१५५", "राशी-६५९", "ब्रम्हा", "फुले तरंग"] },
+                { id: "pomegranate", name: "डाळिंब", icon: "🍎", keywords: "डाळिंब डाळिंबे pomegranate dalimb", regions: ["सोलापूर", "सांगोला", "नाशिक", "अहमदनगर", "पुणे", "सांगली"], varieties: ["भगवा", "सुपर भगवा", "गणेश", "मृदुला"] },
+                { id: "banana", name: "केळी", icon: "🍌", keywords: "केळी केळे banana keli", regions: ["जळगाव", "रावेर", "नांदेड", "सोलापूर", "कोल्हापूर"], varieties: ["ग्रँड नैन (G-9)", "श्रीमंती", "बसवराई"] },
+                { id: "mango", name: "आंबा", icon: "🥭", keywords: "आंबा आंबे हापूस केशर mango amba", regions: ["रत्नागिरी", "सिंधुदुर्ग", "रायगड", "नाशिक", "औरंगाबाद", "पालघर"], varieties: ["हापूस", "केशर", "पायरी", "रत्ना"] },
+                { id: "orange", name: "संत्रा", icon: "🍊", keywords: "संत्रा संत्री मोसंबी orange santra", regions: ["नागपूर", "अमरावती", "वर्धा", "जालना", "औरंगाबाद"], varieties: ["नागपुरी संत्रा", "न्यूसेलर मोसंबी", "फुले मोसंबी"] },
+                { id: "chilli", name: "मिरची", icon: "🌶️", keywords: "मिरची मिरच्या chilli mirchi", regions: ["नंदुरबार", "धुळे", "जळगाव", "नाशिक", "दिंडोरी", "कोल्हापूर", "सांगली"], varieties: ["अग्निरेखा", "तेजस्विनी", "पुसा ज्वाला", "संकेश्वरी"] },
+                { id: "brinjal", name: "वांगी", icon: "🍆", keywords: "वांगी वांगे brinjal vangi", regions: ["नाशिक", "दिंडोरी", "पुणे", "अहमदनगर", "सोलापूर", "जळगाव"], varieties: ["मांजरी गोटा", "फुले हरित", "कृष्णा", "पंचगंगा"] },
+                { id: "potato", name: "बटाटा", icon: "🥔", keywords: "बटाटा बटाटे potato batata", regions: ["पुणे", "आंबेगाव", "खेड", "सातारा", "नाशिक"], varieties: ["कुफरी ज्योती", "कुफरी पुखराज", "कुफरी बहार"] },
+                { id: "groundnut", name: "भुईमूग", icon: "🥜", keywords: "भुईमूग शेंगदाणा groundnut bhuimug", regions: ["कोल्हापूर", "सांगली", "सातारा", "धुळे", "जळगाव", "नाशिक", "दिंडोरी"], varieties: ["फुले प्रगती", "टीएजी-२४", "फुले उन्नती"] },
+                { id: "turmeric", name: "हळद", icon: "🟡", keywords: "हळद turmeric halad", regions: ["सांगली", "हिंगोली", "नांदेड", "सातारा", "वाशिम"], varieties: ["सेलम", "फुले स्वरूपा", "राजापुरी", "कृष्णा"] },
+                { id: "ginger", name: "आले", icon: "🫚", keywords: "आले अद्रक ginger ale", regions: ["सातारा", "औरंगाबाद", "जालना", "पुणे", "नाशिक"], varieties: ["माहीम", "वरदा", "रिओ-डी-जानेरो"] },
+                { id: "jowar", name: "ज्वारी", icon: "🌿", keywords: "ज्वारी jowar jwari", regions: ["सोलापूर", "अहमदनगर", "पुणे", "बीड", "उस्मानाबाद", "धाराशिव", "सांगली"], varieties: ["मालदांडी ३५-१", "फुले वसुधा", "फुले रेवती"] },
+                { id: "bajra", name: "बाजरी", icon: "🌱", keywords: "बाजरी bajra bajri", regions: ["नाशिक", "दिंडोरी", "अहमदनगर", "धुळे", "जळगाव", "पुणे"], varieties: ["आदिशक्ती", "फुले महाशक्ती", "शांती"] },
+                { id: "rice", name: "भात (तांदूळ)", icon: "🍚", keywords: "भात तांदूळ rice bhat", regions: ["ठाणे", "पालघर", "रायगड", "रत्नागिरी", "सिंधुदुर्ग", "कोल्हापूर", "गोंदिया", "भंडारा", "इगतपुरी", "दिंडोरी"], varieties: ["इंद्रायणी", "कोलम", "आंबेमोहोर", "रत्नागिरी-२४"] },
+                { id: "watermelon", name: "कलिंगड", icon: "🍉", keywords: "कलिंगड टरबूज watermelon kalingad", regions: ["नाशिक", "अहमदनगर", "सोलापूर", "पुणे", "जळगाव"], varieties: ["शुगर बेबी", "अर्का माणिक", "किरण"] },
+                { id: "okra", name: "भेंडी", icon: "🥒", keywords: "भेंडी okra bhendi", regions: ["नाशिक", "दिंडोरी", "पुणे", "ठाणे", "अहमदनगर"], varieties: ["परभणी क्रांती", "अर्का अनामिका", "फुले उत्कर्षा"] }
+            ];
+
+            EXTRA_CROPS_META.forEach(item => {
+                ALL_CROPS.push({
+                    id: item.id,
+                    name: item.name,
+                    icon: item.icon,
+                    keywords: item.keywords,
+                    regions: item.regions,
+                    varieties: item.varieties,
+                    stages: buildGenericCropStages(item.name)
+                });
+            });
+
+            let savedCropsMap = {};
+            let currentDetailCropId = null;
+            let currentDetailStageIdx = 0;
             let detectedRegionText = "";
 
-            function loadSavedCrops() {
+            function todayIsoDate() {
+                const d = new Date();
+                const m = String(d.getMonth() + 1).padStart(2, "0");
+                const day = String(d.getDate()).padStart(2, "0");
+                return d.getFullYear() + "-" + m + "-" + day;
+            }
+
+            function calcDaysElapsed(startDateStr) {
+                if (!startDateStr) return 1;
+                const start = new Date(startDateStr + "T00:00:00");
+                const now = new Date();
+                const todayZero = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                const diff = Math.floor((todayZero - start) / (1000 * 60 * 60 * 24)) + 1;
+                return diff >= 1 ? diff : 1;
+            }
+
+            async function loadSavedCropsFromServer() {
                 try {
-                    const raw = localStorage.getItem("kisan_selected_crops");
-                    if (raw) {
-                        const arr = JSON.parse(raw);
-                        if (Array.isArray(arr)) {
-                            selectedCropIds = arr;
+                    const rawLocal = localStorage.getItem("kisan_saved_crops_map");
+                    if (rawLocal) {
+                        const parsed = JSON.parse(rawLocal);
+                        if (parsed && typeof parsed === "object") {
+                            savedCropsMap = parsed;
                         }
                     }
                 } catch (e) {}
+
+                try {
+                    const res = await fetch("/api/saved-crops");
+                    if (res.ok) {
+                        const data = await res.json();
+                        const list = data.crops || [];
+                        if (list.length > 0) {
+                            const freshMap = {};
+                            list.forEach(row => {
+                                freshMap[row.crop_id] = {
+                                    crop_id: row.crop_id,
+                                    variety: row.variety || "",
+                                    start_date: row.start_date || todayIsoDate(),
+                                    stage_index: Number(row.stage_index || 0),
+                                    notes: row.notes || ""
+                                };
+                            });
+                            savedCropsMap = freshMap;
+                            localStorage.setItem("kisan_saved_crops_map", JSON.stringify(savedCropsMap));
+                        }
+                    }
+                } catch (e) {}
+
+                updateSelectedCountLabel();
                 renderBottomTaskbar();
             }
 
-            function persistSelectedCrops() {
+            async function saveCropsToServer() {
+                const statusEl = document.getElementById("crop-save-status");
+                const items = Object.values(savedCropsMap);
                 try {
-                    localStorage.setItem("kisan_selected_crops", JSON.stringify(selectedCropIds));
+                    localStorage.setItem("kisan_saved_crops_map", JSON.stringify(savedCropsMap));
                 } catch (e) {}
+
+                try {
+                    const res = await fetch("/api/saved-crops", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ crops: items })
+                    });
+                    if (res.ok) {
+                        statusEl.innerText = "निवडलेली पिके कायमस्वरूपी सेव्ह झाली! आता बॅक गेल्यासही टास्क बारमध्ये राहतील.";
+                    } else {
+                        statusEl.innerText = "पिके स्थानिक पातळीवर सेव्ह केली आहेत.";
+                    }
+                } catch (e) {
+                    statusEl.innerText = "पिके सेव्ह केली आहेत.";
+                }
+                renderBottomTaskbar();
+            }
+
+            function updateSelectedCountLabel() {
+                const lbl = document.getElementById("selected-count-label");
+                if (lbl) {
+                    lbl.innerText = "निवडलेली पिके: " + Object.keys(savedCropsMap).length;
+                }
             }
 
             function toggleCropSelection(cropId) {
-                const idx = selectedCropIds.indexOf(cropId);
-                if (idx >= 0) {
-                    selectedCropIds.splice(idx, 1);
+                const crop = ALL_CROPS.find(c => c.id === cropId);
+                if (!crop) return;
+
+                if (savedCropsMap[cropId]) {
+                    delete savedCropsMap[cropId];
                 } else {
-                    selectedCropIds.push(cropId);
+                    savedCropsMap[cropId] = {
+                        crop_id: cropId,
+                        variety: crop.varieties[0] || "",
+                        start_date: todayIsoDate(),
+                        stage_index: 0,
+                        notes: ""
+                    };
                 }
-                persistSelectedCrops();
+                updateSelectedCountLabel();
                 renderCropGrid();
                 renderBottomTaskbar();
             }
@@ -1360,22 +2008,22 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 if (!strip) return;
                 strip.innerHTML = "";
 
-                if (selectedCropIds.length === 0) {
+                const ids = Object.keys(savedCropsMap);
+                if (ids.length === 0) {
                     const hint = document.createElement("span");
                     hint.className = "taskbar-empty-hint";
-                    hint.innerText = "निवडलेली पिके येथे चित्रासह दिसतील";
+                    hint.innerText = "पीक निवडा मधून पिके सेव्ह केल्यावर ती येथे कायम राहतील";
                     strip.appendChild(hint);
                     return;
                 }
 
-                selectedCropIds.forEach(id => {
+                ids.forEach(id => {
                     const crop = ALL_CROPS.find(c => c.id === id);
                     if (!crop) return;
 
                     const chip = document.createElement("button");
                     chip.type = "button";
-                    chip.className = "taskbar-crop-chip";
-                    chip.title = crop.name + " (काढण्यासाठी दाबा)";
+                    chip.className = "taskbar-crop-chip" + (currentDetailCropId === id ? " active-crop" : "");
 
                     const pic = document.createElement("span");
                     pic.className = "taskbar-crop-pic";
@@ -1388,7 +2036,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     chip.appendChild(pic);
                     chip.appendChild(lbl);
                     chip.addEventListener("click", function () {
-                        openCropPicker();
+                        openCropDetail(crop.id);
                     });
                     strip.appendChild(chip);
                 });
@@ -1411,9 +2059,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 });
 
                 filtered.sort((a, b) => {
+                    const aSel = savedCropsMap[a.id] ? 2 : 0;
+                    const bSel = savedCropsMap[b.id] ? 2 : 0;
                     const aReg = isRegionalCrop(a, detectedRegionText) ? 1 : 0;
                     const bReg = isRegionalCrop(b, detectedRegionText) ? 1 : 0;
-                    return bReg - aReg;
+                    return (bSel + bReg) - (aSel + aReg);
                 });
 
                 grid.innerHTML = "";
@@ -1423,7 +2073,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 }
 
                 filtered.forEach(crop => {
-                    const isSel = selectedCropIds.includes(crop.id);
+                    const isSel = Boolean(savedCropsMap[crop.id]);
                     const isLocal = isRegionalCrop(crop, detectedRegionText);
 
                     const card = document.createElement("div");
@@ -1460,13 +2110,165 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 });
             }
 
+            function openCropDetail(cropId) {
+                const crop = ALL_CROPS.find(c => c.id === cropId);
+                if (!crop) return;
+
+                if (!savedCropsMap[cropId]) {
+                    savedCropsMap[cropId] = {
+                        crop_id: cropId,
+                        variety: crop.varieties[0] || "",
+                        start_date: todayIsoDate(),
+                        stage_index: 0,
+                        notes: ""
+                    };
+                }
+
+                currentDetailCropId = cropId;
+                const record = savedCropsMap[cropId];
+
+                hideAllScreens();
+                document.getElementById("crop-detail-screen").classList.add("active");
+                renderBottomTaskbar();
+
+                document.getElementById("cd-screen-title").innerText = crop.name + " — संपूर्ण पीक माहिती";
+                document.getElementById("cd-big-icon").innerText = crop.icon;
+                document.getElementById("cd-crop-name").innerText = crop.name;
+                document.getElementById("cd-crop-subtitle").innerText =
+                    "जाती: " + crop.varieties.slice(0, 3).join(", ") + " • दिवस व अवस्थेनुसार मार्गदर्शन";
+
+                const varSel = document.getElementById("cd-variety-select");
+                varSel.innerHTML = "";
+                crop.varieties.forEach(v => {
+                    const opt = document.createElement("option");
+                    opt.value = v;
+                    opt.innerText = v;
+                    if (v === record.variety) opt.selected = true;
+                    varSel.appendChild(opt);
+                });
+
+                const dateInput = document.getElementById("cd-start-date");
+                dateInput.value = record.start_date || todayIsoDate();
+
+                const stageSel = document.getElementById("cd-stage-select");
+                stageSel.innerHTML = "";
+                crop.stages.forEach((st, idx) => {
+                    const opt = document.createElement("option");
+                    opt.value = String(idx);
+                    opt.innerText = st.dayRange + " : " + st.name;
+                    stageSel.appendChild(opt);
+                });
+
+                const days = calcDaysElapsed(dateInput.value);
+                let autoStage = Number(record.stage_index || 0);
+                if (autoStage < 0 || autoStage >= crop.stages.length) autoStage = 0;
+
+                currentDetailStageIdx = autoStage;
+                stageSel.value = String(currentDetailStageIdx);
+                document.getElementById("cd-save-msg").innerText = "";
+
+                renderCropDetailStageContent();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+
+            function renderCropDetailStageContent() {
+                const crop = ALL_CROPS.find(c => c.id === currentDetailCropId);
+                if (!crop) return;
+
+                const dateVal = document.getElementById("cd-start-date").value || todayIsoDate();
+                const days = calcDaysElapsed(dateVal);
+                document.getElementById("cd-days-badge").innerText = "आजचा दिवस: दिवस " + days;
+
+                const tabsWrap = document.getElementById("cd-stage-tabs");
+                tabsWrap.innerHTML = "";
+                crop.stages.forEach((st, idx) => {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "stage-tab-btn" + (idx === currentDetailStageIdx ? " active" : "");
+                    btn.innerText = st.dayRange + " • " + st.name;
+                    btn.addEventListener("click", function () {
+                        currentDetailStageIdx = idx;
+                        document.getElementById("cd-stage-select").value = String(idx);
+                        renderCropDetailStageContent();
+                    });
+                    tabsWrap.appendChild(btn);
+                });
+
+                const stage = crop.stages[currentDetailStageIdx] || crop.stages[0];
+                document.getElementById("cd-stage-work-title").innerText =
+                    "१. सध्याची अवस्था: " + stage.name + " (" + stage.dayRange + ")";
+                document.getElementById("cd-stage-work-text").innerText = stage.work;
+                document.getElementById("cd-powder-text").innerText = stage.powder;
+
+                const tlList = document.getElementById("cd-timeline-list");
+                tlList.innerHTML = "";
+                crop.stages.forEach((st, idx) => {
+                    const box = document.createElement("div");
+                    box.className = "timeline-step";
+
+                    const head = document.createElement("div");
+                    head.className = "timeline-step-head";
+
+                    const t = document.createElement("span");
+                    t.className = "timeline-step-title";
+                    t.innerText = "टप्पा " + (idx + 1) + " (" + st.dayRange + "): " + st.name;
+
+                    const spk = document.createElement("button");
+                    spk.type = "button";
+                    spk.className = "speaker-btn";
+                    spk.innerText = "🔊 ऐका";
+                    spk.addEventListener("click", function () {
+                        const text = crop.name + " पिकाचा टप्पा " + (idx + 1) + ", " + st.dayRange + ", अवस्था " + st.name + ". " + st.work + " पावडर व फवारणी: " + st.powder;
+                        speakMarathiText(text, spk);
+                    });
+
+                    const desc = document.createElement("div");
+                    desc.style.fontSize = "13px";
+                    desc.style.color = "var(--text-main)";
+                    desc.innerText = st.work + " | फवारणी: " + st.powder;
+
+                    head.appendChild(t);
+                    head.appendChild(spk);
+                    box.appendChild(head);
+                    box.appendChild(desc);
+                    tlList.appendChild(box);
+                });
+            }
+
+            async function saveCurrentCropDetail() {
+                if (!currentDetailCropId) return;
+                const variety = document.getElementById("cd-variety-select").value;
+                const startDate = document.getElementById("cd-start-date").value || todayIsoDate();
+                const stageIdx = Number(document.getElementById("cd-stage-select").value || 0);
+
+                savedCropsMap[currentDetailCropId] = {
+                    crop_id: currentDetailCropId,
+                    variety: variety,
+                    start_date: startDate,
+                    stage_index: stageIdx,
+                    notes: ""
+                };
+
+                await saveCropsToServer();
+                document.getElementById("cd-save-msg").innerText = "या पिकाची जात, तारीख व अवस्था सेव्ह केली आहे.";
+            }
+
+            async function removeCurrentCropFromSaved() {
+                if (!currentDetailCropId) return;
+                delete savedCropsMap[currentDetailCropId];
+                currentDetailCropId = null;
+                await saveCropsToServer();
+                updateSelectedCountLabel();
+                goHome();
+            }
+
             function detectCropRegionByGps() {
                 const titleEl = document.getElementById("crop-loc-title");
                 const subEl = document.getElementById("crop-loc-sub");
 
                 if (!navigator.geolocation) {
                     titleEl.innerText = "सर्व पिकांची यादी";
-                    subEl.innerText = "खालील चित्रांवरून तुमच्या शेतातील पीक निवडा.";
+                    subEl.innerText = "पिके निवडून 'पिके सेव्ह करा' दाबा.";
                     renderCropGrid();
                     return;
                 }
@@ -1488,7 +2290,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                                 detectedRegionText = [v, t, d].filter(Boolean).join(", ");
                                 if (detectedRegionText) {
                                     titleEl.innerText = "तुमचा भाग: " + detectedRegionText;
-                                    subEl.innerText = "या परिसरात होणारी प्रमुख पिके वर दाखवली आहेत.";
+                                    subEl.innerText = "पिके निवडून 'पिके सेव्ह करा' दाबा; ती कायम टास्क बारमध्ये राहतील.";
                                 } else {
                                     titleEl.innerText = "तुमच्या परिसरातील पिके";
                                 }
@@ -1500,105 +2302,52 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     },
                     function () {
                         titleEl.innerText = "सर्व पिकांची यादी";
-                        subEl.innerText = "खालील चित्रांवरून तुमच्या शेतातील पीक निवडा.";
+                        subEl.innerText = "पिके निवडून 'पिके सेव्ह करा' दाबा.";
                         renderCropGrid();
                     },
                     { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 }
                 );
             }
 
-            function startCropVoiceSearch() {
-                const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-                const statusEl = document.getElementById("crop-voice-status");
-                const btn = document.getElementById("btn-crop-voice-search");
-
-                if (!SpeechRec) {
-                    statusEl.innerText = "या ब्राउझरमध्ये बोलून शोधण्याची सुविधा नाही; वर नाव टाईप करा.";
-                    return;
-                }
-
-                const recognition = new SpeechRec();
-                recognition.lang = "mr-IN";
-                recognition.interimResults = false;
-                recognition.maxAlternatives = 1;
-
-                btn.classList.add("listening");
-                btn.innerText = "🎙️ ऐकत आहे...";
-                statusEl.innerText = "पिकाचे नाव बोला (उदा. द्राक्ष, कांदा, कोबी)...";
-
-                recognition.onresult = function (event) {
-                    const spoken = (event.results[0][0].transcript || "").trim();
-                    document.getElementById("crop-search-input").value = spoken;
-                    statusEl.innerText = "ऐकलेले नाव: " + spoken;
-                    renderCropGrid();
-                };
-
-                recognition.onerror = function () {
-                    statusEl.innerText = "आवाज स्पष्ट ऐकू आला नाही; पुन्हा प्रयत्न करा.";
-                };
-
-                recognition.onend = function () {
-                    btn.classList.remove("listening");
-                    btn.innerText = "🎤 बोला";
-                };
-
-                recognition.start();
-            }
-
-            function stopWeatherSpeech() {
+            function stopAllSpeech() {
                 if ("speechSynthesis" in window) {
                     window.speechSynthesis.cancel();
                 }
-                isSpeakingWeather = false;
-                const btn = document.getElementById("btn-speak-weather");
-                const lbl = document.getElementById("speak-weather-label");
-                if (btn) btn.classList.remove("speaking");
-                if (lbl) lbl.innerText = "सल्ला वाचून ऐका";
+                if (activeSpeakingBtn) {
+                    activeSpeakingBtn.classList.remove("speaking");
+                    activeSpeakingBtn.innerText = activeSpeakingBtn.dataset.origLabel || "🔊 ऐका";
+                    activeSpeakingBtn = null;
+                }
             }
 
-            function toggleSpeakWeatherAdvice() {
-                const statusEl = document.getElementById("w-status-msg");
+            function speakMarathiText(text, btnEl) {
                 if (!("speechSynthesis" in window)) {
-                    statusEl.innerText = "या डिव्हाइसवर आवाज वाचून दाखवण्याची सुविधा उपलब्ध नाही.";
+                    return;
+                }
+                const wasSameBtn = activeSpeakingBtn === btnEl;
+                stopAllSpeech();
+                if (wasSameBtn) {
                     return;
                 }
 
-                if (isSpeakingWeather) {
-                    stopWeatherSpeech();
-                    return;
+                if (btnEl) {
+                    if (!btnEl.dataset.origLabel) {
+                        btnEl.dataset.origLabel = btnEl.innerText;
+                    }
+                    btnEl.classList.add("speaking");
+                    btnEl.innerText = "⏹️ थांबवा";
+                    activeSpeakingBtn = btnEl;
                 }
 
-                const place = document.getElementById("w-place-title").innerText;
-                const temp = document.getElementById("w-temp").innerText;
-                const sky = document.getElementById("w-sky").innerText;
-                const rain = document.getElementById("w-rain").innerText;
-                const seasonAdvice = document.getElementById("w-season-advice").innerText;
-                const workAdvice = document.getElementById("w-work-advice").innerText;
-
-                const fullText =
-                    place + " येथील आजचे हवामान. " +
-                    "तापमान " + temp + ", वातावरण " + sky + ". " +
-                    "पावसाची शक्यता " + rain + ". " +
-                    seasonAdvice + " " +
-                    workAdvice;
-
-                window.speechSynthesis.cancel();
-                const utter = new SpeechSynthesisUtterance(fullText);
+                const utter = new SpeechSynthesisUtterance(text);
                 utter.lang = "mr-IN";
                 utter.rate = 0.92;
-
-                isSpeakingWeather = true;
-                document.getElementById("btn-speak-weather").classList.add("speaking");
-                document.getElementById("speak-weather-label").innerText = "थांबवा";
-
                 utter.onend = function () {
-                    stopWeatherSpeech();
+                    stopAllSpeech();
                 };
                 utter.onerror = function () {
-                    stopWeatherSpeech();
-                    statusEl.innerText = "आवाज सुरू करताना अडचण आली.";
+                    stopAllSpeech();
                 };
-
                 window.speechSynthesis.speak(utter);
             }
 
@@ -1647,28 +2396,37 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
             function hideAllScreens() {
                 stopAutoWalk();
-                stopWeatherSpeech();
+                stopAllSpeech();
                 document.getElementById("home-screen").classList.remove("active");
                 document.getElementById("weather-screen").classList.remove("active");
                 document.getElementById("crop-screen").classList.remove("active");
+                document.getElementById("crop-detail-screen").classList.remove("active");
                 document.getElementById("survey-screen").classList.remove("active");
             }
 
             function goHome() {
+                currentDetailCropId = null;
                 hideAllScreens();
+                renderBottomTaskbar();
                 document.getElementById("home-screen").classList.add("active");
                 window.scrollTo({ top: 0, behavior: "smooth" });
             }
 
             function openWeather() {
+                currentDetailCropId = null;
                 hideAllScreens();
+                renderBottomTaskbar();
                 document.getElementById("weather-screen").classList.add("active");
                 fetchLiveLocationWeather();
             }
 
             function openCropPicker() {
+                currentDetailCropId = null;
                 hideAllScreens();
+                renderBottomTaskbar();
                 document.getElementById("crop-screen").classList.add("active");
+                document.getElementById("crop-save-status").innerText = "";
+                updateSelectedCountLabel();
                 renderCropGrid();
                 detectCropRegionByGps();
             }
@@ -1776,7 +2534,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                                 document.getElementById("w-work-advice").innerText =
                                     "आज या लोकेशनवर वारा व पावसाची स्थिती कामासाठी अनुकूल आहे; गरजेनुसार शेतीची कामे करा.";
                             }
-                            statusEl.innerText = "आजचे हवामान अपडेट केले आहे. ऐकण्यासाठी खालील बटण दाबा.";
+                            statusEl.innerText = "आजचे हवामान अपडेट केले आहे.";
                         } catch (e) {
                             statusEl.innerText = "हवामानाची माहिती आणता आली नाही; इंटरनेट तपासा.";
                         }
@@ -2036,7 +2794,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
             }
 
             function openLandSurvey() {
+                currentDetailCropId = null;
                 hideAllScreens();
+                renderBottomTaskbar();
                 document.getElementById("survey-screen").classList.add("active");
 
                 if (!map && typeof L !== "undefined") {
@@ -2415,19 +3175,74 @@ HTML_PAGE = r"""<!DOCTYPE html>
             }
 
             document.addEventListener("DOMContentLoaded", function () {
-                loadSavedCrops();
+                loadSavedCropsFromServer();
 
                 document.getElementById("btn-open-survey").addEventListener("click", openLandSurvey);
                 document.getElementById("btn-weather").addEventListener("click", openWeather);
                 document.getElementById("btn-weather-home").addEventListener("click", goHome);
                 document.getElementById("btn-w-refresh").addEventListener("click", fetchLiveLocationWeather);
-                document.getElementById("btn-speak-weather").addEventListener("click", toggleSpeakWeatherAdvice);
+
+                document.getElementById("btn-speak-weather").addEventListener("click", function () {
+                    const place = document.getElementById("w-place-title").innerText;
+                    const temp = document.getElementById("w-temp").innerText;
+                    const rain = document.getElementById("w-rain").innerText;
+                    const advice = document.getElementById("w-season-advice").innerText;
+                    speakMarathiText(place + ". आजचे तापमान " + temp + ", पावसाची शक्यता " + rain + ". " + advice, this);
+                });
+
+                document.getElementById("btn-speak-work").addEventListener("click", function () {
+                    speakMarathiText(document.getElementById("w-work-advice").innerText, this);
+                });
 
                 document.getElementById("btn-crop").addEventListener("click", openCropPicker);
                 document.getElementById("btn-crop-home").addEventListener("click", goHome);
                 document.getElementById("btn-crop-refresh-loc").addEventListener("click", detectCropRegionByGps);
                 document.getElementById("crop-search-input").addEventListener("input", renderCropGrid);
-                document.getElementById("btn-crop-voice-search").addEventListener("click", startCropVoiceSearch);
+                document.getElementById("btn-save-crops").addEventListener("click", saveCropsToServer);
+
+                document.getElementById("btn-cd-pick-more").addEventListener("click", openCropPicker);
+                document.getElementById("btn-cd-home").addEventListener("click", goHome);
+                document.getElementById("cd-start-date").addEventListener("change", renderCropDetailStageContent);
+                document.getElementById("cd-stage-select").addEventListener("change", function () {
+                    currentDetailStageIdx = Number(this.value || 0);
+                    renderCropDetailStageContent();
+                });
+                document.getElementById("btn-save-crop-detail").addEventListener("click", saveCurrentCropDetail);
+                document.getElementById("btn-remove-this-crop").addEventListener("click", removeCurrentCropFromSaved);
+
+                document.getElementById("btn-speak-stage-work").addEventListener("click", function () {
+                    const title = document.getElementById("cd-stage-work-title").innerText;
+                    const body = document.getElementById("cd-stage-work-text").innerText;
+                    speakMarathiText(title + ". " + body, this);
+                });
+
+                document.getElementById("btn-speak-powder").addEventListener("click", function () {
+                    speakMarathiText("पावडर, बुरशीनाशक व खत नियोजन. " + document.getElementById("cd-powder-text").innerText, this);
+                });
+
+                document.getElementById("btn-speak-timeline").addEventListener("click", function () {
+                    const crop = ALL_CROPS.find(c => c.id === currentDetailCropId);
+                    if (!crop) return;
+                    const allSteps = crop.stages.map((st, idx) =>
+                        "टप्पा " + (idx + 1) + ", " + st.dayRange + ", " + st.name + ". " + st.work + " फवारणी: " + st.powder
+                    ).join(" ");
+                    speakMarathiText(crop.name + " पिकाचे दिवस एक पासून काढणीपर्यंत संपूर्ण वेळापत्रक. " + allSteps, this);
+                });
+
+                document.getElementById("btn-speak-crop-all").addEventListener("click", function () {
+                    const crop = ALL_CROPS.find(c => c.id === currentDetailCropId);
+                    if (!crop) return;
+                    const variety = document.getElementById("cd-variety-select").value;
+                    const days = document.getElementById("cd-days-badge").innerText;
+                    const stageTitle = document.getElementById("cd-stage-work-title").innerText;
+                    const work = document.getElementById("cd-stage-work-text").innerText;
+                    const powder = document.getElementById("cd-powder-text").innerText;
+                    speakMarathiText(
+                        crop.name + " पीक, जात " + variety + ", " + days + ". " +
+                        stageTitle + ". " + work + " पावडर व फवारणी मार्गदर्शन: " + powder,
+                        this
+                    );
+                });
 
                 document.getElementById("taskbar-home-btn").addEventListener("click", goHome);
 
@@ -2498,6 +3313,55 @@ def login():
 def logout():
   session.pop("username", None)
   return jsonify({"signed_in": False})
+
+
+@app.route("/api/saved-crops", methods=["GET"])
+def get_saved_crops():
+  conn = sqlite3.connect(DB_PATH)
+  conn.row_factory = sqlite3.Row
+  cursor = conn.cursor()
+  cursor.execute(
+      "SELECT crop_id, variety, start_date, stage_index, notes FROM"
+      " saved_crops ORDER BY updated_at ASC"
+  )
+  rows = [dict(r) for r in cursor.fetchall()]
+  conn.close()
+  return jsonify({"crops": rows})
+
+
+@app.route("/api/saved-crops", methods=["POST"])
+def save_crops():
+  payload = request.get_json(silent=True) or {}
+  crops = payload.get("crops")
+  if not isinstance(crops, list):
+    return jsonify({"message": "अवैध यादी."}), 400
+
+  conn = sqlite3.connect(DB_PATH)
+  cursor = conn.cursor()
+  cursor.execute("DELETE FROM saved_crops")
+  for item in crops:
+    if not isinstance(item, dict):
+      continue
+    crop_id = str(item.get("crop_id", "")).strip()[:40]
+    if not crop_id:
+      continue
+    variety = str(item.get("variety", "")).strip()[:80]
+    start_date = str(item.get("start_date", "")).strip()[:20]
+    try:
+      stage_index = int(item.get("stage_index", 0))
+    except (TypeError, ValueError):
+      stage_index = 0
+    notes = str(item.get("notes", "")).strip()[:200]
+    cursor.execute(
+        """
+            INSERT INTO saved_crops (crop_id, variety, start_date, stage_index, notes)
+            VALUES (?, ?, ?, ?, ?)
+        """,
+        (crop_id, variety, start_date, stage_index, notes),
+    )
+  conn.commit()
+  conn.close()
+  return jsonify({"message": "पिके कायमस्वरूपी सेव्ह झाली."}), 200
 
 
 @app.route("/api/surveys", methods=["GET"])
