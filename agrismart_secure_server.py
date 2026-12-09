@@ -99,6 +99,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             color: var(--text-main);
             min-height: 100vh;
             line-height: 1.65;
+            padding-bottom: 84px;
         }
 
         .header {
@@ -188,7 +189,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         .wrap {
             max-width: 1060px;
             margin: 24px auto;
-            padding: 0 18px 40px;
+            padding: 0 18px 30px;
             transition: max-width 0.25s ease;
         }
 
@@ -200,8 +201,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
         body.phone-preview .area-grid,
         body.phone-preview .analysis-grid,
         body.phone-preview .satbara-grid,
-        body.phone-preview .weather-grid {
+        body.phone-preview .weather-grid,
+        body.phone-preview .two-day-grid {
             grid-template-columns: 1fr;
+        }
+
+        body.phone-preview .crop-grid {
+            grid-template-columns: repeat(2, 1fr);
         }
 
         .card {
@@ -249,7 +255,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         }
 
         .quick-icon {
-            font-size: 22px;
+            font-size: 24px;
             display: block;
             margin-bottom: 8px;
         }
@@ -369,6 +375,39 @@ HTML_PAGE = r"""<!DOCTYPE html>
             margin-top: 4px;
         }
 
+        .two-day-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .day-card {
+            background: var(--bg-soft);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px;
+        }
+
+        .day-title {
+            font-size: 15px;
+            font-weight: 700;
+            color: #fde68a;
+            margin-bottom: 6px;
+        }
+
+        .day-main {
+            font-size: 17px;
+            font-weight: 700;
+            color: #86efac;
+            margin-bottom: 4px;
+        }
+
+        .day-sub {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
         .advice-box {
             background: var(--bg-soft);
             border-left: 4px solid #22c55e;
@@ -389,6 +428,208 @@ HTML_PAGE = r"""<!DOCTYPE html>
             color: var(--text-main);
         }
 
+        .speak-bar {
+            margin-top: 12px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .mic-listen-btn {
+            background: #2563eb;
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            padding: 12px 18px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mic-listen-btn.speaking {
+            background: #dc2626;
+        }
+
+        /* पीक निवडा स्क्रीन */
+        .crop-search-bar {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 14px;
+            align-items: center;
+        }
+
+        .mic-search-btn {
+            background: #d97706;
+            color: #fff;
+            border: none;
+            border-radius: 10px;
+            padding: 11px 14px;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+
+        .mic-search-btn.listening {
+            background: #dc2626;
+        }
+
+        .crop-section-label {
+            font-size: 14px;
+            font-weight: 700;
+            color: #fde68a;
+            margin: 10px 0 8px;
+        }
+
+        .crop-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .crop-card {
+            background: var(--bg-soft);
+            border: 2px solid var(--border);
+            border-radius: 14px;
+            padding: 12px 8px;
+            text-align: center;
+            cursor: pointer;
+            position: relative;
+            transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .crop-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(34, 197, 94, 0.7);
+        }
+
+        .crop-card.selected {
+            border-color: #22c55e;
+            background: rgba(22, 163, 74, 0.22);
+        }
+
+        .crop-corner-badge {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: rgba(12, 19, 29, 0.85);
+            border: 1px solid var(--border);
+            display: grid;
+            place-items: center;
+            font-size: 13px;
+        }
+
+        .crop-photo-circle {
+            width: 58px;
+            height: 58px;
+            margin: 0 auto 8px;
+            border-radius: 50%;
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            display: grid;
+            place-items: center;
+            font-size: 32px;
+        }
+
+        .crop-name {
+            font-size: 15px;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+
+        .crop-tag {
+            font-size: 11px;
+            color: #86efac;
+            margin-top: 2px;
+        }
+
+        /* खालचा टास्क बार (Bottom Taskbar) */
+        .bottom-taskbar {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(15, 23, 36, 0.98);
+            border-top: 1px solid rgba(159, 176, 199, 0.24);
+            padding: 8px 14px;
+            z-index: 1500;
+            box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.45);
+        }
+
+        .taskbar-inner {
+            max-width: 1060px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            overflow-x: auto;
+        }
+
+        .taskbar-home-btn {
+            background: var(--accent);
+            color: #ffffff;
+            border: none;
+            border-radius: 12px;
+            padding: 8px 14px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .taskbar-crops-strip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            overflow-x: auto;
+            padding-bottom: 2px;
+        }
+
+        .taskbar-crop-chip {
+            background: var(--bg-soft);
+            border: 1px solid rgba(34, 197, 94, 0.6);
+            border-radius: 12px;
+            padding: 5px 10px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+            cursor: pointer;
+        }
+
+        .taskbar-crop-pic {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            background: var(--bg-main);
+            display: grid;
+            place-items: center;
+            font-size: 18px;
+        }
+
+        .taskbar-crop-label {
+            font-size: 13px;
+            font-weight: 700;
+            color: #f8fafc;
+        }
+
+        .taskbar-empty-hint {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* जमीन मोजणी */
         .satbara-card {
             background: var(--bg-soft);
             border: 1px solid var(--border);
@@ -715,8 +956,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
             body {
                 background: #ffffff !important;
                 color: #111827 !important;
+                padding-bottom: 0 !important;
             }
-            .header, .back-btn, .search-row, .action-bar, .bottom-actions, .saved-actions, #btn-lookup-gat {
+            .header, .back-btn, .search-row, .action-bar, .bottom-actions, .saved-actions, #btn-lookup-gat, .bottom-taskbar {
                 display: none !important;
             }
             .card, .satbara-card, .analysis-panel, .area-box, .analysis-item, .sides-box, .owner-banner, .saved-item {
@@ -750,6 +992,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </header>
 
     <main class="wrap">
+        <!-- मुख्य पान -->
         <section class="screen active card" id="home-screen">
             <h1 class="welcome-title">नमस्कार शेतकरी</h1>
             <div class="respect-line">अन्नदात्याच्या कष्टाला मनापासून सलाम.</div>
@@ -764,13 +1007,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 <button class="quick-btn" id="btn-weather" type="button">
                     <span class="quick-icon">🌦️</span>
                     <span class="quick-name">हवामान</span>
-                    <span class="quick-desc">सध्याचे लोकेशन, ऋतू व अंदाज</span>
+                    <span class="quick-desc">आजचे लोकेशन, ऋतू व सल्ला ऐका</span>
                 </button>
 
                 <button class="quick-btn" id="btn-crop" type="button">
                     <span class="quick-icon">🌱</span>
-                    <span class="quick-name">पीक व रोग मदत</span>
-                    <span class="quick-desc">कीड, रोग व खत मार्गदर्शन</span>
+                    <span class="quick-name">पीक निवडा</span>
+                    <span class="quick-desc">तुमच्या भागातील पिके चित्रासह निवडा</span>
                 </button>
 
                 <button class="quick-btn" id="btn-records" type="button">
@@ -781,6 +1024,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
         </section>
 
+        <!-- हवामान स्क्रीन -->
         <section class="screen card" id="weather-screen">
             <div class="top-bar-row">
                 <h2 class="screen-title">हवामान</h2>
@@ -789,7 +1033,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
             <div class="weather-loc-box">
                 <div>
-                    <div class="weather-loc-title" id="w-place-title">सध्याच्या लोकेशनचे हवामान शोधत आहे...</div>
+                    <div class="weather-loc-title" id="w-place-title">सध्याच्या लोकेशनचे आजचे हवामान शोधत आहे...</div>
                     <div class="weather-loc-sub" id="w-coords-sub">लोकेशन परवानगी तपासात आहे.</div>
                 </div>
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -800,12 +1044,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
             <div class="weather-grid">
                 <div class="weather-card">
-                    <div class="weather-lbl">तापमान</div>
+                    <div class="weather-lbl">आजचे तापमान</div>
                     <div class="weather-val" id="w-temp">—</div>
                     <div class="weather-note" id="w-sky">—</div>
                 </div>
                 <div class="weather-card">
-                    <div class="weather-lbl">पावसाची शक्यता</div>
+                    <div class="weather-lbl">आज पावसाची शक्यता</div>
                     <div class="weather-val" id="w-rain">—</div>
                     <div class="weather-note" id="w-precip">—</div>
                 </div>
@@ -821,6 +1065,19 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 </div>
             </div>
 
+            <div class="two-day-grid">
+                <div class="day-card">
+                    <div class="day-title">दिवस १ — आजची स्थिती</div>
+                    <div class="day-main" id="d1-summary">—</div>
+                    <div class="day-sub" id="d1-detail">आजचे तापमान व पाऊस स्थिती येथे दिसेल.</div>
+                </div>
+                <div class="day-card">
+                    <div class="day-title">दिवस २ — सलग पुढचा दिवस (२ दिवसांची नोंद)</div>
+                    <div class="day-main" id="d2-summary">—</div>
+                    <div class="day-sub" id="d2-detail">या जागेची सलग दोन दिवसांची तुलना येथे दिसेल.</div>
+                </div>
+            </div>
+
             <div class="advice-box">
                 <div class="advice-head" id="w-season-title">ऋतूनुसार सल्ला</div>
                 <div class="advice-text" id="w-season-advice">लाईव्ह लोकेशन आल्यावर या ठिकाणचा सल्ला येथे दिसेल.</div>
@@ -831,9 +1088,44 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 <div class="advice-text" id="w-work-advice">फवारणी व कामाची स्थिती लोकेशननंतर दिसेल.</div>
             </div>
 
+            <div class="speak-bar">
+                <button class="mic-listen-btn" id="btn-speak-weather" type="button">
+                    <span>🎤🔊</span>
+                    <span id="speak-weather-label">सल्ला वाचून ऐका</span>
+                </button>
+                <span style="font-size:13px; color:var(--text-muted);">वाचता येत नसल्यास हे बटण दाबून सल्ला ऐका.</span>
+            </div>
+
             <div class="status-msg" id="w-status-msg"></div>
         </section>
 
+        <!-- पीक निवडा स्क्रीन -->
+        <section class="screen card" id="crop-screen">
+            <div class="top-bar-row">
+                <h2 class="screen-title">पीक निवडा</h2>
+                <button class="back-btn" id="btn-crop-home" type="button">← मुख्य पान</button>
+            </div>
+
+            <div class="weather-loc-box">
+                <div>
+                    <div class="weather-loc-title" id="crop-loc-title">तुमच्या भागातील पिके शोधत आहे...</div>
+                    <div class="weather-loc-sub" id="crop-loc-sub">GPS लोकेशननुसार तुमच्या परिसरात होणारी पिके वर दिसतील.</div>
+                </div>
+                <button class="btn btn-blue btn-sm" id="btn-crop-refresh-loc" type="button">📍 माझा भाग</button>
+            </div>
+
+            <div class="crop-search-bar">
+                <input type="text" id="crop-search-input" placeholder="पीक शोधा (उदा. द्राक्ष, कोबी, कांदा...)">
+                <button class="mic-search-btn" id="btn-crop-voice-search" type="button">🎤 बोला</button>
+            </div>
+
+            <div class="status-msg" id="crop-voice-status"></div>
+
+            <div class="crop-section-label" id="crop-grid-heading">तुमच्या भागातील व सर्व पिके (चित्रावर दाबून निवडा)</div>
+            <div class="crop-grid" id="crop-grid"></div>
+        </section>
+
+        <!-- जमीन मोजणी स्क्रीन -->
         <section class="screen card" id="survey-screen">
             <div class="top-bar-row">
                 <h2 class="screen-title">सोपी जमीन मोजणी व नोंद</h2>
@@ -960,6 +1252,19 @@ HTML_PAGE = r"""<!DOCTYPE html>
         </section>
     </main>
 
+    <!-- खालचा टास्क बार -->
+    <nav class="bottom-taskbar" aria-label="मुख्य व निवडलेली पिके">
+        <div class="taskbar-inner">
+            <button class="taskbar-home-btn" id="taskbar-home-btn" type="button">
+                <span>🏠</span>
+                <span>मुख्य पान</span>
+            </button>
+            <div class="taskbar-crops-strip" id="taskbar-crops-strip">
+                <span class="taskbar-empty-hint">निवडलेली पिके येथे चित्रासह दिसतील</span>
+            </div>
+        </div>
+    </nav>
+
     <div class="modal-backdrop" id="auth-modal">
         <div class="modal-card">
             <h3>साइन इन</h3>
@@ -985,6 +1290,317 @@ HTML_PAGE = r"""<!DOCTYPE html>
             let watchId = null;
             let isAutoWalking = false;
             let selectedAreaUnit = "एकर";
+            let isSpeakingWeather = false;
+
+            const ALL_CROPS = [
+                { id: "grapes", name: "द्राक्ष", icon: "🍇", keywords: "द्राक्ष द्राक्षे grapes draksha", regions: ["दिंडोरी", "नाशिक", "निफाड", "सांगली", "तासगाव", "सोलापूर", "पुणे", "बारामती", "इंदापूर"] },
+                { id: "onion", name: "कांदा", icon: "🧅", keywords: "कांदा कांदे onion kanda", regions: ["दिंडोरी", "नाशिक", "निफाड", "चांदवड", "येवला", "अहमदनगर", "पुणे", "सोलापूर"] },
+                { id: "tomato", name: "टोमॅटो", icon: "🍅", keywords: "टोमॅटो टमाटर tomato", regions: ["दिंडोरी", "नाशिक", "जुन्नर", "पुणे", "अहमदनगर", "सातारा"] },
+                { id: "cabbage", name: "कोबी", icon: "🥬", keywords: "कोबी पत्ता कोबी cabbage kobi", regions: ["दिंडोरी", "नाशिक", "पुणे", "सातारा", "अहमदनगर"] },
+                { id: "cauliflower", name: "फ्लॉवर", icon: "🥦", keywords: "फ्लॉवर फुलकोबी cauliflower flower", regions: ["दिंडोरी", "नाशिक", "पुणे", "सातारा", "कोल्हापूर"] },
+                { id: "sugarcane", name: "ऊस", icon: "🎋", keywords: "ऊस उस sugarcane oos", regions: ["कोल्हापूर", "सांगली", "सातारा", "पुणे", "सोलापूर", "अहमदनगर", "नाशिक", "दिंडोरी"] },
+                { id: "soybean", name: "सोयाबीन", icon: "🫘", keywords: "सोयाबीन soybean soyabean", regions: ["लातूर", "नांदेड", "परभणी", "अकोला", "अमरावती", "यवतमाळ", "बुलढाणा", "नाशिक", "दिंडोरी"] },
+                { id: "wheat", name: "गहू", icon: "🌾", keywords: "गहू गहु wheat gahu", regions: ["नाशिक", "दिंडोरी", "अहमदनगर", "पुणे", "जळगाव", "नागपूर", "अकोला"] },
+                { id: "gram", name: "हरभरा", icon: "🫛", keywords: "हरभरा चणा gram chana harbhara", regions: ["अहमदनगर", "सोलापूर", "लातूर", "अकोला", "अमरावती", "नाशिक", "दिंडोरी"] },
+                { id: "maize", name: "मका", icon: "🌽", keywords: "मका मक्का maize corn maka", regions: ["नाशिक", "दिंडोरी", "जळगाव", "औरंगाबाद", "छत्रपती संभाजीनगर", "अहमदनगर"] },
+                { id: "cotton", name: "कापूस", icon: "☁️", keywords: "कापूस कापुस cotton kapus", regions: ["जळगाव", "धुळे", "अकोला", "अमरावती", "यवतमाळ", "नागपूर", "वर्धा", "जालना", "परभणी"] },
+                { id: "pomegranate", name: "डाळिंब", icon: "🍎", keywords: "डाळिंब डाळिंबे pomegranate dalimb", regions: ["सोलापूर", "सांगोला", "नाशिक", "अहमदनगर", "पुणे", "सांगली"] },
+                { id: "banana", name: "केळी", icon: "🍌", keywords: "केळी केळे banana keli", regions: ["जळगाव", "रावेर", "नांदेड", "सोलापूर", "कोल्हापूर"] },
+                { id: "mango", name: "आंबा", icon: "🥭", keywords: "आंबा आंबे हापूस केशर mango amba", regions: ["रत्नागिरी", "सिंधुदुर्ग", "रायगड", "नाशिक", "औरंगाबाद", "पालघर"] },
+                { id: "orange", name: "संत्रा", icon: "🍊", keywords: "संत्रा संत्री मोसंबी orange santra", regions: ["नागपूर", "अमरावती", "वर्धा", "जालना", "औरंगाबाद"] },
+                { id: "chilli", name: "मिरची", icon: "🌶️", keywords: "मिरची मिरच्या chilli mirchi", regions: ["नंदुरबार", "धुळे", "जळगाव", "नाशिक", "दिंडोरी", "कोल्हापूर", "सांगली"] },
+                { id: "brinjal", name: "वांगी", icon: "🍆", keywords: "वांगी वांगे brinjal vangi", regions: ["नाशिक", "दिंडोरी", "पुणे", "अहमदनगर", "सोलापूर", "जळगाव"] },
+                { id: "potato", name: "बटाटा", icon: "🥔", keywords: "बटाटा बटाटे potato batata", regions: ["पुणे", "आंबेगाव", "खेड", "सातारा", "नाशिक"] },
+                { id: "groundnut", name: "भुईमूग", icon: "🥜", keywords: "भुईमूग शेंगदाणा groundnut bhuimug", regions: ["कोल्हापूर", "सांगली", "सातारा", "धुळे", "जळगाव", "नाशिक", "दिंडोरी"] },
+                { id: "turmeric", name: "हळद", icon: "🟡", keywords: "हळद turmeric halad", regions: ["सांगली", "हिंगोली", "नांदेड", "सातारा", "वाशिम"] },
+                { id: "ginger", name: "आले", icon: "🫚", keywords: "आले अद्रक ginger ale", regions: ["सातारा", "औरंगाबाद", "जालना", "पुणे", "नाशिक"] },
+                { id: "jowar", name: "ज्वारी", icon: "🌿", keywords: "ज्वारी jowar jwari", regions: ["सोलापूर", "अहमदनगर", "पुणे", "बीड", "उस्मानाबाद", "धाराशिव", "सांगली"] },
+                { id: "bajra", name: "बाजरी", icon: "🌱", keywords: "बाजरी bajra bajri", regions: ["नाशिक", "दिंडोरी", "अहमदनगर", "धुळे", "जळगाव", "पुणे"] },
+                { id: "rice", name: "भात (तांदूळ)", icon: "🍚", keywords: "भात तांदूळ rice bhat", regions: ["ठाणे", "पालघर", "रायगड", "रत्नागिरी", "सिंधुदुर्ग", "कोल्हापूर", "गोंदिया", "भंडारा", "इगतपुरी", "दिंडोरी"] },
+                { id: "watermelon", name: "कलिंगड", icon: "🍉", keywords: "कलिंगड टरबूज watermelon kalingad", regions: ["नाशिक", "अहमदनगर", "सोलापूर", "पुणे", "जळगाव"] },
+                { id: "okra", name: "भेंडी", icon: "🥒", keywords: "भेंडी okra bhendi", regions: ["नाशिक", "दिंडोरी", "पुणे", "ठाणे", "अहमदनगर"] }
+            ];
+
+            let selectedCropIds = [];
+            let detectedRegionText = "";
+
+            function loadSavedCrops() {
+                try {
+                    const raw = localStorage.getItem("kisan_selected_crops");
+                    if (raw) {
+                        const arr = JSON.parse(raw);
+                        if (Array.isArray(arr)) {
+                            selectedCropIds = arr;
+                        }
+                    }
+                } catch (e) {}
+                renderBottomTaskbar();
+            }
+
+            function persistSelectedCrops() {
+                try {
+                    localStorage.setItem("kisan_selected_crops", JSON.stringify(selectedCropIds));
+                } catch (e) {}
+            }
+
+            function toggleCropSelection(cropId) {
+                const idx = selectedCropIds.indexOf(cropId);
+                if (idx >= 0) {
+                    selectedCropIds.splice(idx, 1);
+                } else {
+                    selectedCropIds.push(cropId);
+                }
+                persistSelectedCrops();
+                renderCropGrid();
+                renderBottomTaskbar();
+            }
+
+            function renderBottomTaskbar() {
+                const strip = document.getElementById("taskbar-crops-strip");
+                if (!strip) return;
+                strip.innerHTML = "";
+
+                if (selectedCropIds.length === 0) {
+                    const hint = document.createElement("span");
+                    hint.className = "taskbar-empty-hint";
+                    hint.innerText = "निवडलेली पिके येथे चित्रासह दिसतील";
+                    strip.appendChild(hint);
+                    return;
+                }
+
+                selectedCropIds.forEach(id => {
+                    const crop = ALL_CROPS.find(c => c.id === id);
+                    if (!crop) return;
+
+                    const chip = document.createElement("button");
+                    chip.type = "button";
+                    chip.className = "taskbar-crop-chip";
+                    chip.title = crop.name + " (काढण्यासाठी दाबा)";
+
+                    const pic = document.createElement("span");
+                    pic.className = "taskbar-crop-pic";
+                    pic.innerText = crop.icon;
+
+                    const lbl = document.createElement("span");
+                    lbl.className = "taskbar-crop-label";
+                    lbl.innerText = crop.name;
+
+                    chip.appendChild(pic);
+                    chip.appendChild(lbl);
+                    chip.addEventListener("click", function () {
+                        openCropPicker();
+                    });
+                    strip.appendChild(chip);
+                });
+            }
+
+            function isRegionalCrop(crop, regionStr) {
+                if (!regionStr) return false;
+                const low = regionStr.toLowerCase();
+                return crop.regions.some(r => low.includes(r.toLowerCase()));
+            }
+
+            function renderCropGrid() {
+                const grid = document.getElementById("crop-grid");
+                if (!grid) return;
+                const q = (document.getElementById("crop-search-input").value || "").trim().toLowerCase();
+
+                let filtered = ALL_CROPS.filter(c => {
+                    if (!q) return true;
+                    return c.name.toLowerCase().includes(q) || c.keywords.toLowerCase().includes(q);
+                });
+
+                filtered.sort((a, b) => {
+                    const aReg = isRegionalCrop(a, detectedRegionText) ? 1 : 0;
+                    const bReg = isRegionalCrop(b, detectedRegionText) ? 1 : 0;
+                    return bReg - aReg;
+                });
+
+                grid.innerHTML = "";
+                if (filtered.length === 0) {
+                    grid.innerHTML = "<div style='color:var(--text-muted); font-size:14px;'>हे पीक सापडले नाही; दुसरे नाव टाकून पहा.</div>";
+                    return;
+                }
+
+                filtered.forEach(crop => {
+                    const isSel = selectedCropIds.includes(crop.id);
+                    const isLocal = isRegionalCrop(crop, detectedRegionText);
+
+                    const card = document.createElement("div");
+                    card.className = "crop-card" + (isSel ? " selected" : "");
+
+                    const corner = document.createElement("div");
+                    corner.className = "crop-corner-badge";
+                    corner.innerText = isSel ? "✅" : crop.icon;
+
+                    const photo = document.createElement("div");
+                    photo.className = "crop-photo-circle";
+                    photo.innerText = crop.icon;
+
+                    const nameEl = document.createElement("div");
+                    nameEl.className = "crop-name";
+                    nameEl.innerText = crop.name;
+
+                    card.appendChild(corner);
+                    card.appendChild(photo);
+                    card.appendChild(nameEl);
+
+                    if (isLocal) {
+                        const tag = document.createElement("div");
+                        tag.className = "crop-tag";
+                        tag.innerText = "तुमच्या भागातील";
+                        card.appendChild(tag);
+                    }
+
+                    card.addEventListener("click", function () {
+                        toggleCropSelection(crop.id);
+                    });
+
+                    grid.appendChild(card);
+                });
+            }
+
+            function detectCropRegionByGps() {
+                const titleEl = document.getElementById("crop-loc-title");
+                const subEl = document.getElementById("crop-loc-sub");
+
+                if (!navigator.geolocation) {
+                    titleEl.innerText = "सर्व पिकांची यादी";
+                    subEl.innerText = "खालील चित्रांवरून तुमच्या शेतातील पीक निवडा.";
+                    renderCropGrid();
+                    return;
+                }
+
+                titleEl.innerText = "तुमच्या भागाचे लोकेशन घेत आहे...";
+                navigator.geolocation.getCurrentPosition(
+                    async function (pos) {
+                        const lat = pos.coords.latitude;
+                        const lng = pos.coords.longitude;
+                        try {
+                            const geoUrl = "https://nominatim.openstreetmap.org/reverse?format=json&lat=" + lat + "&lon=" + lng + "&accept-language=mr";
+                            const res = await fetch(geoUrl);
+                            if (res.ok) {
+                                const data = await res.json();
+                                const addr = data.address || {};
+                                const v = addr.village || addr.town || addr.suburb || addr.city || "";
+                                const t = addr.county || "";
+                                const d = addr.state_district || "";
+                                detectedRegionText = [v, t, d].filter(Boolean).join(", ");
+                                if (detectedRegionText) {
+                                    titleEl.innerText = "तुमचा भाग: " + detectedRegionText;
+                                    subEl.innerText = "या परिसरात होणारी प्रमुख पिके वर दाखवली आहेत.";
+                                } else {
+                                    titleEl.innerText = "तुमच्या परिसरातील पिके";
+                                }
+                            }
+                        } catch (e) {
+                            titleEl.innerText = "सर्व पिकांची यादी";
+                        }
+                        renderCropGrid();
+                    },
+                    function () {
+                        titleEl.innerText = "सर्व पिकांची यादी";
+                        subEl.innerText = "खालील चित्रांवरून तुमच्या शेतातील पीक निवडा.";
+                        renderCropGrid();
+                    },
+                    { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 }
+                );
+            }
+
+            function startCropVoiceSearch() {
+                const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+                const statusEl = document.getElementById("crop-voice-status");
+                const btn = document.getElementById("btn-crop-voice-search");
+
+                if (!SpeechRec) {
+                    statusEl.innerText = "या ब्राउझरमध्ये बोलून शोधण्याची सुविधा नाही; वर नाव टाईप करा.";
+                    return;
+                }
+
+                const recognition = new SpeechRec();
+                recognition.lang = "mr-IN";
+                recognition.interimResults = false;
+                recognition.maxAlternatives = 1;
+
+                btn.classList.add("listening");
+                btn.innerText = "🎙️ ऐकत आहे...";
+                statusEl.innerText = "पिकाचे नाव बोला (उदा. द्राक्ष, कांदा, कोबी)...";
+
+                recognition.onresult = function (event) {
+                    const spoken = (event.results[0][0].transcript || "").trim();
+                    document.getElementById("crop-search-input").value = spoken;
+                    statusEl.innerText = "ऐकलेले नाव: " + spoken;
+                    renderCropGrid();
+                };
+
+                recognition.onerror = function () {
+                    statusEl.innerText = "आवाज स्पष्ट ऐकू आला नाही; पुन्हा प्रयत्न करा.";
+                };
+
+                recognition.onend = function () {
+                    btn.classList.remove("listening");
+                    btn.innerText = "🎤 बोला";
+                };
+
+                recognition.start();
+            }
+
+            function stopWeatherSpeech() {
+                if ("speechSynthesis" in window) {
+                    window.speechSynthesis.cancel();
+                }
+                isSpeakingWeather = false;
+                const btn = document.getElementById("btn-speak-weather");
+                const lbl = document.getElementById("speak-weather-label");
+                if (btn) btn.classList.remove("speaking");
+                if (lbl) lbl.innerText = "सल्ला वाचून ऐका";
+            }
+
+            function toggleSpeakWeatherAdvice() {
+                const statusEl = document.getElementById("w-status-msg");
+                if (!("speechSynthesis" in window)) {
+                    statusEl.innerText = "या डिव्हाइसवर आवाज वाचून दाखवण्याची सुविधा उपलब्ध नाही.";
+                    return;
+                }
+
+                if (isSpeakingWeather) {
+                    stopWeatherSpeech();
+                    return;
+                }
+
+                const place = document.getElementById("w-place-title").innerText;
+                const temp = document.getElementById("w-temp").innerText;
+                const sky = document.getElementById("w-sky").innerText;
+                const rain = document.getElementById("w-rain").innerText;
+                const seasonAdvice = document.getElementById("w-season-advice").innerText;
+                const workAdvice = document.getElementById("w-work-advice").innerText;
+
+                const fullText =
+                    place + " येथील आजचे हवामान. " +
+                    "तापमान " + temp + ", वातावरण " + sky + ". " +
+                    "पावसाची शक्यता " + rain + ". " +
+                    seasonAdvice + " " +
+                    workAdvice;
+
+                window.speechSynthesis.cancel();
+                const utter = new SpeechSynthesisUtterance(fullText);
+                utter.lang = "mr-IN";
+                utter.rate = 0.92;
+
+                isSpeakingWeather = true;
+                document.getElementById("btn-speak-weather").classList.add("speaking");
+                document.getElementById("speak-weather-label").innerText = "थांबवा";
+
+                utter.onend = function () {
+                    stopWeatherSpeech();
+                };
+                utter.onerror = function () {
+                    stopWeatherSpeech();
+                    statusEl.innerText = "आवाज सुरू करताना अडचण आली.";
+                };
+
+                window.speechSynthesis.speak(utter);
+            }
 
             function escapeHtml(str) {
                 return String(str)
@@ -1029,20 +1645,32 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 return "सर्वसाधारण हवामान";
             }
 
-            function goHome() {
+            function hideAllScreens() {
                 stopAutoWalk();
-                document.getElementById("survey-screen").classList.remove("active");
+                stopWeatherSpeech();
+                document.getElementById("home-screen").classList.remove("active");
                 document.getElementById("weather-screen").classList.remove("active");
+                document.getElementById("crop-screen").classList.remove("active");
+                document.getElementById("survey-screen").classList.remove("active");
+            }
+
+            function goHome() {
+                hideAllScreens();
                 document.getElementById("home-screen").classList.add("active");
                 window.scrollTo({ top: 0, behavior: "smooth" });
             }
 
             function openWeather() {
-                stopAutoWalk();
-                document.getElementById("home-screen").classList.remove("active");
-                document.getElementById("survey-screen").classList.remove("active");
+                hideAllScreens();
                 document.getElementById("weather-screen").classList.add("active");
                 fetchLiveLocationWeather();
+            }
+
+            function openCropPicker() {
+                hideAllScreens();
+                document.getElementById("crop-screen").classList.add("active");
+                renderCropGrid();
+                detectCropRegionByGps();
             }
 
             function fetchLiveLocationWeather() {
@@ -1085,6 +1713,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                                 const parts = [v, t, d].filter(Boolean);
                                 if (parts.length > 0) {
                                     placeLabel = parts.join(", ");
+                                    detectedRegionText = placeLabel;
                                 }
                             }
                         } catch (e) {}
@@ -1094,42 +1723,60 @@ HTML_PAGE = r"""<!DOCTYPE html>
                         try {
                             const wUrl = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lng +
                                 "&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m" +
-                                "&hourly=precipitation_probability&forecast_days=1&timezone=auto";
+                                "&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code" +
+                                "&forecast_days=2&timezone=auto";
                             const wRes = await fetch(wUrl);
                             if (!wRes.ok) {
                                 throw new Error("weather fetch failed");
                             }
                             const wData = await wRes.json();
                             const cur = wData.current || {};
-                            const probs = (wData.hourly && Array.isArray(wData.hourly.precipitation_probability))
-                                ? wData.hourly.precipitation_probability
-                                : [];
-                            const maxRainProb = probs.length > 0 ? Math.max.apply(null, probs) : null;
+                            const daily = wData.daily || {};
 
-                            const temp = typeof cur.temperature_2m === "number" ? cur.temperature_2m.toFixed(1) + "°C" : "—";
+                            const dMax = Array.isArray(daily.temperature_2m_max) ? daily.temperature_2m_max : [];
+                            const dMin = Array.isArray(daily.temperature_2m_min) ? daily.temperature_2m_min : [];
+                            const dRain = Array.isArray(daily.precipitation_probability_max) ? daily.precipitation_probability_max : [];
+                            const dCode = Array.isArray(daily.weather_code) ? daily.weather_code : [];
+
+                            const tempNow = typeof cur.temperature_2m === "number" ? cur.temperature_2m.toFixed(1) + "°C" : "—";
                             const hum = typeof cur.relative_humidity_2m === "number" ? cur.relative_humidity_2m + "%" : "—";
                             const wind = typeof cur.wind_speed_10m === "number" ? cur.wind_speed_10m.toFixed(1) + " किमी/ता" : "—";
                             const precip = typeof cur.precipitation === "number" ? "सध्याचा पाऊस: " + cur.precipitation + " मिमी" : "पावसाची नोंद नाही";
-                            const rainProbText = maxRainProb !== null ? maxRainProb + "%" : "—";
+                            const todayRainProb = typeof dRain[0] === "number" ? dRain[0] + "%" : "—";
                             const skyText = weatherCodeToMarathi(cur.weather_code);
 
-                            document.getElementById("w-temp").innerText = temp;
+                            document.getElementById("w-temp").innerText = tempNow;
                             document.getElementById("w-sky").innerText = skyText;
-                            document.getElementById("w-rain").innerText = rainProbText;
+                            document.getElementById("w-rain").innerText = todayRainProb;
                             document.getElementById("w-precip").innerText = precip;
                             document.getElementById("w-humidity").innerText = hum;
                             document.getElementById("w-wind").innerText = wind;
 
+                            const day1Max = typeof dMax[0] === "number" ? dMax[0].toFixed(1) + "°C" : "—";
+                            const day1Min = typeof dMin[0] === "number" ? dMin[0].toFixed(1) + "°C" : "—";
+                            const day1Sky = weatherCodeToMarathi(dCode[0]);
+                            document.getElementById("d1-summary").innerText = "सध्या " + tempNow + " • " + day1Sky;
+                            document.getElementById("d1-detail").innerText =
+                                "आजचे किमान " + day1Min + " ते कमाल " + day1Max + " • पावसाची शक्यता " + todayRainProb;
+
+                            const day2Max = typeof dMax[1] === "number" ? dMax[1].toFixed(1) + "°C" : "—";
+                            const day2Min = typeof dMin[1] === "number" ? dMin[1].toFixed(1) + "°C" : "—";
+                            const day2Rain = typeof dRain[1] === "number" ? dRain[1] + "%" : "—";
+                            const day2Sky = weatherCodeToMarathi(dCode[1]);
+                            document.getElementById("d2-summary").innerText = day2Min + " – " + day2Max + " • " + day2Sky;
+                            document.getElementById("d2-detail").innerText =
+                                "सलग दुसऱ्या दिवसाची स्थिती • पावसाची शक्यता " + day2Rain;
+
                             const windNum = typeof cur.wind_speed_10m === "number" ? cur.wind_speed_10m : 0;
-                            const rainNum = maxRainProb !== null ? maxRainProb : 0;
+                            const rainNum = typeof dRain[0] === "number" ? dRain[0] : 0;
                             if (rainNum >= 50 || windNum >= 25) {
                                 document.getElementById("w-work-advice").innerText =
-                                    "सध्या पावसाची शक्यता किंवा वाऱ्याचा वेग जास्त आहे; फवारणी टाळा आणि पिकांचे संरक्षण करा.";
+                                    "आज पावसाची शक्यता किंवा वाऱ्याचा वेग जास्त आहे; फवारणी टाळा आणि पिकांचे संरक्षण करा.";
                             } else {
                                 document.getElementById("w-work-advice").innerText =
-                                    "सध्याच्या लोकेशनवर वारा व पावसाची स्थिती कामासाठी अनुकूल आहे; गरजेनुसार शेतीची कामे करा.";
+                                    "आज या लोकेशनवर वारा व पावसाची स्थिती कामासाठी अनुकूल आहे; गरजेनुसार शेतीची कामे करा.";
                             }
-                            statusEl.innerText = "फक्त या लोकेशनचे हवामान अपडेट केले आहे.";
+                            statusEl.innerText = "आजचे हवामान अपडेट केले आहे. ऐकण्यासाठी खालील बटण दाबा.";
                         } catch (e) {
                             statusEl.innerText = "हवामानाची माहिती आणता आली नाही; इंटरनेट तपासा.";
                         }
@@ -1389,8 +2036,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             }
 
             function openLandSurvey() {
-                document.getElementById("home-screen").classList.remove("active");
-                document.getElementById("weather-screen").classList.remove("active");
+                hideAllScreens();
                 document.getElementById("survey-screen").classList.add("active");
 
                 if (!map && typeof L !== "undefined") {
@@ -1769,10 +2415,21 @@ HTML_PAGE = r"""<!DOCTYPE html>
             }
 
             document.addEventListener("DOMContentLoaded", function () {
+                loadSavedCrops();
+
                 document.getElementById("btn-open-survey").addEventListener("click", openLandSurvey);
                 document.getElementById("btn-weather").addEventListener("click", openWeather);
                 document.getElementById("btn-weather-home").addEventListener("click", goHome);
                 document.getElementById("btn-w-refresh").addEventListener("click", fetchLiveLocationWeather);
+                document.getElementById("btn-speak-weather").addEventListener("click", toggleSpeakWeatherAdvice);
+
+                document.getElementById("btn-crop").addEventListener("click", openCropPicker);
+                document.getElementById("btn-crop-home").addEventListener("click", goHome);
+                document.getElementById("btn-crop-refresh-loc").addEventListener("click", detectCropRegionByGps);
+                document.getElementById("crop-search-input").addEventListener("input", renderCropGrid);
+                document.getElementById("btn-crop-voice-search").addEventListener("click", startCropVoiceSearch);
+
+                document.getElementById("taskbar-home-btn").addEventListener("click", goHome);
 
                 document.getElementById("btn-go-home").addEventListener("click", goHome);
                 document.getElementById("phone-toggle").addEventListener("click", togglePhonePreview);
@@ -1803,9 +2460,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 document.getElementById("btn-save-survey").addEventListener("click", saveSurvey);
                 document.getElementById("btn-export-pdf").addEventListener("click", exportPdfReport);
 
-                document.getElementById("btn-crop").addEventListener("click", function () {
-                    alert("पीक व रोग मदत विभाग पुढील टप्प्यात जोडला जाईल.");
-                });
                 document.getElementById("btn-records").addEventListener("click", function () {
                     alert("माझ्या नोंदी विभाग पुढील टप्प्यात जोडला जाईल.");
                 });
