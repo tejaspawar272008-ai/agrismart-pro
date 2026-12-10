@@ -215,7 +215,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
         body.phone-preview .weather-grid,
         body.phone-preview .two-day-grid,
         body.phone-preview .detail-setup-grid,
-        body.phone-preview .powder-grid {
+        body.phone-preview .powder-grid,
+        body.phone-preview .records-form-grid {
             grid-template-columns: 1fr;
         }
 
@@ -464,7 +465,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             background: #dc2626;
         }
 
-        /* पीक निवडा स्क्रीन */
         .crop-search-bar {
             display: flex;
             gap: 8px;
@@ -559,7 +559,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             margin-top: 2px;
         }
 
-        /* निवडलेल्या पिकाचा सविस्तर शेती मेनू */
         .detail-hero {
             background: var(--bg-soft);
             border: 1px solid var(--border);
@@ -649,7 +648,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             color: #86efac;
         }
 
-        /* पावडर व कंपनी कार्ड्स */
         .powder-section-box {
             background: var(--bg-soft);
             border: 1px solid rgba(56, 189, 248, 0.45);
@@ -824,7 +822,26 @@ HTML_PAGE = r"""<!DOCTYPE html>
             color: #86efac;
         }
 
-        /* खालचा टास्क बार (Bottom Taskbar) */
+        .records-form-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .record-summary-banner {
+            background: rgba(22, 163, 74, 0.14);
+            border: 1px solid rgba(22, 163, 74, 0.45);
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
         .bottom-taskbar {
             position: fixed;
             bottom: 0;
@@ -907,7 +924,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             color: var(--text-muted);
         }
 
-        /* जमीन मोजणी */
         .satbara-card {
             background: var(--bg-soft);
             border: 1px solid var(--border);
@@ -1270,7 +1286,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </header>
 
     <main class="wrap">
-        <!-- मुख्य पान -->
         <section class="screen active card" id="home-screen">
             <h1 class="welcome-title">नमस्कार शेतकरी</h1>
             <div class="respect-line">अन्नदात्याच्या कष्टाला मनापासून सलाम.</div>
@@ -1297,12 +1312,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 <button class="quick-btn" id="btn-records" type="button">
                     <span class="quick-icon">📒</span>
                     <span class="quick-name">माझ्या नोंदी</span>
-                    <span class="quick-desc">खर्च व कामाची माहिती</span>
+                    <span class="quick-desc">खर्च, फवारणी व कामाची नोंद</span>
                 </button>
             </div>
         </section>
 
-        <!-- हवामान स्क्रीन -->
         <section class="screen card" id="weather-screen">
             <div class="top-bar-row">
                 <h2 class="screen-title">हवामान</h2>
@@ -1375,7 +1389,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div class="status-msg" id="w-status-msg"></div>
         </section>
 
-        <!-- पीक निवडा स्क्रीन -->
         <section class="screen card" id="crop-screen">
             <div class="top-bar-row">
                 <h2 class="screen-title">पीक निवडा</h2>
@@ -1405,7 +1418,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div class="crop-grid" id="crop-grid"></div>
         </section>
 
-        <!-- निवडलेल्या पिकाचा संपूर्ण शेती मार्गदर्शक व पावडर मेनू -->
         <section class="screen card" id="crop-detail-screen">
             <div class="top-bar-row">
                 <h2 class="screen-title" id="cd-screen-title">पीक व्यवस्थापन</h2>
@@ -1452,10 +1464,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
             <div class="status-msg" id="cd-save-msg"></div>
 
-            <!-- अवस्थांचे टप्पे -->
             <div class="stage-tabs" id="cd-stage-tabs"></div>
 
-            <!-- पावडर विभाग (आजच्या स्टेजसाठी फोटो, कंपनी, घटक, बाजारभाव व सल्ला) -->
             <div class="powder-section-box">
                 <div class="guide-section-head">
                     <span class="guide-section-title" id="cd-powder-section-title">आजच्या स्टेजसाठी पावडर व कंपन्या (फोटो, घटक, बाजारभाव व सल्ला)</span>
@@ -1468,7 +1478,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 </div>
             </div>
 
-            <!-- सध्याच्या अवस्थेत काय करावे -->
             <div class="guide-section-card">
                 <div class="guide-section-head">
                     <span class="guide-section-title" id="cd-stage-work-title">सध्याच्या स्टेजमध्ये शेतात काय करावे?</span>
@@ -1477,7 +1486,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 <div class="guide-body-text" id="cd-stage-work-text"></div>
             </div>
 
-            <!-- नवीन शेतकऱ्यांसाठी दिवस १ पासून काढणीपर्यंत संपूर्ण वेळापत्रक -->
             <div class="guide-section-card" style="border-left: 4px solid #22c55e;">
                 <div class="guide-section-head">
                     <span class="guide-section-title">दिवस १ पासून काढणीपर्यंत संपूर्ण वेळापत्रक</span>
@@ -1487,7 +1495,36 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
         </section>
 
-        <!-- जमीन मोजणी स्क्रीन -->
+        <!-- माझ्या नोंदी स्क्रीन (खर्च व कामाची नोंद) -->
+        <section class="screen card" id="records-screen">
+            <div class="top-bar-row">
+                <h2 class="screen-title">माझ्या नोंदी — खर्च व कामे</h2>
+                <button class="back-btn" id="btn-records-home" type="button">← मुख्य पान</button>
+            </div>
+
+            <div class="record-summary-banner">
+                <div>
+                    <div style="font-size:14px; font-weight:700; color:#86efac;">एकूण नोंदवलेला शेती खर्च</div>
+                    <div style="font-size:12px; color:var(--text-muted);">पावडर, खत, फवारणी व मजुरीच्या नोंदी</div>
+                </div>
+                <div style="font-size:22px; font-weight:700; color:#fde68a;" id="rec-total-amount">₹ ०</div>
+            </div>
+
+            <div class="records-form-grid">
+                <input type="text" id="rec-work-title" placeholder="कामाचे नाव (उदा. कॉपर पावडर फवारणी)">
+                <input type="number" id="rec-amount" placeholder="खर्च रक्कम (₹)" min="0">
+                <input type="text" id="rec-note" placeholder="टीप (उदा. प्लॉट नं. १ / पंप)">
+            </div>
+
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+                <button class="btn btn-green" id="btn-add-record" type="button">➕ नोंद जोडा</button>
+                <button class="btn btn-muted btn-sm" id="btn-clear-records" type="button">🗑️ सर्व नोंदी पुसा</button>
+            </div>
+
+            <div class="status-msg" id="rec-status-msg"></div>
+            <div class="saved-list" id="records-list"></div>
+        </section>
+
         <section class="screen card" id="survey-screen">
             <div class="top-bar-row">
                 <h2 class="screen-title">सोपी जमीन मोजणी व नोंद</h2>
@@ -1614,7 +1651,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
         </section>
     </main>
 
-    <!-- खालचा कायमस्वरूपी टास्क बार -->
     <nav class="bottom-taskbar" aria-label="मुख्य व सेव्ह केलेली पिके">
         <div class="taskbar-inner">
             <button class="taskbar-home-btn" id="taskbar-home-btn" type="button">
@@ -1662,6 +1698,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🟦",
                     packCode: "COC 50%",
                     ingredients: "कॉपर ऑक्सिक्लोराईड ५०% WP (Copper Oxychloride)",
+                    dosage: "२५ ते ३० ग्रॅम / १५ लिटर पाणी (सकाळी किंवा संध्याकाळी)",
                     price: "₹४२० ते ₹४८० (५०० ग्रॅम)",
                     advice: "छाटणीनंतर कापलेल्या भागातून बुरशी आत जाऊ नये म्हणून ही निळी पावडर अत्यंत खात्रीशीर व स्वस्त आहे.",
                     best: true
@@ -1673,6 +1710,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🧪",
                     packCode: "BORDO",
                     ingredients: "कॉपर सल्फेट + चुना (Copper + Lime)",
+                    dosage: "५० ते ७५ ग्रॅम / १५ लिटर पाणी (थंड वेळी)",
                     price: "₹२८० ते ₹३५० (१ किलो)",
                     advice: "बागेतील बुरशी व जिवाणूजन्य करपा रोखण्यासाठी पारंपरिक आणि दमदार उपाय.",
                     best: false
@@ -1684,6 +1722,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🟨",
                     packCode: "M-45",
                     ingredients: "मॅन्कोझेब ७५% WP (Mancozeb 75%)",
+                    dosage: "३० ते ४० ग्रॅम / १५ लिटर पाणी",
                     price: "₹४५० ते ₹५२० (१ किलो)",
                     advice: "डाऊनी मिल्ड्यू आणि करपा रोखण्यासाठी शेतकऱ्यांची सर्वात विश्वासार्ह पिवळी पावडर; सर्व पिकांवर चालते.",
                     best: true
@@ -1695,6 +1734,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🟩",
                     packCode: "70% WP",
                     ingredients: "प्रॉपिनिब ७०% WP + झिंक (Propineb + Zinc)",
+                    dosage: "३० ते ३५ ग्रॅम / १५ लिटर पाणी",
                     price: "₹७८० ते ₹८६० (१ किलो)",
                     advice: "करपा नियंत्रणासोबतच पानांना झिंक मिळाल्याने पाने हिरवीगार व जाड होतात; नवीन फुटीसाठी उत्तम.",
                     best: false
@@ -1706,6 +1746,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🟥",
                     packCode: "GOLD",
                     ingredients: "मेटॅलॅक्सिल ४% + मॅन्कोझेब ६४% WP",
+                    dosage: "२५ ते ३० ग्रॅम / १५ लिटर पाणी",
                     price: "₹९५० ते ₹१,१०० (५०० ग्रॅम)",
                     advice: "ढगाळ वातावरणात डाऊनी मिल्ड्यूचा जोर वाढल्यास आतून व बाहेरून संरक्षण देणारी भारी पावडर.",
                     best: true
@@ -1717,6 +1758,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "💠",
                     packCode: "SAAF",
                     ingredients: "कार्बेन्डाझिम १२% + मॅन्कोझेब ६३% WP",
+                    dosage: "२५ ते ३५ ग्रॅम / १५ लिटर पाणी (किंवा १० ग्रॅम/किलो बियाणे)",
                     price: "₹५८० ते ₹६५० (१ किलो)",
                     advice: "बीजप्रक्रिया, रोपांची आळवणी आणि पानांवरील ठिपके व करपा या तिन्ही कामांसाठी एकाच पॅकमध्ये उत्तम पर्याय.",
                     best: true
@@ -1728,6 +1770,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🟧",
                     packCode: "80% WDG",
                     ingredients: "पाण्यात विरघळणारे गंधक ८०% (Sulphur 80%)",
+                    dosage: "३० ते ४० ग्रॅम / १५ लिटर पाणी (कडक उन्हात टाळा)",
                     price: "₹२२० ते ₹२९० (१ किलो)",
                     advice: "भुरी (पावडरी मिल्ड्यू) आणि लाल कोळी रोखण्यासाठी तसेच घडातील व फळातील गोडी वाढवण्यासाठी अत्यंत उपयुक्त.",
                     best: true
@@ -1739,6 +1782,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🟪",
                     packCode: "19:19:19",
                     ingredients: "नत्र १९% + स्फुरद १९% + पालाश १९%",
+                    dosage: "७५ ते १०० ग्रॅम / १५ लिटर पाणी (फवारणी) किंवा १-२ किलो/एकर",
                     price: "₹१४० ते ₹१८० (१ किलो)",
                     advice: "वाढीच्या काळात जोमदार फुटवा व पाने हिरवी राहण्यासाठी पाण्यात विरघळून ठिबक किंवा फवारणीने द्या.",
                     best: false
@@ -1750,6 +1794,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🩷",
                     packCode: "0:0:50",
                     ingredients: "पालाश ५०% + गंधक १७.५% (Potassium Sulphate)",
+                    dosage: "७५ ते १०० ग्रॅम / १५ लिटर पाणी",
                     price: "₹१६० ते ₹२१० (१ किलो)",
                     advice: "मणी फुगवण, फळांचा आकार मोठा होणे आणि रंग व गोडी उतरण्यासाठी काढणीच्या टप्प्यात सर्वोत्तम.",
                     best: true
@@ -1761,6 +1806,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🌿",
                     packCode: "BIO",
                     ingredients: "ट्रायकोडर्मा व्हिरीडी (Trichoderma Viride)",
+                    dosage: "५० ते १०० ग्रॅम / १५ लिटर पाणी किंवा शेणखतात मिसळून",
                     price: "₹१८० ते ₹२५० (१ किलो)",
                     advice: "काढणीच्या काळात किंवा मुळांवरील मर रोग टाळण्यासाठी पूर्णपणे सुरक्षित आणि सेंद्रिय पावडर.",
                     best: true
@@ -1983,6 +2029,109 @@ HTML_PAGE = r"""<!DOCTYPE html>
             let currentDetailCropId = null;
             let currentDetailStageIdx = 0;
             let detectedRegionText = "";
+            let farmRecords = [];
+
+            function loadFarmRecords() {
+                try {
+                    const raw = localStorage.getItem("kisan_farm_records");
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (Array.isArray(parsed)) {
+                            farmRecords = parsed;
+                        }
+                    }
+                } catch (e) {
+                    farmRecords = [];
+                }
+            }
+
+            function saveFarmRecords() {
+                try {
+                    localStorage.setItem("kisan_farm_records", JSON.stringify(farmRecords));
+                } catch (e) {}
+            }
+
+            function renderFarmRecords() {
+                const listEl = document.getElementById("records-list");
+                const totalEl = document.getElementById("rec-total-amount");
+                if (!listEl || !totalEl) return;
+
+                let total = 0;
+                listEl.innerHTML = "";
+
+                if (farmRecords.length === 0) {
+                    totalEl.innerText = "₹ ०";
+                    listEl.innerHTML = "<div style='color:var(--text-muted); font-size:13px;'>अजून कोणतीही खर्च किंवा कामाची नोंद केलेली नाही.</div>";
+                    return;
+                }
+
+                farmRecords.forEach((rec, idx) => {
+                    const amt = Number(rec.amount || 0);
+                    total += amt;
+
+                    const row = document.createElement("div");
+                    row.className = "saved-item";
+
+                    const left = document.createElement("span");
+                    const notePart = rec.note ? " • " + rec.note : "";
+                    left.innerHTML = "<strong>" + escapeHtml(rec.title) + "</strong>" +
+                        escapeHtml(notePart) + " — <strong>₹ " + amt.toLocaleString("mr-IN") + "</strong>";
+
+                    const delBtn = document.createElement("button");
+                    delBtn.type = "button";
+                    delBtn.className = "btn btn-danger btn-sm";
+                    delBtn.innerText = "काढा";
+                    delBtn.addEventListener("click", function () {
+                        farmRecords.splice(idx, 1);
+                        saveFarmRecords();
+                        renderFarmRecords();
+                    });
+
+                    row.appendChild(left);
+                    row.appendChild(delBtn);
+                    listEl.appendChild(row);
+                });
+
+                totalEl.innerText = "₹ " + total.toLocaleString("mr-IN");
+            }
+
+            function addFarmRecord() {
+                const titleInput = document.getElementById("rec-work-title");
+                const amtInput = document.getElementById("rec-amount");
+                const noteInput = document.getElementById("rec-note");
+                const msgEl = document.getElementById("rec-status-msg");
+
+                const title = (titleInput.value || "").trim();
+                const amount = Number(amtInput.value || 0);
+                const note = (noteInput.value || "").trim();
+
+                if (!title) {
+                    msgEl.innerText = "कृपया कामाचे किंवा पावडरचे नाव टाका.";
+                    return;
+                }
+
+                farmRecords.unshift({
+                    title: title,
+                    amount: amount >= 0 ? amount : 0,
+                    note: note,
+                    date: formatMarathiTodayDate()
+                });
+                saveFarmRecords();
+                titleInput.value = "";
+                amtInput.value = "";
+                noteInput.value = "";
+                msgEl.innerText = "नोंद साठवली आहे.";
+                renderFarmRecords();
+            }
+
+            function openRecordsScreen() {
+                currentDetailCropId = null;
+                hideAllScreens();
+                renderBottomTaskbar();
+                document.getElementById("records-screen").classList.add("active");
+                document.getElementById("rec-status-msg").innerText = "";
+                renderFarmRecords();
+            }
 
             function todayIsoDate() {
                 const d = new Date();
@@ -2265,7 +2414,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 const autoIdx = getAutoStageIndexForDays(crop, days);
                 currentDetailStageIdx = autoIdx;
                 stageSel.value = String(currentDetailStageIdx);
-                document.getElementById("cd-save-msg").innerText = "";
+                document.getElementById("cd-save-msg").innerText =
+                    "तारखेनुसार आजचा दिवस " + days + " आहे; '" + crop.stages[autoIdx].name + "' ही स्टेज निवडली आहे.";
 
                 renderCropDetailStageContent();
                 window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2315,6 +2465,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     ing.className = "powder-meta-row";
                     ing.innerHTML = "<strong>घटक (Content):</strong> " + escapeHtml(p.ingredients);
 
+                    const dos = document.createElement("div");
+                    dos.className = "powder-meta-row";
+                    dos.innerHTML = "<strong>प्रमाण व वेळ:</strong> " + escapeHtml(p.dosage);
+
                     const adv = document.createElement("div");
                     adv.className = "powder-advice-line";
                     adv.innerHTML = "<strong>सल्ला:</strong> " + escapeHtml(p.advice);
@@ -2326,12 +2480,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     spk.innerText = "🔊 ही पावडर माहिती ऐका";
                     spk.addEventListener("click", function () {
                         const msg = p.name + ", कंपनी " + p.company + ". यातील घटक " + p.ingredients +
-                            ". अंदाजे बाजारभाव " + p.price + ". सल्ला: " + p.advice;
+                            ". प्रमाण " + p.dosage + ". अंदाजे बाजारभाव " + p.price + ". सल्ला: " + p.advice;
                         speakMarathiText(msg, spk);
                     });
 
                     card.appendChild(top);
                     card.appendChild(ing);
+                    card.appendChild(dos);
                     card.appendChild(adv);
                     card.appendChild(spk);
                     wrap.appendChild(card);
@@ -2573,6 +2728,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 document.getElementById("weather-screen").classList.remove("active");
                 document.getElementById("crop-screen").classList.remove("active");
                 document.getElementById("crop-detail-screen").classList.remove("active");
+                document.getElementById("records-screen").classList.remove("active");
                 document.getElementById("survey-screen").classList.remove("active");
             }
 
@@ -3347,6 +3503,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             }
 
             document.addEventListener("DOMContentLoaded", function () {
+                loadFarmRecords();
                 loadSavedCropsFromServer();
 
                 document.getElementById("btn-open-survey").addEventListener("click", openLandSurvey);
@@ -3381,6 +3538,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     const days = calcDaysElapsed(this.value);
                     currentDetailStageIdx = getAutoStageIndexForDays(crop, days);
                     document.getElementById("cd-stage-select").value = String(currentDetailStageIdx);
+                    document.getElementById("cd-save-msg").innerText =
+                        "नवीन तारखेनुसार आजचा दिवस " + days + " झाला आहे; '" + crop.stages[currentDetailStageIdx].name + "' ही स्टेज अपडेट केली.";
                     renderCropDetailStageContent();
                 });
 
@@ -3404,7 +3563,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     const stage = crop.stages[currentDetailStageIdx] || crop.stages[0];
                     const pNames = (stage.powders || []).map(pid => {
                         const p = POWDER_CATALOG[pid];
-                        return p ? (p.name + ", कंपनी " + p.company + ", बाजारभाव " + p.price + ". " + p.advice) : "";
+                        return p ? (p.name + ", कंपनी " + p.company + ", प्रमाण " + p.dosage + ", बाजारभाव " + p.price + ". " + p.advice) : "";
                     }).filter(Boolean).join(" ");
                     speakMarathiText(
                         crop.name + " पिकाच्या " + stage.name + " या स्टेजसाठी पावडर व कंपन्यांची माहिती. " +
@@ -3466,8 +3625,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 document.getElementById("btn-save-survey").addEventListener("click", saveSurvey);
                 document.getElementById("btn-export-pdf").addEventListener("click", exportPdfReport);
 
-                document.getElementById("btn-records").addEventListener("click", function () {
-                    alert("माझ्या नोंदी विभाग पुढील टप्प्यात जोडला जाईल.");
+                document.getElementById("btn-records").addEventListener("click", openRecordsScreen);
+                document.getElementById("btn-records-home").addEventListener("click", goHome);
+                document.getElementById("btn-add-record").addEventListener("click", addFarmRecord);
+                document.getElementById("btn-clear-records").addEventListener("click", function () {
+                    farmRecords = [];
+                    saveFarmRecords();
+                    renderFarmRecords();
+                    document.getElementById("rec-status-msg").innerText = "सर्व नोंदी पुसल्या.";
                 });
 
                 checkSession();
