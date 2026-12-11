@@ -3946,3 +3946,167 @@ if __name__ == "__main__":
     };
   }
 })();
+<style>
+  @keyframes ksPopOpen {
+    0% { opacity: 0; transform: scale(0.92) translateY(8px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  @keyframes ksGrapeBurst {
+    0% { transform: scale(0.84) rotate(-6deg); filter: brightness(1.2); }
+    60% { transform: scale(1.08) rotate(3deg); }
+    100% { transform: scale(1) rotate(0deg); filter: brightness(1); }
+  }
+  .ks-anim-open { animation: ksPopOpen 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .ks-grape-open { animation: ksGrapeBurst 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+  .quick-btn:active, .crop-card:active, .btn:active, .back-btn:active { transform: scale(0.97); }
+  #ks-gemini-bar {
+    position: fixed; bottom: 56px; left: 0; right: 0; z-index: 1700;
+    background: #101a28; border-top: 1px solid rgba(159,176,199,0.28); padding: 8px 12px;
+  }
+  #ks-gemini-inner { max-width: 1060px; margin: 0 auto; display: flex; flex-direction: column; gap: 6px; }
+  #ks-ans-box {
+    display: none; background: #1d2b40; border: 1px solid rgba(34,197,94,0.45);
+    border-radius: 10px; padding: 10px 12px; font-size: 13px; color: #f8fafc;
+  }
+  #ks-row { display: flex; align-items: center; gap: 8px; }
+  #ks-input {
+    flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid #334155;
+    background: #0c131d; color: #f8fafc; font-size: 14px;
+  }
+  .ks-round-btn {
+    width: 38px; height: 38px; border-radius: 50%; border: none;
+    background: #2563eb; color: #fff; font-size: 16px; cursor: pointer; flex-shrink: 0;
+  }
+  #ks-send {
+    padding: 9px 14px; border-radius: 10px; border: none;
+    background: #16a34a; color: #fff; font-weight: 700; cursor: pointer; flex-shrink: 0;
+  }
+</style>
+
+<div id="ks-gemini-bar">
+  <div id="ks-gemini-inner">
+    <div id="ks-ans-box">
+      <div id="ks-ans-text"></div>
+      <div style="margin-top:6px;display:flex;align-items:center;gap:8px;">
+        <button id="ks-reply-mic" class="ks-round-btn" type="button" title="उत्तर ऐका किंवा पुन्हा बोला">🎙️</button>
+        <span style="font-size:12px;color:#86efac;">उत्तर आले • माईक दाबून ऐका किंवा बोला</span>
+      </div>
+    </div>
+    <div id="ks-row">
+      <input id="ks-input" type="text" placeholder="काहीही विचारा किंवा सापडायचे ते सांगा (उदा. द्राक्ष, पावडर, हवामान, मोजणी)...">
+      <button id="ks-main-mic" class="ks-round-btn" type="button" title="बोलून सांगा">🎙️</button>
+      <button id="ks-send" type="button">पाठवा</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const APP_KNOWLEDGE = [
+    { keys: ["द्राक्ष", "grape", "छाटणी", "घड", "मणी"], reply: "द्राक्ष: 'पीक निवडा' मध्ये द्राक्ष निवडा, छाटणीची तारीख टाका. तिथे आपोआप स्टेज, पावडर (कॉपर, इंडोफिल M-45, रिडोमिल गोल्ड, सल्फर, ०:०:५० पोटॅश), कंपनी, घटक व बाजारभाव मिळतो." },
+    { keys: ["पावडर", "औषध", "कंपनी", "फवारणी", "बाजारभाव", "मोजणी", "माप", "एकर"], reply: "पावडर व माप: निवडलेल्या पिकाच्या स्टेजमध्ये पावडरचे फोटो, कंपन्या, घटक, प्रमाण व बाजारभाव आहेत. १ एकरला साधारण २००–३५० लि. पाणी व पंपानुसार पावडर लागते." },
+    { keys: ["हवामान", "पाऊस", "तापमान", "वारा", "ऋतू"], reply: "हवामान: मुख्य पानावरील 'हवामान' वर क्लिक करा आणि 'माझी जागा' दाबा. आजचे व सलग २ दिवसांचे तापमान, पाऊस, वारा व फवारणी सल्ला मिळेल." },
+    { keys: ["जमीन", "मोजणी", "गट", "सातबारा", "नकाशा", "pdf", "चालत"], reply: "जमीन मोजणी: मुख्य पानावरील 'जमीन मोजणी' मध्ये जिल्हा, गाव, गट नंबर भरून नकाशावर बिंदू जोडा किंवा 'चालत मोजा' वापरून एकर, गुंठे, हेक्टर व PDF काढा." },
+    { keys: ["नोंद", "नोंदी", "खर्च", "कामे"], reply: "माझ्या नोंदी: मुख्य पानावरील 'माझ्या नोंदी' मध्ये पावडर, फवारणी व कामाचा खर्च नोंदवता येतो आणि एकूण खर्च दिसतो." }
+  ];
+
+  function activateAnimations() {
+    document.addEventListener("click", function (e) {
+      const target = e.target.closest(".quick-btn, .crop-card, .taskbar-crop-chip, .btn, .back-btn");
+      if (!target) return;
+      const isGrape = target.id === "btn-grapes" || (target.textContent || "").includes("द्राक्ष");
+      target.classList.remove("ks-grape-open", "ks-anim-open");
+      void target.offsetWidth;
+      target.classList.add(isGrape ? "ks-grape-open" : "ks-anim-open");
+
+      setTimeout(function () {
+        document.querySelectorAll(".screen.active, #crop-detail-screen.active").forEach(function (sec) {
+          sec.classList.remove("ks-grape-open", "ks-anim-open");
+          void sec.offsetWidth;
+          sec.classList.add(isGrape ? "ks-grape-open" : "ks-anim-open");
+        });
+      }, 60);
+    });
+  }
+
+  function speakText(txt) {
+    if (!("speechSynthesis" in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(txt);
+    u.lang = "mr-IN";
+    u.rate = 0.95;
+    window.speechSynthesis.speak(u);
+  }
+
+  function answerQuestion(q) {
+    const low = (q || "").toLowerCase().trim();
+    const ansBox = document.getElementById("ks-ans-box");
+    const ansText = document.getElementById("ks-ans-text");
+    if (!ansBox || !ansText) return;
+
+    let found = "किसान साथीमध्ये 'जमीन मोजणी', 'हवामान', 'पीक निवडा' (स्टेज व पावडर कंपन्या/बाजारभाव) आणि 'माझ्या नोंदी' हे सर्व विभाग आहेत. काय सापडायचे आहे ते सांगा.";
+    for (let i = 0; i < APP_KNOWLEDGE.length; i++) {
+      if (APP_KNOWLEDGE[i].keys.some(k => low.includes(k))) {
+        found = APP_KNOWLEDGE[i].reply;
+        break;
+      }
+    }
+    ansText.innerText = found;
+    ansBox.style.display = "block";
+    speakText(found);
+  }
+
+  function setupAssistant() {
+    const inp = document.getElementById("ks-input");
+    const sendBtn = document.getElementById("ks-send");
+    const mainMic = document.getElementById("ks-main-mic");
+    const replyMic = document.getElementById("ks-reply-mic");
+
+    if (sendBtn && inp) {
+      sendBtn.addEventListener("click", function () {
+        const val = inp.value.trim();
+        if (!val) return;
+        answerQuestion(val);
+        inp.value = "";
+      });
+      inp.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          sendBtn.click();
+        }
+      });
+    }
+
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR && mainMic) {
+      const rec = new SR();
+      rec.lang = "mr-IN";
+      mainMic.addEventListener("click", function () {
+        rec.start();
+      });
+      rec.onresult = function (ev) {
+        const spoken = ev.results[0][0].transcript;
+        if (inp) inp.value = spoken;
+        answerQuestion(spoken);
+      };
+    }
+
+    if (replyMic) {
+      replyMic.addEventListener("click", function () {
+        const currentReply = document.getElementById("ks-ans-text")?.innerText || "";
+        if (currentReply) speakText(currentReply);
+      });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      activateAnimations();
+      setupAssistant();
+    });
+  } else {
+    activateAnimations();
+    setupAssistant();
+  }
+})();
+</script>
