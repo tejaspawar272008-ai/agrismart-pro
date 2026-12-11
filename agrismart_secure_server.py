@@ -110,7 +110,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             color: var(--text-main);
             min-height: 100vh;
             line-height: 1.65;
-            padding-bottom: 88px;
+            padding-bottom: 110px;
         }
 
         .header {
@@ -648,6 +648,20 @@ HTML_PAGE = r"""<!DOCTYPE html>
             color: #86efac;
         }
 
+        .acre-plan-banner {
+            background: rgba(22, 163, 74, 0.14);
+            border: 1px solid rgba(34, 197, 94, 0.5);
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-top: 10px;
+            font-size: 13px;
+            color: #f8fafc;
+        }
+
+        .acre-plan-banner strong {
+            color: #86efac;
+        }
+
         .powder-section-box {
             background: var(--bg-soft);
             border: 1px solid rgba(56, 189, 248, 0.45);
@@ -660,7 +674,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
             gap: 12px;
-            margin-top: 10px;
+            margin-top: 12px;
         }
 
         .powder-card {
@@ -754,6 +768,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
             border-radius: 8px;
         }
 
+        .powder-meta-row.acre-highlight {
+            background: rgba(22, 163, 74, 0.12);
+            border: 1px solid rgba(34, 197, 94, 0.35);
+            color: #f8fafc;
+        }
+
         .powder-meta-row strong {
             color: var(--text-main);
         }
@@ -840,6 +860,139 @@ HTML_PAGE = r"""<!DOCTYPE html>
             align-items: center;
             gap: 10px;
             flex-wrap: wrap;
+        }
+
+        /* जेमिनाईसारखा किसान साथी AI सहाय्यक बार */
+        .gemini-bar-wrap {
+            max-width: 1060px;
+            margin: 14px auto 6px;
+            background: var(--bg-soft);
+            border: 1px solid rgba(56, 189, 248, 0.5);
+            border-radius: 16px;
+            padding: 12px 14px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        .gemini-bar-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+        }
+
+        .gemini-bar-badge {
+            font-size: 13px;
+            font-weight: 700;
+            color: #7dd3fc;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .gemini-input-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .plus-media-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            color: #86efac;
+            font-size: 22px;
+            font-weight: 700;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+
+        .plus-media-btn:hover {
+            border-color: #22c55e;
+            background: rgba(22, 163, 74, 0.18);
+        }
+
+        .mic-voice-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: #2563eb;
+            border: none;
+            color: #ffffff;
+            font-size: 20px;
+            cursor: pointer;
+            display: grid;
+            place-items: center;
+            flex-shrink: 0;
+        }
+
+        .mic-voice-btn.listening {
+            background: #dc2626;
+        }
+
+        .gemini-send-btn {
+            height: 44px;
+            padding: 0 16px;
+            border-radius: 12px;
+            background: var(--accent);
+            border: none;
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .photo-menu-popup {
+            display: none;
+            gap: 8px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+
+        .photo-menu-popup.open {
+            display: flex;
+        }
+
+        .photo-preview-box {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            margin-top: 8px;
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px 10px;
+        }
+
+        .photo-preview-box.has-img {
+            display: flex;
+        }
+
+        .photo-preview-box img {
+            width: 54px;
+            height: 54px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .gemini-reply-card {
+            display: none;
+            margin-top: 10px;
+            background: var(--bg-main);
+            border-left: 4px solid #38bdf8;
+            border-radius: 10px;
+            padding: 12px;
+        }
+
+        .gemini-reply-card.visible {
+            display: block;
         }
 
         .bottom-taskbar {
@@ -1252,7 +1405,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 color: #111827 !important;
                 padding-bottom: 0 !important;
             }
-            .header, .back-btn, .search-row, .action-bar, .bottom-actions, .saved-actions, #btn-lookup-gat, .bottom-taskbar {
+            .header, .back-btn, .search-row, .action-bar, .bottom-actions, .saved-actions, #btn-lookup-gat, .bottom-taskbar, .gemini-bar-wrap {
                 display: none !important;
             }
             .card, .satbara-card, .analysis-panel, .area-box, .analysis-item, .sides-box, .owner-banner, .saved-item {
@@ -1306,7 +1459,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 <button class="quick-btn" id="btn-crop" type="button">
                     <span class="quick-icon">🌱</span>
                     <span class="quick-name">पीक निवडा</span>
-                    <span class="quick-desc">छाटणी तारीख, स्टेज, पावडर कंपन्या व बाजारभाव</span>
+                    <span class="quick-desc">छाटणी तारीख, १ एकर माप, पावडर व बाजारभाव</span>
                 </button>
 
                 <button class="quick-btn" id="btn-records" type="button">
@@ -1433,7 +1586,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     <div>
                         <div style="font-size:20px; font-weight:700; color:#f8fafc;" id="cd-crop-name">द्राक्ष</div>
                         <div style="font-size:13px; color:#86efac; font-weight:600;" id="cd-today-date-line">आजची तारीख: —</div>
-                        <div style="font-size:12px; color:var(--text-muted);" id="cd-crop-subtitle">छाटणी/लागवड तारखेनुसार आजची स्टेज व पावडर सल्ला</div>
+                        <div style="font-size:12px; color:var(--text-muted);" id="cd-crop-subtitle">छाटणी/लागवड तारखेनुसार आजची स्टेज, १ एकर माप व पावडर सल्ला</div>
                     </div>
                 </div>
                 <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
@@ -1468,13 +1621,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
             <div class="powder-section-box">
                 <div class="guide-section-head">
-                    <span class="guide-section-title" id="cd-powder-section-title">आजच्या स्टेजसाठी पावडर व कंपन्या (फोटो, घटक, बाजारभाव व सल्ला)</span>
+                    <span class="guide-section-title" id="cd-powder-section-title">आजच्या स्टेजसाठी पावडर व कंपन्या (१ एकर माप, फोटो, घटक व बाजारभाव)</span>
                     <button class="speaker-btn" id="btn-speak-powder" type="button">🔊 पावडर सल्ला ऐका</button>
                 </div>
                 <div style="font-size:13px; color:var(--text-muted);" id="cd-powder-general-note"></div>
+                <div class="acre-plan-banner" id="cd-acre-plan-banner"></div>
                 <div class="powder-grid" id="cd-powder-cards"></div>
                 <div style="font-size:12px; color:#fde68a; margin-top:10px;">
-                    टीप: दाखवलेले दर अंदाजे बाजारभाव आहेत (पॅकिंग व गावानुसार थोडा फरक पडू शकतो). फवारणीपूर्वी कृषी सेवा केंद्राकडून अचूक प्रमाण तपासा.
+                    टीप: १ एकराचे पाणी व पावडर प्रमाण अंदाजे मार्गदर्शनासाठी आहे (पिकाची घनता, वय व पंपानुसार बदलू शकते). फवारणीपूर्वी कृषी सेवा केंद्राकडून अचूक प्रमाण तपासा.
                 </div>
             </div>
 
@@ -1495,7 +1649,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
         </section>
 
-        <!-- माझ्या नोंदी स्क्रीन (खर्च व कामाची नोंद) -->
         <section class="screen card" id="records-screen">
             <div class="top-bar-row">
                 <h2 class="screen-title">माझ्या नोंदी — खर्च व कामे</h2>
@@ -1513,7 +1666,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div class="records-form-grid">
                 <input type="text" id="rec-work-title" placeholder="कामाचे नाव (उदा. कॉपर पावडर फवारणी)">
                 <input type="number" id="rec-amount" placeholder="खर्च रक्कम (₹)" min="0">
-                <input type="text" id="rec-note" placeholder="टीप (उदा. प्लॉट नं. १ / पंप)">
+                <input type="text" id="rec-note" placeholder="टीप (उदा. प्लॉट नं. १ / १ एकर)">
             </div>
 
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
@@ -1649,6 +1802,43 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div class="status-msg" id="survey-msg"></div>
             <div class="saved-list" id="saved-surveys"></div>
         </section>
+
+        <!-- जेमिनाईसारखा किसान साथी AI सहाय्यक (टाईप + माईक + '+' फोटो अपलोड/कॅमेरा) -->
+        <section class="gemini-bar-wrap" aria-label="किसान साथी सहाय्यक">
+            <div class="gemini-bar-top">
+                <span class="gemini-bar-badge">✨ किसान साथी सहाय्यक (ॲप ज्ञान, १ एकर माप व फोटो मदत)</span>
+                <span style="font-size:11px; color:var(--text-muted);">टाईप करा, माईकने बोला किंवा + वरून फोटो टाका</span>
+            </div>
+
+            <div class="gemini-input-row">
+                <button class="plus-media-btn" id="btn-gemini-plus" type="button" title="फोटो जोडा">+</button>
+                <input type="text" id="gemini-prompt-input" placeholder="इथे टाईप करा किंवा माईकने बोला (उदा. १ एकर द्राक्षाला पावडर किती लागेल? हे ॲप कुठे काय आहे?)">
+                <button class="mic-voice-btn" id="btn-gemini-mic" type="button" title="बोलून विचारा">🎤</button>
+                <button class="gemini-send-btn" id="btn-gemini-send" type="button">पाठवा</button>
+            </div>
+
+            <input type="file" id="gemini-gallery-input" accept="image/*" style="display:none;">
+            <input type="file" id="gemini-camera-input" accept="image/*" capture="environment" style="display:none;">
+
+            <div class="photo-menu-popup" id="gemini-photo-menu">
+                <button class="btn btn-blue btn-sm" id="btn-pick-gallery" type="button">🖼️ गॅलरीतून फोटो निवडा</button>
+                <button class="btn btn-amber btn-sm" id="btn-take-camera" type="button">📷 कॅमेऱ्याने फोटो काढा</button>
+            </div>
+
+            <div class="photo-preview-box" id="gemini-photo-preview">
+                <img id="gemini-preview-img" alt="अपलोड केलेला फोटो">
+                <div style="flex:1; font-size:12px; color:var(--text-muted);" id="gemini-photo-name">फोटो निवडला आहे</div>
+                <button class="btn btn-danger btn-sm" id="btn-clear-photo" type="button">काढा</button>
+            </div>
+
+            <div class="gemini-reply-card" id="gemini-reply-card">
+                <div class="advice-head">
+                    <span id="gemini-reply-title">किसान साथी सहाय्यक उत्तर</span>
+                    <button class="speaker-btn" id="btn-speak-gemini" type="button">🔊 ऐका</button>
+                </div>
+                <div class="advice-text" id="gemini-reply-text"></div>
+            </div>
+        </section>
     </main>
 
     <nav class="bottom-taskbar" aria-label="मुख्य व सेव्ह केलेली पिके">
@@ -1689,6 +1879,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
             let isAutoWalking = false;
             let selectedAreaUnit = "एकर";
             let activeSpeakingBtn = null;
+            let attachedPhotoDataUrl = "";
+            let attachedPhotoName = "";
+            let speechRecognizer = null;
+            let isListeningVoice = false;
 
             const POWDER_CATALOG = {
                 copper_coc: {
@@ -1698,7 +1892,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🟦",
                     packCode: "COC 50%",
                     ingredients: "कॉपर ऑक्सिक्लोराईड ५०% WP (Copper Oxychloride)",
-                    dosage: "२५ ते ३० ग्रॅम / १५ लिटर पाणी (सकाळी किंवा संध्याकाळी)",
+                    perAcre: "४०० ते ५०० ग्रॅम / १ एकर (२०० ते ३०० लि. पाण्यात)",
+                    dosage: "२५ ते ३० ग्रॅम / १५ लिटर पंप",
                     price: "₹४२० ते ₹४८० (५०० ग्रॅम)",
                     advice: "छाटणीनंतर कापलेल्या भागातून बुरशी आत जाऊ नये म्हणून ही निळी पावडर अत्यंत खात्रीशीर व स्वस्त आहे.",
                     best: true
@@ -1710,7 +1905,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🧪",
                     packCode: "BORDO",
                     ingredients: "कॉपर सल्फेट + चुना (Copper + Lime)",
-                    dosage: "५० ते ७५ ग्रॅम / १५ लिटर पाणी (थंड वेळी)",
+                    perAcre: "१ ते १.५ किलो / १ एकर (२०० लि. पाण्यात)",
+                    dosage: "५० ते ७५ ग्रॅम / १५ लिटर पंप",
                     price: "₹२८० ते ₹३५० (१ किलो)",
                     advice: "बागेतील बुरशी व जिवाणूजन्य करपा रोखण्यासाठी पारंपरिक आणि दमदार उपाय.",
                     best: false
@@ -1722,7 +1918,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🟨",
                     packCode: "M-45",
                     ingredients: "मॅन्कोझेब ७५% WP (Mancozeb 75%)",
-                    dosage: "३० ते ४० ग्रॅम / १५ लिटर पाणी",
+                    perAcre: "५०० ते ७५० ग्रॅम / १ एकर (२०० ते ३०० लि. पाण्यात)",
+                    dosage: "३० ते ४० ग्रॅम / १५ लिटर पंप",
                     price: "₹४५० ते ₹५२० (१ किलो)",
                     advice: "डाऊनी मिल्ड्यू आणि करपा रोखण्यासाठी शेतकऱ्यांची सर्वात विश्वासार्ह पिवळी पावडर; सर्व पिकांवर चालते.",
                     best: true
@@ -1734,7 +1931,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🟩",
                     packCode: "70% WP",
                     ingredients: "प्रॉपिनिब ७०% WP + झिंक (Propineb + Zinc)",
-                    dosage: "३० ते ३५ ग्रॅम / १५ लिटर पाणी",
+                    perAcre: "५०० ते ६०० ग्रॅम / १ एकर (२०० ते ३०० लि. पाण्यात)",
+                    dosage: "३० ते ३५ ग्रॅम / १५ लिटर पंप",
                     price: "₹७८० ते ₹८६० (१ किलो)",
                     advice: "करपा नियंत्रणासोबतच पानांना झिंक मिळाल्याने पाने हिरवीगार व जाड होतात; नवीन फुटीसाठी उत्तम.",
                     best: false
@@ -1746,7 +1944,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🟥",
                     packCode: "GOLD",
                     ingredients: "मेटॅलॅक्सिल ४% + मॅन्कोझेब ६४% WP",
-                    dosage: "२५ ते ३० ग्रॅम / १५ लिटर पाणी",
+                    perAcre: "४०० ते ५०० ग्रॅम / १ एकर (२०० ते ३०० लि. पाण्यात)",
+                    dosage: "२५ ते ३० ग्रॅम / १५ लिटर पंप",
                     price: "₹९५० ते ₹१,१०० (५०० ग्रॅम)",
                     advice: "ढगाळ वातावरणात डाऊनी मिल्ड्यूचा जोर वाढल्यास आतून व बाहेरून संरक्षण देणारी भारी पावडर.",
                     best: true
@@ -1758,7 +1957,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "💠",
                     packCode: "SAAF",
                     ingredients: "कार्बेन्डाझिम १२% + मॅन्कोझेब ६३% WP",
-                    dosage: "२५ ते ३५ ग्रॅम / १५ लिटर पाणी (किंवा १० ग्रॅम/किलो बियाणे)",
+                    perAcre: "४०० ते ५०० ग्रॅम / १ एकर (२०० लि. पाण्यात)",
+                    dosage: "२५ ते ३५ ग्रॅम / १५ लिटर पंप",
                     price: "₹५८० ते ₹६५० (१ किलो)",
                     advice: "बीजप्रक्रिया, रोपांची आळवणी आणि पानांवरील ठिपके व करपा या तिन्ही कामांसाठी एकाच पॅकमध्ये उत्तम पर्याय.",
                     best: true
@@ -1770,7 +1970,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🟧",
                     packCode: "80% WDG",
                     ingredients: "पाण्यात विरघळणारे गंधक ८०% (Sulphur 80%)",
-                    dosage: "३० ते ४० ग्रॅम / १५ लिटर पाणी (कडक उन्हात टाळा)",
+                    perAcre: "५०० ते ७५० ग्रॅम / १ एकर (२०० लि. पाण्यात)",
+                    dosage: "३० ते ४० ग्रॅम / १५ लिटर पंप",
                     price: "₹२२० ते ₹२९० (१ किलो)",
                     advice: "भुरी (पावडरी मिल्ड्यू) आणि लाल कोळी रोखण्यासाठी तसेच घडातील व फळातील गोडी वाढवण्यासाठी अत्यंत उपयुक्त.",
                     best: true
@@ -1782,7 +1983,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🟪",
                     packCode: "19:19:19",
                     ingredients: "नत्र १९% + स्फुरद १९% + पालाश १९%",
-                    dosage: "७५ ते १०० ग्रॅम / १५ लिटर पाणी (फवारणी) किंवा १-२ किलो/एकर",
+                    perAcre: "१ ते २ किलो / १ एकर (फवारणी किंवा ठिबक)",
+                    dosage: "७५ ते १०० ग्रॅम / १५ लिटर पंप",
                     price: "₹१४० ते ₹१८० (१ किलो)",
                     advice: "वाढीच्या काळात जोमदार फुटवा व पाने हिरवी राहण्यासाठी पाण्यात विरघळून ठिबक किंवा फवारणीने द्या.",
                     best: false
@@ -1794,7 +1996,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🩷",
                     packCode: "0:0:50",
                     ingredients: "पालाश ५०% + गंधक १७.५% (Potassium Sulphate)",
-                    dosage: "७५ ते १०० ग्रॅम / १५ लिटर पाणी",
+                    perAcre: "१.५ ते २.५ किलो / १ एकर (फवारणी किंवा ठिबक)",
+                    dosage: "७५ ते १०० ग्रॅम / १५ लिटर पंप",
                     price: "₹१६० ते ₹२१० (१ किलो)",
                     advice: "मणी फुगवण, फळांचा आकार मोठा होणे आणि रंग व गोडी उतरण्यासाठी काढणीच्या टप्प्यात सर्वोत्तम.",
                     best: true
@@ -1806,7 +2009,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     packIcon: "🌿",
                     packCode: "BIO",
                     ingredients: "ट्रायकोडर्मा व्हिरीडी (Trichoderma Viride)",
-                    dosage: "५० ते १०० ग्रॅम / १५ लिटर पाणी किंवा शेणखतात मिसळून",
+                    perAcre: "१ ते २ किलो / १ एकर (२०० लि. पाणी किंवा शेणखत)",
+                    dosage: "५० ते १०० ग्रॅम / १५ लिटर पंप",
                     price: "₹१८० ते ₹२५० (१ किलो)",
                     advice: "काढणीच्या काळात किंवा मुळांवरील मर रोग टाळण्यासाठी पूर्णपणे सुरक्षित आणि सेंद्रिय पावडर.",
                     best: true
@@ -1826,6 +2030,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस १ ते १५",
                             minDay: 1, maxDay: 15,
                             name: "छाटणी व डोळे फुटणे",
+                            acreSummary: "१ एकर द्राक्ष (छाटणीनंतर): साधारण २०० ते ३०० लिटर पाणी (१० ते १५ पंप). कॉपर पावडर ४००-५०० ग्रॅम + १९:१९:१९ १ किलो; सोबत डोळे फुटण्यासाठी पेस्टिंग/सेंद्रिय टॉनिक व स्टिकर.",
                             work: "गोडी बहार किंवा खरड छाटणीनंतर बागेत स्वच्छता करा. काडीवरील डोळे एकसमान फुटण्यासाठी पेस्टिंग व हलके पाणी द्या.",
                             powder: "छाटणीनंतर बुरशीचा शिरकाव रोखण्यासाठी कॉपर पावडर किंवा बोर्डो मिश्रण फवारा.",
                             powders: ["copper_coc", "bordeaux_mix", "npk_19"]
@@ -1834,6 +2039,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस १६ ते ३५",
                             minDay: 16, maxDay: 35,
                             name: "फुटवा वाढ व घड निर्मिती",
+                            acreSummary: "१ एकर द्राक्ष (फुटवा वाढ): साधारण ३०० ते ४०० लिटर पाणी. मॅन्कोझेब ५००-७५० ग्रॅम किंवा अँट्राकॉल ५००-६०० ग्रॅम; थ्रिप्स/उडद्यासाठी गरजेनुसार शिफारसीत कीटकनाशक व स्टिकर.",
                             work: "अतिरिक्त कमजोर फुटी काढून मजबूत घड असलेल्या काड्या ठेवा. पोंगा अवस्थेत थ्रिप्स व उडद्या किडीवर लक्ष ठेवा.",
                             powder: "डाऊनी मिल्ड्यू व करपा रोखण्यासाठी इंडोफिल M-45 किंवा अँट्राकॉल पावडर फवारा.",
                             powders: ["mancozeb_m45", "antracol", "npk_19"]
@@ -1842,6 +2048,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस ३६ ते ५५",
                             minDay: 36, maxDay: 55,
                             name: "फुलोरा व सेटिंग अवस्था",
+                            acreSummary: "१ एकर द्राक्ष (फुलोरा/सेटिंग): साधारण ३०० ते ४०० लिटर पाणी. रिडोमिल गोल्ड ४००-५०० ग्रॅम किंवा सल्फर ५००-७५० ग्रॅम; घड लांबवणी व सेटिंगसाठी योग्य संजीवके/सूक्ष्म अन्नद्रव्ये.",
                             work: "फुलोरा व सेटिंग काळात बागेत अतिपाणी टाळा; फक्त वाफसा स्थिती ठेवा. घड लांबवण्यासाठी संजीवकांचे नियोजन करा.",
                             powder: "फुलोऱ्यात भुरी व डाऊनी टाळण्यासाठी सल्फर पावडर व रिडोमिल गोल्डचा संतुलित वापर करा.",
                             powders: ["ridomil_gold", "sulfur_kumulus", "saaf_powder"]
@@ -1850,6 +2057,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस ५६ ते ९०",
                             minDay: 56, maxDay: 90,
                             name: "मणी वाढ व फुगवण अवस्था",
+                            acreSummary: "१ एकर द्राक्ष (मणी फुगवण): साधारण ४०० लिटर पाणी. ०:०:५० पोटॅश १.५ ते २.५ किलो + सल्फर ५००-७५० ग्रॅम; मणी आकार व कॅल्शियम/बोरॉनसारखी पूरक औषधे.",
                             work: "मणी ३ ते ४ मिमी व ६ ते ८ मिमी झाल्यावर घड विरळणी (थिनिंग) करा जेणेकरून मणी एकसमान मोठे होतील.",
                             powder: "भुरी रोगासाठी सल्फर पावडर आणि फुगवणीसाठी ०:०:५० पोटॅश पावडरचा वापर करा.",
                             powders: ["sulfur_kumulus", "potash_0050", "mancozeb_m45"]
@@ -1858,6 +2066,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस ९१ ते १२५",
                             minDay: 91, maxDay: 125,
                             name: "गोडी उतरणे व काढणी",
+                            acreSummary: "१ एकर द्राक्ष (काढणीपूर्व): ०:०:५० पोटॅश १.५-२ किलो किंवा ट्रायकोडर्मा १-२ किलो. काढणीपूर्वी १५-२० दिवस रासायनिक पावडर व औषधे टाळा.",
                             work: "मण्यांमध्ये साखर (ब्रिक्स) उतरताना पाणी हळूहळू कमी करा. खराब मणी काढून घड स्वच्छ करा व काढणी करा.",
                             powder: "काढणीपूर्वी १५-२० दिवस रासायनिक पावडर बंद करा; फक्त ट्रायकोडर्मा जैविक पावडर व ०:०:५० वापरा.",
                             powders: ["trichoderma_bio", "potash_0050"]
@@ -1876,6 +2085,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस १ ते २०",
                             minDay: 1, maxDay: 20,
                             name: "रोप पुनर्लागवड व मुळे धरणे",
+                            acreSummary: "१ एकर कांदा (लागवड): साफ पावडर ४००-५०० ग्रॅम किंवा ट्रायकोडर्मा १-२ किलो; सुरुवातीच्या बेसल खतासोबत संतुलित अन्नद्रव्ये व हलके पाणी.",
                             work: "गादी वाफ्यावर तयार झालेली ४०-४५ दिवसांची निरोगी रोपे शेतात लावा. लागवडीनंतर लगेच हलके पाणी द्या.",
                             powder: "लागवडीपूर्वी रोपांची मुळे साफ पावडर किंवा ट्रायकोडर्मा द्रावणात बुडवून लावा.",
                             powders: ["saaf_powder", "trichoderma_bio"]
@@ -1884,6 +2094,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस २१ ते ५५",
                             minDay: 21, maxDay: 55,
                             name: "पातीची जोमदार वाढ",
+                            acreSummary: "१ एकर कांदा (पाती वाढ): २०० लिटर पाणी. मॅन्कोझेब ५००-७५० ग्रॅम किंवा अँट्राकॉल ५००-६०० ग्रॅम + १९:१९:१९ १ किलो; थ्रिप्ससाठी शिफारसीत औषध व स्टिकर.",
                             work: "खुरपणी करून शेत तणमुक्त ठेवा. नियमित ८-१० दिवसांनी पाणी द्या व पातीवर थ्रिप्स तपासा.",
                             powder: "करपा रोखण्यासाठी इंडोफिल M-45 किंवा अँट्राकॉल पावडर व वाढीसाठी १९:१९:१९ द्या.",
                             powders: ["mancozeb_m45", "antracol", "npk_19"]
@@ -1892,6 +2103,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस ५६ ते ८५",
                             minDay: 56, maxDay: 85,
                             name: "कांदा पोसणे (गाठा भरणे)",
+                            acreSummary: "१ एकर कांदा (गाठा भरणे): २०० लिटर पाणी. ०:०:५० पोटॅश १.५-२ किलो + कॉपर पावडर ४००-५०० ग्रॅम; गाठा पोसण्यासाठी आवश्यक खते/औषधे.",
                             work: "जमिनीत कांद्याचा गाठा फुगताना पाण्याचा ताण पडू देऊ नका आणि तण होऊ देऊ नका.",
                             powder: "जांभळा करपा रोखण्यासाठी कॉपर पावडर व गाठा भरणे यासाठी ०:०:५० पोटॅश पावडर वापरा.",
                             powders: ["copper_coc", "potash_0050", "saaf_powder"]
@@ -1900,6 +2112,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस ८६ ते ११०",
                             minDay: 86, maxDay: 110,
                             name: "मान मोडणे व काढणी",
+                            acreSummary: "१ एकर कांदा (काढणी): काढणीपूर्वी १० दिवस रासायनिक पावडर व फवारणी बंद ठेवा; गरजेनुसार जैविक ट्रायकोडर्मा वापरता येईल.",
                             work: "५०% कांद्याची मान नैसर्गिकरीत्या पडल्यावर पाणी बंद करा. कांदा काढून ३-४ दिवस सुकवा.",
                             powder: "काढणीपूर्वी १० दिवस रासायनिक पावडर बंद ठेवा व सावलीत कांदा वाळवून साठवा.",
                             powders: ["trichoderma_bio"]
@@ -1918,6 +2131,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस १ ते २०",
                             minDay: 1, maxDay: 20,
                             name: "लागवड व मुळे स्थिर होणे",
+                            acreSummary: "१ एकर टोमॅटो (लागवड): कॉपर पावडर ४००-५०० ग्रॅम किंवा ट्रायकोडर्मा १-२ किलो + १९:१९:१९ १ किलो (आळवणी/ठिबक); सोबत मर प्रतिबंधक उपाय.",
                             work: "मल्चिंग पेपर व ठिबक सिंचनावर रोपांची लागवड करा. मर रोगापासून बचावासाठी पाण्याचा निचरा नीट ठेवा.",
                             powder: "लागवडीनंतर आळवणीसाठी कॉपर पावडर किंवा ट्रायकोडर्मा पावडर वापरा.",
                             powders: ["copper_coc", "trichoderma_bio", "npk_19"]
@@ -1926,6 +2140,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस २१ ते ४५",
                             minDay: 21, maxDay: 45,
                             name: "फांद्या वाढ व आधार (बांधणी)",
+                            acreSummary: "१ एकर टोमॅटो (वाढ व बांधणी): २०० ते ३०० लिटर पाणी. मॅन्कोझेब ५००-७५० ग्रॅम किंवा अँट्राकॉल ५००-६०० ग्रॅम + १९:१९:१९ १ किलो व स्टिकर.",
                             work: "झाडांना बांबू व तारेचा आधार देऊन बांधणी करा. जमिनीलगतची जुनी पाने काढा.",
                             powder: "लवकर व उशिरा येणाऱ्या करप्यासाठी इंडोफिल M-45 किंवा अँट्राकॉल पावडर फवारा.",
                             powders: ["mancozeb_m45", "antracol", "npk_19"]
@@ -1934,6 +2149,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस ४६ ते ७०",
                             minDay: 46, maxDay: 70,
                             name: "फुलोरा व फळधारणा",
+                            acreSummary: "१ एकर टोमॅटो (फुलोरा/फळधारणा): २०० ते ३०० लिटर पाणी. रिडोमिल गोल्ड ४००-५०० ग्रॅम किंवा साफ पावडर ४००-५०० ग्रॅम; रसशोषक किडीसाठी शिफारसीत औषध.",
                             work: "फुले गळू नयेत म्हणून ठिबकद्वारे संतुलित पाणी द्या.",
                             powder: "करपा व बुरशीसाठी रिडोमिल गोल्ड किंवा साफ पावडर फवारा.",
                             powders: ["ridomil_gold", "saaf_powder", "sulfur_kumulus"]
@@ -1942,6 +2158,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             dayRange: "दिवस ७१ ते ११५",
                             minDay: 71, maxDay: 115,
                             name: "फळे भरणे व तोडणी",
+                            acreSummary: "१ एकर टोमॅटो (तोडणी): ०:०:५० पोटॅश १.५-२ किलो + ट्रायकोडर्मा १ किलो; तोडणी सुरू असताना सुरक्षित मध्यांतर पाळा.",
                             work: "फळांना लाल रंग येण्यास सुरुवात झाल्यावर दर ३-४ दिवसांनी तोडणी करा.",
                             powder: "फळांचा आकार व चमक वाढवण्यासाठी ०:०:५० पोटॅश व सुरक्षित जैविक पावडर वापरा.",
                             powders: ["potash_0050", "trichoderma_bio"]
@@ -1956,6 +2173,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                         dayRange: "दिवस १ ते २०",
                         minDay: 1, maxDay: 20,
                         name: "पेरणी / लागवड व उगवण",
+                        acreSummary: "१ एकर " + cropName + " (सुरुवात): साफ पावडर ४००-५०० ग्रॅम किंवा ट्रायकोडर्मा १-२ किलो + १९:१९:१९ १ किलो; सोबत आवश्यक बेसल खत व इतर औषधे.",
                         work: cropName + " पिकासाठी जमीन भुसभुशीत करून निरोगी बियाणे किंवा रोपांची लागवड करा. सुरुवातीला हलके व नियमित पाणी द्या.",
                         powder: "बियाणे किंवा रोपांना साफ पावडर किंवा ट्रायकोडर्मा पावडरची बीजप्रक्रिया करा.",
                         powders: ["saaf_powder", "trichoderma_bio", "npk_19"]
@@ -1964,6 +2182,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                         dayRange: "दिवस २१ ते ५०",
                         minDay: 21, maxDay: 50,
                         name: "जोमदार वाढ व मशागत",
+                        acreSummary: "१ एकर " + cropName + " (वाढ): २०० लिटर पाणी (१०-१३ पंप). मॅन्कोझेब ५००-७५० ग्रॅम किंवा अँट्राकॉल ५००-६०० ग्रॅम + १९:१९:१९ १ किलो; किडीसाठी गरजेनुसार औषध.",
                         work: cropName + " पिकातील तण खुरपणी करून काढा. पानांवर रसशोषक कीड किंवा अळीचा प्रादुर्भाव तपासा.",
                         powder: "करपा व बुरशी रोखण्यासाठी इंडोफिल M-45 किंवा अँट्राकॉल पावडर फवारा.",
                         powders: ["mancozeb_m45", "antracol", "npk_19"]
@@ -1972,6 +2191,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                         dayRange: "दिवस ५१ ते ८०",
                         minDay: 51, maxDay: 80,
                         name: "फुलोरा व फळ/दाणे भरणे",
+                        acreSummary: "१ एकर " + cropName + " (फुलोरा/भरण): २०० लिटर पाणी. सल्फर ५००-७५० ग्रॅम किंवा रिडोमिल गोल्ड ४००-५०० ग्रॅम; सोबत स्टिकर व इतर शिफारसीत औषध.",
                         work: "फुलोरा व उत्पादनाच्या टप्प्यात शेतात ओलावा टिकवून ठेवा; अतिपाणी किंवा ताण टाळा.",
                         powder: "भुरी व करप्यासाठी सल्फर पावडर किंवा रिडोमिल गोल्ड पावडर वापरा.",
                         powders: ["sulfur_kumulus", "ridomil_gold", "saaf_powder"]
@@ -1980,6 +2200,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                         dayRange: "दिवस ८१ ते ११५",
                         minDay: 81, maxDay: 115,
                         name: "पक्वता व काढणी",
+                        acreSummary: "१ एकर " + cropName + " (काढणी): ०:०:५० पोटॅश १.५-२ किलो; काढणीपूर्वी १० दिवस रासायनिक पावडर व इतर औषधे बंद ठेवा.",
                         work: cropName + " पीक पूर्ण पक्व झाल्यावर योग्य वेळी काढणी व प्रतवारी करा.",
                         powder: "दाणे/फळे चांगली भरण्यासाठी ०:०:५० पोटॅश द्या व काढणीपूर्वी १० दिवस रासायनिक पावडर बंद ठेवा.",
                         powders: ["potash_0050", "trichoderma_bio"]
@@ -2030,6 +2251,144 @@ HTML_PAGE = r"""<!DOCTYPE html>
             let currentDetailStageIdx = 0;
             let detectedRegionText = "";
             let farmRecords = [];
+
+            function buildAppKnowledgeAnswer(rawQuery, hasPhoto, photoLabel) {
+                const q = (rawQuery || "").trim().toLowerCase();
+                const activeCrop = ALL_CROPS.find(c => c.id === currentDetailCropId);
+                const activeStage = activeCrop ? (activeCrop.stages[currentDetailStageIdx] || activeCrop.stages[0]) : null;
+
+                let prefix = "";
+                if (hasPhoto) {
+                    prefix = "तुम्ही '" + (photoLabel || "फोटो") + "' अपलोड केला आहे. ";
+                }
+
+                if (q.includes("कुठे") || q.includes("ॲप") || q.includes("कसे") || q.includes("मेनू") || q.includes("माहिती")) {
+                    return prefix + "किसान साथी ॲपमध्ये ४ मुख्य विभाग आहेत: १) 'जमीन मोजणी' — नकाशावर किंवा चालत जाऊन एकर/गुंठे मोजणी व PDF; २) 'हवामान' — लाईव्ह लोकेशन, २ दिवसांची स्थिती व मराठी सल्ला; ३) 'पीक निवडा' — छाटणी/लागवड तारीख, आपोआप स्टेज, १ एकर पाणी व पावडर माप, कंपनी, बाजारभाव व 🔊 आवाज; ४) 'माझ्या नोंदी' — फवारणी व खर्चाचा हिशोब. तसेच खालच्या टास्क बारमध्ये सेव्ह केलेली पिके कायम राहतात.";
+                }
+
+                const matchedCrop = ALL_CROPS.find(c => q.includes(c.name.toLowerCase()));
+                const targetCrop = matchedCrop || activeCrop;
+                const targetStage = matchedCrop
+                    ? matchedCrop.stages[0]
+                    : (activeStage || (targetCrop ? targetCrop.stages[0] : null));
+
+                if ((q.includes("एकर") || q.includes("पावडर") || q.includes("औषध") || q.includes("पाणी") || q.includes("किलो") || q.includes("लिटर") || hasPhoto) && targetCrop && targetStage) {
+                    const pList = (targetStage.powders || []).map(pid => {
+                        const p = POWDER_CATALOG[pid];
+                        return p ? (p.name + " (" + p.company + ") — १ एकर: " + p.perAcre + ", भाव: " + p.price) : "";
+                    }).filter(Boolean).join(" | ");
+                    return prefix + targetCrop.name + " पिकाच्या '" + targetStage.name + "' (" + targetStage.dayRange + ") टप्प्यासाठी माहिती: " +
+                        targetStage.acreSummary + " पर्यायी पावडर: " + pList + ".";
+                }
+
+                if (targetCrop && targetStage) {
+                    return prefix + targetCrop.name + " पिकाची सध्याची माहिती: " + targetStage.acreSummary +
+                        " शेतातील काम: " + targetStage.work + " (अधिक अचूक माहितीसाठी 'पीक निवडा' मध्ये जाऊन छाटणी/लागवड तारीख निवडा.)";
+                }
+
+                return prefix + "मी किसान साथी सहाय्यक आहे. तुम्हाला कोणत्याही पिकाच्या १ एकर पावडर व औषधांचे माप, छाटणी/लागवड स्टेज, बाजारभाव, हवामान किंवा ॲपमध्ये काय कुठे आहे हे विचारता येईल. तुम्ही टाईप करू शकता, 🎤 माईकने बोलू शकता किंवा ➕ वरून फोटो टाकू शकता.";
+            }
+
+            function sendAssistantQuery() {
+                const inputEl = document.getElementById("gemini-prompt-input");
+                const replyCard = document.getElementById("gemini-reply-card");
+                const replyTitle = document.getElementById("gemini-reply-title");
+                const replyText = document.getElementById("gemini-reply-text");
+
+                const query = (inputEl.value || "").trim();
+                const hasPhoto = Boolean(attachedPhotoDataUrl);
+
+                if (!query && !hasPhoto) {
+                    replyCard.classList.add("visible");
+                    replyTitle.innerText = "किसान साथी सहाय्यक";
+                    replyText.innerText = "कृपया प्रश्न टाईप करा, माईकने बोला किंवा + वरून फोटो निवडा.";
+                    return;
+                }
+
+                const ans = buildAppKnowledgeAnswer(query, hasPhoto, attachedPhotoName);
+                replyCard.classList.add("visible");
+                replyTitle.innerText = hasPhoto ? "फोटो व ॲप ज्ञानानुसार उत्तर" : "किसान साथी सहाय्यक उत्तर";
+                replyText.innerText = ans;
+
+                if (query) {
+                    inputEl.value = "";
+                }
+            }
+
+            function handlePhotoSelected(file) {
+                if (!file) return;
+                attachedPhotoName = file.name || "फोटो";
+                const reader = new FileReader();
+                reader.onload = function (ev) {
+                    attachedPhotoDataUrl = String(ev.target.result || "");
+                    const box = document.getElementById("gemini-photo-preview");
+                    const img = document.getElementById("gemini-preview-img");
+                    const nameEl = document.getElementById("gemini-photo-name");
+                    img.src = attachedPhotoDataUrl;
+                    nameEl.innerText = "अपलोड केलेला फोटो: " + attachedPhotoName;
+                    box.classList.add("has-img");
+                    document.getElementById("gemini-photo-menu").classList.remove("open");
+                };
+                reader.readAsDataURL(file);
+            }
+
+            function clearAttachedPhoto() {
+                attachedPhotoDataUrl = "";
+                attachedPhotoName = "";
+                document.getElementById("gemini-gallery-input").value = "";
+                document.getElementById("gemini-camera-input").value = "";
+                document.getElementById("gemini-preview-img").removeAttribute("src");
+                document.getElementById("gemini-photo-preview").classList.remove("has-img");
+            }
+
+            function toggleMicVoiceInput() {
+                const micBtn = document.getElementById("btn-gemini-mic");
+                const inputEl = document.getElementById("gemini-prompt-input");
+                const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+                if (!SpeechRec) {
+                    document.getElementById("gemini-reply-card").classList.add("visible");
+                    document.getElementById("gemini-reply-text").innerText = "या ब्राउझरमध्ये थेट माईक रेकॉर्डिंग उपलब्ध नाही; कृपया खाली टाईप करा.";
+                    return;
+                }
+
+                if (isListeningVoice && speechRecognizer) {
+                    speechRecognizer.stop();
+                    isListeningVoice = false;
+                    micBtn.classList.remove("listening");
+                    return;
+                }
+
+                speechRecognizer = new SpeechRec();
+                speechRecognizer.lang = "mr-IN";
+                speechRecognizer.interimResults = false;
+                speechRecognizer.maxAlternatives = 1;
+
+                isListeningVoice = true;
+                micBtn.classList.add("listening");
+
+                speechRecognizer.onresult = function (event) {
+                    const transcript = event.results[0][0].transcript || "";
+                    inputEl.value = transcript;
+                    isListeningVoice = false;
+                    micBtn.classList.remove("listening");
+                    if (transcript.trim()) {
+                        sendAssistantQuery();
+                    }
+                };
+
+                speechRecognizer.onerror = function () {
+                    isListeningVoice = false;
+                    micBtn.classList.remove("listening");
+                };
+
+                speechRecognizer.onend = function () {
+                    isListeningVoice = false;
+                    micBtn.classList.remove("listening");
+                };
+
+                speechRecognizer.start();
+            }
 
             function loadFarmRecords() {
                 try {
@@ -2383,7 +2742,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 document.getElementById("crop-detail-screen").classList.add("active");
                 renderBottomTaskbar();
 
-                document.getElementById("cd-screen-title").innerText = crop.name + " — स्टेज व पावडर मार्गदर्शन";
+                document.getElementById("cd-screen-title").innerText = crop.name + " — स्टेज, १ एकर माप व पावडर";
                 document.getElementById("cd-big-icon").innerText = crop.icon;
                 document.getElementById("cd-crop-name").innerText = crop.name;
                 document.getElementById("cd-today-date-line").innerText = "आजची तारीख: " + formatMarathiTodayDate();
@@ -2461,13 +2820,17 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     top.appendChild(pack);
                     top.appendChild(info);
 
+                    const acreRow = document.createElement("div");
+                    acreRow.className = "powder-meta-row acre-highlight";
+                    acreRow.innerHTML = "<strong>१ एकर माप:</strong> " + escapeHtml(p.perAcre);
+
                     const ing = document.createElement("div");
                     ing.className = "powder-meta-row";
-                    ing.innerHTML = "<strong>घटक (Content):</strong> " + escapeHtml(p.ingredients);
+                    ing.innerHTML = "<strong>घटक:</strong> " + escapeHtml(p.ingredients);
 
                     const dos = document.createElement("div");
                     dos.className = "powder-meta-row";
-                    dos.innerHTML = "<strong>प्रमाण व वेळ:</strong> " + escapeHtml(p.dosage);
+                    dos.innerHTML = "<strong>पंप प्रमाण:</strong> " + escapeHtml(p.dosage);
 
                     const adv = document.createElement("div");
                     adv.className = "powder-advice-line";
@@ -2479,12 +2842,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     spk.style.alignSelf = "flex-start";
                     spk.innerText = "🔊 ही पावडर माहिती ऐका";
                     spk.addEventListener("click", function () {
-                        const msg = p.name + ", कंपनी " + p.company + ". यातील घटक " + p.ingredients +
-                            ". प्रमाण " + p.dosage + ". अंदाजे बाजारभाव " + p.price + ". सल्ला: " + p.advice;
+                        const msg = p.name + ", कंपनी " + p.company + ". १ एकर माप: " + p.perAcre +
+                            ". घटक: " + p.ingredients + ". पंप प्रमाण: " + p.dosage +
+                            ". अंदाजे बाजारभाव: " + p.price + ". सल्ला: " + p.advice;
                         speakMarathiText(msg, spk);
                     });
 
                     card.appendChild(top);
+                    card.appendChild(acreRow);
                     card.appendChild(ing);
                     card.appendChild(dos);
                     card.appendChild(adv);
@@ -2518,8 +2883,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
                 const stage = crop.stages[currentDetailStageIdx] || crop.stages[0];
                 document.getElementById("cd-powder-section-title").innerText =
-                    "आजची स्टेज (" + stage.name + ") — पावडर व कंपन्या";
+                    "आजची स्टेज (" + stage.name + ") — १ एकर माप, पावडर व कंपन्या";
                 document.getElementById("cd-powder-general-note").innerText = stage.powder;
+                document.getElementById("cd-acre-plan-banner").innerHTML =
+                    "<strong>१ एकरसाठी पाणी, पावडर व इतर औषधे:</strong> " + escapeHtml(stage.acreSummary || stage.powder);
 
                 renderPowderCardsForStage(stage);
 
@@ -2545,14 +2912,15 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     spk.className = "speaker-btn";
                     spk.innerText = "🔊 ऐका";
                     spk.addEventListener("click", function () {
-                        const text = crop.name + " पिकाचा टप्पा " + (idx + 1) + ", " + st.dayRange + ", अवस्था " + st.name + ". " + st.work + " पावडर व फवारणी: " + st.powder;
+                        const text = crop.name + " पिकाचा टप्पा " + (idx + 1) + ", " + st.dayRange + ", अवस्था " + st.name + ". " +
+                            (st.acreSummary || "") + " " + st.work + " पावडर व फवारणी: " + st.powder;
                         speakMarathiText(text, spk);
                     });
 
                     const desc = document.createElement("div");
                     desc.style.fontSize = "13px";
                     desc.style.color = "var(--text-main)";
-                    desc.innerText = st.work + " | फवारणी: " + st.powder;
+                    desc.innerText = (st.acreSummary ? st.acreSummary + " | " : "") + st.work + " | फवारणी: " + st.powder;
 
                     head.appendChild(t);
                     head.appendChild(spk);
@@ -3318,496 +3686,4 @@ HTML_PAGE = r"""<!DOCTYPE html>
                             weight: 2,
                             fillColor: "#16a34a",
                             fillOpacity: 1
-                        }).bindTooltip("बिंदू " + (idx + 1)).addTo(markersLayer);
-                    });
-                    if (points.length >= 3) {
-                        polygonLayer = L.polygon(points, {
-                            color: "#22c55e",
-                            weight: 3,
-                            fillColor: "#16a34a",
-                            fillOpacity: 0.32
-                        });
-                        if (tagPrefix) {
-                            polygonLayer.bindPopup(escapeHtml(tagPrefix));
-                        }
-                        polygonLayer.addTo(map);
-                    }
-                }
-
-                const sqMeters = computePolygonAreaSqMeters(points);
-                const sides = getSideLengths(points);
-                const perimeter = sides.reduce((sum, s) => sum + s.meters, 0);
-                const acres = sqMeters / 4046.8564224;
-                const gunthas = acres * 40.0;
-                const hectares = sqMeters / 10000.0;
-
-                document.getElementById("out-sqm").innerText = Math.round(sqMeters).toLocaleString("mr-IN");
-                document.getElementById("out-acres").innerText = acres.toFixed(2);
-                document.getElementById("out-gunthas").innerText = gunthas.toFixed(1);
-                document.getElementById("out-hectares").innerText = hectares.toFixed(2);
-
-                document.getElementById("ana-points").innerText = points.length + " बिंदू • " + Math.round(perimeter) + " मी.";
-
-                let shapeText = "—";
-                if (points.length === 3) {
-                    shapeText = "त्रिकोणी";
-                } else if (points.length === 4) {
-                    shapeText = "चौकोनी";
-                } else if (points.length > 4) {
-                    shapeText = points.length + " कोन";
-                }
-                document.getElementById("ana-shape").innerText = shapeText + " • " + cachedSurveys.length + " नोंदी";
-
-                const sidesBox = document.getElementById("ana-sides");
-                if (sides.length === 0) {
-                    sidesBox.innerText = "बाजूंचे अंतर: बिंदू जोडल्यावर प्रत्येक बाजूची लांबी येथे दिसेल.";
-                } else {
-                    sidesBox.innerText = "बाजूंचे अंतर: " + sides.map(s => s.label + " (" + Math.round(s.meters) + " मी.)").join(" • ");
-                }
-                refreshSatbaraDisplay();
-            }
-
-            function exportPdfReport() {
-                const sqMeters = computePolygonAreaSqMeters(points);
-                if (points.length < 3 || sqMeters <= 0) {
-                    document.getElementById("survey-msg").innerText = "PDF साठी नकाशावर किमान ३ बिंदू जोडून क्षेत्रफळ मोजा.";
-                    return;
-                }
-                window.print();
-            }
-
-            async function saveSurvey() {
-                const district = document.getElementById("district-name").value.trim();
-                const taluka = document.getElementById("taluka-name").value.trim();
-                const village = document.getElementById("village-name").value.trim();
-                const gat = document.getElementById("gat-number").value.trim() || "—";
-                const owner = document.getElementById("owner-name").value.trim() || "—";
-                const tenure = document.getElementById("tenure-type").value.trim();
-                const satArea = document.getElementById("satbara-area-text").value.trim();
-                const crop = document.getElementById("crop-note").value.trim();
-                const place = getCombinedPlaceText() || "—";
-                const sqMeters = computePolygonAreaSqMeters(points);
-                const perimeter = computePerimeterMeters(points);
-
-                if (points.length < 3 || sqMeters <= 0) {
-                    document.getElementById("survey-msg").innerText = "किमान ३ बिंदू जोडा.";
-                    return;
-                }
-
-                const acres = Number((sqMeters / 4046.8564224).toFixed(2));
-                const gunthas = Number((acres * 40.0).toFixed(1));
-
-                const res = await fetch("/api/surveys", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        district_name: district,
-                        taluka_name: taluka,
-                        village_name: village,
-                        gat_number: gat,
-                        owner_name: owner,
-                        tenure_type: tenure,
-                        satbara_area_text: satArea,
-                        crop_note: crop,
-                        place_name: place,
-                        area_sq_m: Number(sqMeters.toFixed(2)),
-                        perimeter_m: Number(perimeter.toFixed(2)),
-                        area_acres: acres,
-                        area_gunthas: gunthas,
-                        points: points
-                    })
-                });
-
-                const data = await res.json();
-                document.getElementById("survey-msg").innerText = data.message || "नोंद साठवली.";
-                loadSavedSurveys();
-            }
-
-            function viewSurveyOnMap(item, parsedPts) {
-                if (!Array.isArray(parsedPts) || parsedPts.length < 3) return;
-                points = parsedPts;
-                document.getElementById("district-name").value = item.district_name || "";
-                document.getElementById("taluka-name").value = item.taluka_name || "";
-                document.getElementById("village-name").value = item.village_name || "";
-                document.getElementById("gat-number").value = item.gat_number === "—" ? "" : item.gat_number;
-                document.getElementById("owner-name").value = item.owner_name === "—" ? "" : item.owner_name;
-                document.getElementById("tenure-type").value = item.tenure_type || "भोगवटादार वर्ग-१";
-                document.getElementById("satbara-area-text").value = item.satbara_area_text || "";
-                document.getElementById("crop-note").value = item.crop_note || "";
-                redrawPolygonAndCalculate();
-                if (map && polygonLayer) {
-                    map.fitBounds(polygonLayer.getBounds(), { padding: [24, 24] });
-                }
-                document.getElementById("survey-msg").innerText = "नोंद नकाशावर दाखवली आहे.";
-            }
-
-            async function deleteSurvey(id) {
-                const res = await fetch("/api/surveys/" + id, { method: "DELETE" });
-                if (res.ok) {
-                    document.getElementById("survey-msg").innerText = "नोंद काढून टाकली.";
-                    loadSavedSurveys();
-                }
-            }
-
-            async function loadSavedSurveys() {
-                try {
-                    const res = await fetch("/api/surveys");
-                    const data = await res.json();
-                    const surveys = data.surveys || [];
-                    cachedSurveys = surveys;
-
-                    const container = document.getElementById("saved-surveys");
-                    container.innerHTML = "";
-                    surveys.forEach(item => {
-                        let parsedPts = [];
-                        try {
-                            parsedPts = JSON.parse(item.points_json || "[]");
-                        } catch (e) {}
-
-                        const ownerText = item.owner_name && item.owner_name !== "—" ? " • " + item.owner_name : "";
-                        const areaText = item.satbara_area_text ? " • नोंद: " + item.satbara_area_text : "";
-                        const el = document.createElement("div");
-                        el.className = "saved-item";
-
-                        const infoSpan = document.createElement("span");
-                        infoSpan.innerHTML = "<strong>" + escapeHtml(item.gat_number) + "</strong>" + escapeHtml(ownerText) +
-                            escapeHtml(areaText) + " — <strong>" + escapeHtml(item.area_acres) + " एकर</strong> (" + escapeHtml(item.area_gunthas) + " गुंठे)";
-
-                        const actionsDiv = document.createElement("div");
-                        actionsDiv.className = "saved-actions";
-
-                        const viewBtn = document.createElement("button");
-                        viewBtn.type = "button";
-                        viewBtn.className = "btn btn-blue btn-sm";
-                        viewBtn.innerText = "नकाशावर पहा";
-                        viewBtn.addEventListener("click", function () {
-                            viewSurveyOnMap(item, parsedPts);
-                        });
-
-                        const delBtn = document.createElement("button");
-                        delBtn.type = "button";
-                        delBtn.className = "btn btn-danger btn-sm";
-                        delBtn.innerText = "काढा";
-                        delBtn.addEventListener("click", function () {
-                            deleteSurvey(item.id);
-                        });
-
-                        actionsDiv.appendChild(viewBtn);
-                        actionsDiv.appendChild(delBtn);
-                        el.appendChild(infoSpan);
-                        el.appendChild(actionsDiv);
-                        container.appendChild(el);
-                    });
-                    redrawPolygonAndCalculate();
-                } catch (e) {}
-            }
-
-            document.addEventListener("DOMContentLoaded", function () {
-                loadFarmRecords();
-                loadSavedCropsFromServer();
-
-                document.getElementById("btn-open-survey").addEventListener("click", openLandSurvey);
-                document.getElementById("btn-weather").addEventListener("click", openWeather);
-                document.getElementById("btn-weather-home").addEventListener("click", goHome);
-                document.getElementById("btn-w-refresh").addEventListener("click", fetchLiveLocationWeather);
-
-                document.getElementById("btn-speak-weather").addEventListener("click", function () {
-                    const place = document.getElementById("w-place-title").innerText;
-                    const temp = document.getElementById("w-temp").innerText;
-                    const rain = document.getElementById("w-rain").innerText;
-                    const advice = document.getElementById("w-season-advice").innerText;
-                    speakMarathiText(place + ". आजचे तापमान " + temp + ", पावसाची शक्यता " + rain + ". " + advice, this);
-                });
-
-                document.getElementById("btn-speak-work").addEventListener("click", function () {
-                    speakMarathiText(document.getElementById("w-work-advice").innerText, this);
-                });
-
-                document.getElementById("btn-crop").addEventListener("click", openCropPicker);
-                document.getElementById("btn-crop-home").addEventListener("click", goHome);
-                document.getElementById("btn-crop-refresh-loc").addEventListener("click", detectCropRegionByGps);
-                document.getElementById("crop-search-input").addEventListener("input", renderCropGrid);
-                document.getElementById("btn-save-crops").addEventListener("click", saveCropsToServer);
-
-                document.getElementById("btn-cd-pick-more").addEventListener("click", openCropPicker);
-                document.getElementById("btn-cd-home").addEventListener("click", goHome);
-
-                document.getElementById("cd-start-date").addEventListener("change", function () {
-                    const crop = ALL_CROPS.find(c => c.id === currentDetailCropId);
-                    if (!crop) return;
-                    const days = calcDaysElapsed(this.value);
-                    currentDetailStageIdx = getAutoStageIndexForDays(crop, days);
-                    document.getElementById("cd-stage-select").value = String(currentDetailStageIdx);
-                    document.getElementById("cd-save-msg").innerText =
-                        "नवीन तारखेनुसार आजचा दिवस " + days + " झाला आहे; '" + crop.stages[currentDetailStageIdx].name + "' ही स्टेज अपडेट केली.";
-                    renderCropDetailStageContent();
-                });
-
-                document.getElementById("cd-stage-select").addEventListener("change", function () {
-                    currentDetailStageIdx = Number(this.value || 0);
-                    renderCropDetailStageContent();
-                });
-
-                document.getElementById("btn-save-crop-detail").addEventListener("click", saveCurrentCropDetail);
-                document.getElementById("btn-remove-this-crop").addEventListener("click", removeCurrentCropFromSaved);
-
-                document.getElementById("btn-speak-stage-work").addEventListener("click", function () {
-                    const title = document.getElementById("cd-stage-work-title").innerText;
-                    const body = document.getElementById("cd-stage-work-text").innerText;
-                    speakMarathiText(title + ". " + body, this);
-                });
-
-                document.getElementById("btn-speak-powder").addEventListener("click", function () {
-                    const crop = ALL_CROPS.find(c => c.id === currentDetailCropId);
-                    if (!crop) return;
-                    const stage = crop.stages[currentDetailStageIdx] || crop.stages[0];
-                    const pNames = (stage.powders || []).map(pid => {
-                        const p = POWDER_CATALOG[pid];
-                        return p ? (p.name + ", कंपनी " + p.company + ", प्रमाण " + p.dosage + ", बाजारभाव " + p.price + ". " + p.advice) : "";
-                    }).filter(Boolean).join(" ");
-                    speakMarathiText(
-                        crop.name + " पिकाच्या " + stage.name + " या स्टेजसाठी पावडर व कंपन्यांची माहिती. " +
-                        stage.powder + " " + pNames,
-                        this
-                    );
-                });
-
-                document.getElementById("btn-speak-timeline").addEventListener("click", function () {
-                    const crop = ALL_CROPS.find(c => c.id === currentDetailCropId);
-                    if (!crop) return;
-                    const allSteps = crop.stages.map((st, idx) =>
-                        "टप्पा " + (idx + 1) + ", " + st.dayRange + ", " + st.name + ". " + st.work + " फवारणी: " + st.powder
-                    ).join(" ");
-                    speakMarathiText(crop.name + " पिकाचे दिवस एक पासून काढणीपर्यंत संपूर्ण वेळापत्रक. " + allSteps, this);
-                });
-
-                document.getElementById("btn-speak-crop-all").addEventListener("click", function () {
-                    const crop = ALL_CROPS.find(c => c.id === currentDetailCropId);
-                    if (!crop) return;
-                    const variety = document.getElementById("cd-variety-select").value;
-                    const days = document.getElementById("cd-days-badge").innerText;
-                    const stage = crop.stages[currentDetailStageIdx] || crop.stages[0];
-                    speakMarathiText(
-                        crop.name + " पीक, जात " + variety + ", " + days + ", आजची स्टेज " + stage.name + ". " +
-                        stage.work + " पावडर सल्ला: " + stage.powder,
-                        this
-                    );
-                });
-
-                document.getElementById("taskbar-home-btn").addEventListener("click", goHome);
-
-                document.getElementById("btn-go-home").addEventListener("click", goHome);
-                document.getElementById("phone-toggle").addEventListener("click", togglePhonePreview);
-                document.getElementById("auth-btn").addEventListener("click", openAuthModal);
-                document.getElementById("btn-confirm-login").addEventListener("click", submitLogin);
-                document.getElementById("btn-cancel-login").addEventListener("click", closeAuthModal);
-
-                document.getElementById("unit-acre-btn").addEventListener("click", function () {
-                    setAreaUnit("एकर");
-                });
-                document.getElementById("unit-bigha-btn").addEventListener("click", function () {
-                    setAreaUnit("बिघा");
-                });
-                document.getElementById("area-preset-select").addEventListener("change", onPresetAreaChange);
-
-                ["district-name", "taluka-name", "village-name", "gat-number", "owner-name", "tenure-type", "satbara-area-text", "crop-note"].forEach(id => {
-                    document.getElementById(id).addEventListener("input", refreshSatbaraDisplay);
-                    document.getElementById(id).addEventListener("change", refreshSatbaraDisplay);
-                });
-                document.getElementById("btn-lookup-gat").addEventListener("click", lookupGatInMap);
-
-                document.getElementById("btn-search-place").addEventListener("click", searchPlace);
-                document.getElementById("btn-locate").addEventListener("click", locateMe);
-                document.getElementById("btn-auto-walk").addEventListener("click", toggleAutoWalk);
-                document.getElementById("btn-add-center").addEventListener("click", addCurrentCenterPoint);
-                document.getElementById("btn-undo").addEventListener("click", undoPoint);
-                document.getElementById("btn-clear").addEventListener("click", clearPoints);
-                document.getElementById("btn-save-survey").addEventListener("click", saveSurvey);
-                document.getElementById("btn-export-pdf").addEventListener("click", exportPdfReport);
-
-                document.getElementById("btn-records").addEventListener("click", openRecordsScreen);
-                document.getElementById("btn-records-home").addEventListener("click", goHome);
-                document.getElementById("btn-add-record").addEventListener("click", addFarmRecord);
-                document.getElementById("btn-clear-records").addEventListener("click", function () {
-                    farmRecords = [];
-                    saveFarmRecords();
-                    renderFarmRecords();
-                    document.getElementById("rec-status-msg").innerText = "सर्व नोंदी पुसल्या.";
-                });
-
-                checkSession();
-            });
-        })();
-    </script>
-</body>
-</html>
-"""
-
-
-@app.route("/")
-def index():
-  return HTML_PAGE
-
-
-@app.route("/api/session", methods=["GET"])
-def get_session():
-  username = session.get("username")
-  return jsonify({"signed_in": bool(username), "username": username or ""})
-
-
-@app.route("/api/login", methods=["POST"])
-def login():
-  payload = request.get_json(silent=True) or {}
-  username = str(payload.get("username", "")).strip()[:40]
-  if not username:
-    return jsonify({"message": "नाव आवश्यक आहे."}), 400
-  session["username"] = username
-  return jsonify({"signed_in": True, "username": username})
-
-
-@app.route("/api/logout", methods=["POST"])
-def logout():
-  session.pop("username", None)
-  return jsonify({"signed_in": False})
-
-
-@app.route("/api/saved-crops", methods=["GET"])
-def get_saved_crops():
-  conn = sqlite3.connect(DB_PATH)
-  conn.row_factory = sqlite3.Row
-  cursor = conn.cursor()
-  cursor.execute(
-      "SELECT crop_id, variety, start_date, stage_index, notes FROM"
-      " saved_crops ORDER BY updated_at ASC"
-  )
-  rows = [dict(r) for r in cursor.fetchall()]
-  conn.close()
-  return jsonify({"crops": rows})
-
-
-@app.route("/api/saved-crops", methods=["POST"])
-def save_crops():
-  payload = request.get_json(silent=True) or {}
-  crops = payload.get("crops")
-  if not isinstance(crops, list):
-    return jsonify({"message": "अवैध यादी."}), 400
-
-  conn = sqlite3.connect(DB_PATH)
-  cursor = conn.cursor()
-  cursor.execute("DELETE FROM saved_crops")
-  for item in crops:
-    if not isinstance(item, dict):
-      continue
-    crop_id = str(item.get("crop_id", "")).strip()[:40]
-    if not crop_id:
-      continue
-    variety = str(item.get("variety", "")).strip()[:80]
-    start_date = str(item.get("start_date", "")).strip()[:20]
-    try:
-      stage_index = int(item.get("stage_index", 0))
-    except (TypeError, ValueError):
-      stage_index = 0
-    notes = str(item.get("notes", "")).strip()[:200]
-    cursor.execute(
-        """
-            INSERT INTO saved_crops (crop_id, variety, start_date, stage_index, notes)
-            VALUES (?, ?, ?, ?, ?)
-        """,
-        (crop_id, variety, start_date, stage_index, notes),
-    )
-  conn.commit()
-  conn.close()
-  return jsonify({"message": "पिके कायमस्वरूपी सेव्ह झाली."}), 200
-
-
-@app.route("/api/surveys", methods=["GET"])
-def get_surveys():
-  conn = sqlite3.connect(DB_PATH)
-  conn.row_factory = sqlite3.Row
-  cursor = conn.cursor()
-  cursor.execute(
-      "SELECT id, district_name, taluka_name, village_name, gat_number,"
-      " owner_name, tenure_type, satbara_area_text, crop_note, place_name,"
-      " area_sq_m, perimeter_m, area_acres, area_gunthas, points_json,"
-      " created_at FROM land_surveys ORDER BY id DESC LIMIT 15"
-  )
-  rows = [dict(r) for r in cursor.fetchall()]
-  conn.close()
-  return jsonify({"surveys": rows})
-
-
-@app.route("/api/surveys", methods=["POST"])
-def create_survey():
-  payload = request.get_json(silent=True) or {}
-  district_name = str(payload.get("district_name", "")).strip()[:60]
-  taluka_name = str(payload.get("taluka_name", "")).strip()[:60]
-  village_name = str(payload.get("village_name", "")).strip()[:60]
-  gat_number = str(payload.get("gat_number", "")).strip()[:40] or "—"
-  owner_name = str(payload.get("owner_name", "")).strip()[:80] or "—"
-  tenure_type = str(payload.get("tenure_type", "")).strip()[:50]
-  satbara_area_text = str(payload.get("satbara_area_text", "")).strip()[:60]
-  crop_note = str(payload.get("crop_note", "")).strip()[:80]
-  place_name = str(payload.get("place_name", "")).strip()[:120] or "—"
-  points = payload.get("points")
-
-  if not isinstance(points, list) or len(points) < 3:
-    return jsonify({"message": "किमान ३ बिंदू आवश्यक आहेत."}), 400
-
-  try:
-    area_sq_m = float(payload.get("area_sq_m", 0))
-    perimeter_m = float(payload.get("perimeter_m", 0))
-    area_acres = float(payload.get("area_acres", 0))
-    area_gunthas = float(payload.get("area_gunthas", 0))
-  except (TypeError, ValueError):
-    return jsonify({"message": "माहिती अवैध आहे."}), 400
-
-  if area_sq_m <= 0:
-    return jsonify({"message": "क्षेत्रफळ शून्यापेक्षा जास्त असावे."}), 400
-
-  conn = sqlite3.connect(DB_PATH)
-  cursor = conn.cursor()
-  cursor.execute(
-      """
-        INSERT INTO land_surveys (
-            district_name, taluka_name, village_name, gat_number,
-            owner_name, tenure_type, satbara_area_text, crop_note,
-            place_name, area_sq_m, perimeter_m, area_acres,
-            area_gunthas, points_json
-        )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """,
-      (
-          district_name,
-          taluka_name,
-          village_name,
-          gat_number,
-          owner_name,
-          tenure_type,
-          satbara_area_text,
-          crop_note,
-          place_name,
-          area_sq_m,
-          perimeter_m,
-          area_acres,
-          area_gunthas,
-          json.dumps(points),
-      ),
-  )
-  conn.commit()
-  conn.close()
-
-  return jsonify({"message": "नोंद साठवली."}), 201
-
-
-@app.route("/api/surveys/<int:survey_id>", methods=["DELETE"])
-def delete_survey(survey_id):
-  conn = sqlite3.connect(DB_PATH)
-  cursor = conn.cursor()
-  cursor.execute("DELETE FROM land_surveys WHERE id = ?", (survey_id,))
-  conn.commit()
-  conn.close()
-  return jsonify({"message": "नोंद काढून टाकली."}), 200
-
-
-if __name__ == "__main__":
-  app.run(host="0.0.0.0", port=5000)
+                        }).bindTooltip("बिंदू " + (idx +
