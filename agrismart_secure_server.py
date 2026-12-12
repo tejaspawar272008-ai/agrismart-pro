@@ -100,6 +100,7 @@ def _parse_data_url(image_data_url: str):
 
 def call_gemini_api(query: str, crop_name: str = "", acres: float = 1.0, loc_name: str = "", image_data_url: str = "") -> str:
     if not GEMINI_API_KEY:
+        print("[GEMINI ERR] GEMINI_API_KEY is empty in environment")
         return ""
     prompt = (
         "तू 'किसान साथी' या मराठी शेती ॲपचा सहाय्यक आहेस. "
@@ -122,8 +123,10 @@ def call_gemini_api(query: str, crop_name: str = "", acres: float = 1.0, loc_nam
                         "data": base64.b64encode(raw_bytes).decode("ascii")
                     }
                 })
-        except Exception:
-            pass
+            else:
+                print(f"[GEMINI WARN] Image size out of range: {len(raw_bytes)} bytes")
+        except Exception as img_err:
+            print(f"[GEMINI IMG ERR] {img_err}")
 
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -137,15 +140,25 @@ def call_gemini_api(query: str, crop_name: str = "", acres: float = 1.0, loc_nam
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=25) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             cands = data.get("candidates") or []
             if cands:
                 out_parts = (cands[0].get("content") or {}).get("parts") or []
                 texts = [p.get("text", "") for p in out_parts if p.get("text")]
-                return "\n".join(texts).strip()
-    except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
-        return ""
+                res = "\n".join(texts).strip()
+                if res:
+                    return res
+            print(f"[GEMINI EMPTY] Response without text: {str(data)[:300]}")
+    except urllib.error.HTTPError as e:
+        err_body = ""
+        try:
+            err_body = e.read().decode("utf-8", errors="ignore")[:300]
+        except Exception:
+            pass
+        print(f"[GEMINI HTTP ERR] {e.code} {e.reason} -> {err_body}")
+    except Exception as e:
+        print(f"[GEMINI ERR] {type(e).__name__}: {e}")
     return ""
 
 
