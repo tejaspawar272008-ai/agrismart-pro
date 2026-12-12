@@ -17,9 +17,9 @@ OWNER_NAME = "तेजस पवार"
 
 
 def init_db():
-    conn = sqlite3.connect(DB_PATH)
-    cursor = conn.cursor()
-    cursor.execute("""
+  conn = sqlite3.connect(DB_PATH)
+  cursor = conn.cursor()
+  cursor.execute("""
         CREATE TABLE IF NOT EXISTS land_surveys (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             district_name TEXT NOT NULL DEFAULT '',
@@ -39,22 +39,24 @@ def init_db():
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    cursor.execute("PRAGMA table_info(land_surveys)")
-    cols = [r[1] for r in cursor.fetchall()]
-    add_cols = {
-        "district_name": "TEXT NOT NULL DEFAULT ''",
-        "taluka_name": "TEXT NOT NULL DEFAULT ''",
-        "village_name": "TEXT NOT NULL DEFAULT ''",
-        "owner_name": "TEXT NOT NULL DEFAULT ''",
-        "tenure_type": "TEXT NOT NULL DEFAULT ''",
-        "satbara_area_text": "TEXT NOT NULL DEFAULT ''",
-        "crop_note": "TEXT NOT NULL DEFAULT ''",
-    }
-    for col_name, col_def in add_cols.items():
-        if col_name not in cols:
-            cursor.execute(f"ALTER TABLE land_surveys ADD COLUMN {col_name} {col_def}")
+  cursor.execute("PRAGMA table_info(land_surveys)")
+  cols = [r[1] for r in cursor.fetchall()]
+  add_cols = {
+      "district_name": "TEXT NOT NULL DEFAULT ''",
+      "taluka_name": "TEXT NOT NULL DEFAULT ''",
+      "village_name": "TEXT NOT NULL DEFAULT ''",
+      "owner_name": "TEXT NOT NULL DEFAULT ''",
+      "tenure_type": "TEXT NOT NULL DEFAULT ''",
+      "satbara_area_text": "TEXT NOT NULL DEFAULT ''",
+      "crop_note": "TEXT NOT NULL DEFAULT ''",
+  }
+  for col_name, col_def in add_cols.items():
+    if col_name not in cols:
+      cursor.execute(
+          f"ALTER TABLE land_surveys ADD COLUMN {col_name} {col_def}"
+      )
 
-    cursor.execute("""
+  cursor.execute("""
         CREATE TABLE IF NOT EXISTS saved_crops (
             crop_id TEXT PRIMARY KEY,
             variety TEXT NOT NULL DEFAULT '',
@@ -64,7 +66,7 @@ def init_db():
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    cursor.execute("""
+  cursor.execute("""
         CREATE TABLE IF NOT EXISTS assistant_logs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             question TEXT NOT NULL,
@@ -72,8 +74,8 @@ def init_db():
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
-    conn.commit()
-    conn.close()
+  conn.commit()
+  conn.close()
 
 
 init_db()
@@ -81,31 +83,50 @@ init_db()
 
 @app.after_request
 def add_security_headers(response):
-    response.headers["X-Content-Type-Options"] = "nosniff"
-    response.headers["X-Frame-Options"] = "SAMEORIGIN"
-    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-    return response
+  response.headers["X-Content-Type-Options"] = "nosniff"
+  response.headers["X-Frame-Options"] = "SAMEORIGIN"
+  response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+  return response
 
 
-def smart_assistant_reply(query: str, crop_name: str = "", acres: float = 1.0) -> str:
-    q = (query or "").strip()
-    ql = q.lower()
-    owner_keys = [
-        "ओनर", "मालक", "निर्माता", "बनवलं", "बनवणारा", "नाव काय", "कोण आहे",
-        "owner", "creator", "maker", "developer", "who made", "who built"
-    ]
-    if any(k in q or k in ql for k in owner_keys):
-        return (
-            "या 'किसान साथी' ॲपचे निर्माते आणि ओनर तेजस पवार आहेत. "
-            "शेतकऱ्यांच्या सोयीसाठी द्राक्ष, फ्लॉवर व इतर पिकांसाठी हे ॲप तेजस पवार यांनी तयार केले आहे."
-        )
-    if "एकर" in q or "औषध" in q or "पावडर" in q or "फवारणी" in q or "acre" in ql:
-        water_l = round(175 * max(acres, 0.1))
-        return (
-            f"{acres} एकर ({crop_name or 'पीक'}) साठी फवारणी व पावडर/खत नियोजन: "
-            f"साधारण {water_l} लिटर स्वच्छ पाणी वापरा; लेबलनुसार पावडर/औषध मोजून प्रथम वेगळ्या भांड्यात स्लरी तयार करा."
-        )
-    return f"तुमच्या '{q}' या प्रश्नाची नोंद घेतली आहे. (किसान साथी — ओनर: तेजस पवार)"
+def smart_assistant_reply(
+    query: str, crop_name: str = "", acres: float = 1.0
+) -> str:
+  q = (query or "").strip()
+  ql = q.lower()
+  owner_keys = [
+      "ओनर",
+      "मालक",
+      "निर्माता",
+      "बनवलं",
+      "बनवणारा",
+      "नाव काय",
+      "कोण आहे",
+      "owner",
+      "creator",
+      "maker",
+      "developer",
+      "who made",
+      "who built",
+  ]
+  if any(k in q or k in ql for k in owner_keys):
+    return (
+        "या 'किसान साथी' ॲपचे निर्माते आणि ओनर तेजस पवार आहेत. "
+        "शेतकऱ्यांच्या सोयीसाठी द्राक्ष, फ्लॉवर व इतर पिकांसाठी हे ॲप तेजस पवार यांनी तयार केले आहे."
+    )
+  if (
+      "एकर" in q
+      or "औषध" in q
+      or "पावडर" in q
+      or "फवारणी" in q
+      or "acre" in ql
+  ):
+    water_l = round(175 * max(acres, 0.1))
+    return (
+        f"{acres} एकर ({crop_name or 'पीक'}) साठी फवारणी व पावडर/खत नियोजन: "
+        f"साधारण {water_l} लिटर स्वच्छ पाणी वापरा; लेबलनुसार पावडर/औषध मोजून प्रथम वेगळ्या भांड्यात स्लरी तयार करा."
+    )
+  return f"तुमच्या '{q}' या प्रश्नाची नोंद घेतली आहे. (किसान साथी — ओनर: तेजस पवार)"
 
 
 HTML_PAGE = r"""<!DOCTYPE html>
@@ -870,86 +891,101 @@ loadSurveys();
 
 @app.route("/")
 def index():
-    return render_template_string(HTML_PAGE)
+  return render_template_string(HTML_PAGE)
 
 
 @app.route("/api/surveys", methods=["GET", "POST"])
 def api_surveys():
-    init_db()
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    cur = conn.cursor()
+  init_db()
+  conn = sqlite3.connect(DB_PATH)
+  conn.row_factory = sqlite3.Row
+  cur = conn.cursor()
 
-    if request.method == "POST":
-        body = request.get_json(silent=True) or {}
-        owner_name = (body.get("owner_name") or "").strip()
-        village_name = (body.get("village_name") or "").strip()
-        gat_number = (body.get("gat_number") or "").strip()
-        crop_note = (body.get("crop_note") or "").strip()
-        place_name = (body.get("place_name") or village_name).strip()
-        area_acres = float(body.get("area_acres") or 1.0)
-        area_sq_m = area_acres * 4046.8564224
-        area_gunthas = area_acres * 40.0
+  if request.method == "POST":
+    body = request.get_json(silent=True) or {}
+    owner_name = (body.get("owner_name") or "").strip()
+    village_name = (body.get("village_name") or "").strip()
+    gat_number = (body.get("gat_number") or "").strip()
+    crop_note = (body.get("crop_note") or "").strip()
+    place_name = (body.get("place_name") or village_name).strip()
+    area_acres = float(body.get("area_acres") or 1.0)
+    area_sq_m = area_acres * 4046.8564224
+    area_gunthas = area_acres * 40.0
 
-        if owner_name:
-            cur.execute("""
+    if owner_name:
+      cur.execute(
+          """
                 INSERT INTO land_surveys (
                     village_name, gat_number, owner_name, crop_note,
                     place_name, area_sq_m, perimeter_m, area_acres, area_gunthas, points_json
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (
-                village_name, gat_number, owner_name, crop_note,
-                place_name, area_sq_m, 0.0, area_acres, area_gunthas, "[]"
-            ))
-            conn.commit()
+            """,
+          (
+              village_name,
+              gat_number,
+              owner_name,
+              crop_note,
+              place_name,
+              area_sq_m,
+              0.0,
+              area_acres,
+              area_gunthas,
+              "[]",
+          ),
+      )
+      conn.commit()
 
-    rows = [dict(r) for r in cur.execute("SELECT * FROM land_surveys ORDER BY id DESC").fetchall()]
-    conn.close()
-    return jsonify({"owner": OWNER_NAME, "surveys": rows})
+  rows = [
+      dict(r) for r in cur.execute("SELECT * FROM land_surveys ORDER BY id DESC")
+  ]
+  conn.close()
+  return jsonify({"owner": OWNER_NAME, "surveys": rows})
 
 
 @app.route("/api/crops", methods=["POST"])
 def api_crops():
-    init_db()
-    body = request.get_json(silent=True) or {}
-    crop_id = (body.get("crop_id") or "द्राक्ष").strip()
-    variety = (body.get("variety") or crop_id).strip()
-    start_date = (body.get("start_date") or "").strip()
-    conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
-    cur.execute("""
+  init_db()
+  body = request.get_json(silent=True) or {}
+  crop_id = (body.get("crop_id") or "द्राक्ष").strip()
+  variety = (body.get("variety") or crop_id).strip()
+  start_date = (body.get("start_date") or "").strip()
+  conn = sqlite3.connect(DB_PATH)
+  cur = conn.cursor()
+  cur.execute(
+      """
         INSERT INTO saved_crops (crop_id, variety, start_date)
         VALUES (?, ?, ?)
         ON CONFLICT(crop_id) DO UPDATE SET
             variety=excluded.variety,
             start_date=excluded.start_date,
             updated_at=CURRENT_TIMESTAMP
-    """, (crop_id, variety, start_date))
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True})
+    """,
+      (crop_id, variety, start_date),
+  )
+  conn.commit()
+  conn.close()
+  return jsonify({"ok": True})
 
 
 @app.route("/api/ask", methods=["POST"])
 def api_ask():
-    init_db()
-    body = request.get_json(silent=True) or {}
-    q = (body.get("query") or "").strip()
-    crop_name = (body.get("crop_name") or "").strip()
-    acres = float(body.get("acres") or 1.0)
-    ans = smart_assistant_reply(q, crop_name, acres)
-    conn = sqlite3.connect(DB_PATH)
-    cur = conn.cursor()
-    cur.execute("INSERT INTO assistant_logs (question, answer) VALUES (?, ?)", (q, ans))
-    conn.commit()
-    conn.close()
-    return jsonify({"owner": OWNER_NAME, "answer": ans})
+  init_db()
+  body = request.get_json(silent=True) or {}
+  q = (body.get("query") or "").strip()
+  crop_name = (body.get("crop_name") or "").strip()
+  acres = float(body.get("acres") or 1.0)
+  ans = smart_assistant_reply(q, crop_name, acres)
+  conn = sqlite3.connect(DB_PATH)
+  cur = conn.cursor()
+  cur.execute(
+      "INSERT INTO assistant_logs (question, answer) VALUES (?, ?)", (q, ans)
+  )
+  conn.commit()
+  conn.close()
+  return jsonify({"owner": OWNER_NAME, "answer": ans})
 
 
 if __name__ == "__main__":
-    init_db()
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=False)
-```[cite: 14]
-
-आता हा संपूर्ण कोड वरती दिला आहे — तू लॅपटॉपवरून सहज कॉपी करून `app.py` मध्ये टाकून Commit आणि Deploy करू शकतोस. हा कोड टाकल्यावर तुझ्या पेजवर बदल दिसतोय का?
+  init_db()
+  port = int(os.environ.get("PORT", 5000))
+  app.run(host="0.0.0.0", port=port, debug=False)
