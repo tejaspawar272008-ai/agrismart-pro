@@ -130,7 +130,7 @@ def call_gemini_api(query: str, crop_name: str = "", acres: float = 1.0, loc_nam
 
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+        f"gemini-3.5-flash-lite:generateContent?key={GEMINI_API_KEY}"
     )
     payload = {"contents": [{"parts": parts}]}
     req = urllib.request.Request(
