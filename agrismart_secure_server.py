@@ -1,3 +1,4 @@
+import base64
 import json
 import os
 import sqlite3
@@ -86,22 +87,49 @@ def is_owner_query(query: str) -> bool:
     return any(k in q or k in ql for k in owner_keys)
 
 
-def call_gemini_api(query: str, crop_name: str = "", acres: float = 1.0, loc_name: str = "") -> str:
+def _parse_data_url(image_data_url: str):
+    if not image_data_url or not isinstance(image_data_url, str):
+        return None, None
+    s = image_data_url.strip()
+    if s.startswith("data:") and ";base64," in s:
+        header, b64_part = s.split(";base64,", 1)
+        mime = header[5:].strip() or "image/jpeg"
+        return mime, b64_part.strip()
+    return "image/jpeg", s
+
+
+def call_gemini_api(query: str, crop_name: str = "", acres: float = 1.0, loc_name: str = "", image_data_url: str = "") -> str:
     if not GEMINI_API_KEY:
         return ""
     prompt = (
         "तू 'किसान साथी' या मराठी शेती ॲपचा सहाय्यक आहेस. "
         "निर्मात्याचे व ओनरचे नाव 'तेजस पवार' आहे. "
         "वापरकर्त्याने विचारलेल्या प्रश्नाचे अचूक, सविस्तर आणि स्पष्ट उत्तर मराठीत दे. "
+        "फोटो दिला असल्यास पिकाची/पानाची/जमिनीची स्थिती नीट तपासून मराठीत सविस्तर सल्ला दे. "
         "औषध/खताबाबत लेबल व कृषी तज्ज्ञांच्या सल्ल्याचा उल्लेख कर. "
         f"सध्याचे पीक: {crop_name or 'निवडलेले पीक'}, क्षेत्र: {acres} एकर, लोकेशन: {loc_name or 'पालखेड / दिंडोरी, नाशिक'}. "
-        f"प्रश्न: {query}"
+        f"प्रश्न: {query or 'फोटो तपासून सविस्तर मार्गदर्शन करा.'}"
     )
+    parts = [{"text": prompt}]
+    mime, b64_data = _parse_data_url(image_data_url)
+    if mime and b64_data:
+        try:
+            raw_bytes = base64.b64decode(b64_data, validate=False)
+            if 0 < len(raw_bytes) <= 8 * 1024 * 1024:
+                parts.append({
+                    "inline_data": {
+                        "mime_type": mime,
+                        "data": base64.b64encode(raw_bytes).decode("ascii")
+                    }
+                })
+        except Exception:
+            pass
+
     url = (
         "https://generativelanguage.googleapis.com/v1beta/models/"
         f"gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
     )
-    payload = {"contents": [{"parts": [{"text": prompt}]}]}
+    payload = {"contents": [{"parts": parts}]}
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
@@ -109,19 +137,19 @@ def call_gemini_api(query: str, crop_name: str = "", acres: float = 1.0, loc_nam
         method="POST",
     )
     try:
-        with urllib.request.urlopen(req, timeout=12) as resp:
+        with urllib.request.urlopen(req, timeout=15) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             cands = data.get("candidates") or []
             if cands:
-                parts = (cands[0].get("content") or {}).get("parts") or []
-                texts = [p.get("text", "") for p in parts if p.get("text")]
+                out_parts = (cands[0].get("content") or {}).get("parts") or []
+                texts = [p.get("text", "") for p in out_parts if p.get("text")]
                 return "\n".join(texts).strip()
     except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
         return ""
     return ""
 
 
-def smart_assistant_reply(query: str, crop_name: str = "", acres: float = 1.0, loc_name: str = "") -> str:
+def smart_assistant_reply(query: str, crop_name: str = "", acres: float = 1.0, loc_name: str = "", image_data_url: str = "") -> str:
     q = (query or "").strip()
     ql = q.lower()
     place = (loc_name or "पालखेड / दिंडोरी, नाशिक").strip()
@@ -134,9 +162,16 @@ def smart_assistant_reply(query: str, crop_name: str = "", acres: float = 1.0, l
             "आणि लोकेशननुसार हवामान व फवारणी मार्गदर्शन सुलभ व्हावे म्हणून तेजस पवार यांनी हे ॲप तयार केले आहे."
         )
 
-    gemini_ans = call_gemini_api(q, crop_name=active_crop, acres=acres, loc_name=place)
+    gemini_ans = call_gemini_api(q, crop_name=active_crop, acres=acres, loc_name=place, image_data_url=image_data_url)
     if gemini_ans:
         return gemini_ans
+
+    if not GEMINI_API_KEY and image_data_url:
+        return (
+            f"तुम्ही पाठवलेला फोटो प्राप्त झाला आहे ({active_crop}, {acres} एकर, {place}). "
+            "लाइव्ह Gemini फोटो-विश्लेषणासाठी सर्व्हरच्या Environment मध्ये GEMINI_API_KEY सेट करा. "
+            "सध्याच्या माहितीसाठी: रोग, डाग किंवा किडीची लक्षणे असल्यास औषध/खताचा वापर नेहमी लेबल व कृषी तज्ज्ञांच्या सल्ल्यानेच करा."
+        )
 
     if "खासियत" in q or "फायदे" in q or "वैशिष्ट्य" in q or "काय करतं" in q or "feature" in ql:
         return (
@@ -396,6 +431,33 @@ HTML_PAGE = r"""<!DOCTYPE html>
             white-space: pre-line;
         }
 
+        .photo-controls {
+            margin-top: 10px;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .photo-preview-box {
+            margin-top: 10px;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px;
+        }
+
+        .photo-preview-box img {
+            width: 72px;
+            height: 72px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
         .quick-grid {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -555,6 +617,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         .btn-green { background: var(--accent); color: #fff; }
         .btn-blue { background: #2563eb; color: #fff; }
         .btn-amber { background: #d97706; color: #fff; }
+        .btn-soft { background: var(--bg-main); color: var(--text-main); border: 1px solid var(--border); padding: 7px 12px; font-size: 12px; }
 
         #map {
             width: 100%;
@@ -639,6 +702,24 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     <button class="btn btn-blue" onclick="askAssistant()">विचारा</button>
                     <button id="micBtn" class="btn btn-amber" onclick="voiceAsk()">🎤 माइक</button>
                 </div>
+
+                <div class="photo-controls">
+                    <label class="btn btn-soft" style="cursor:pointer;">
+                        📷 फोटो अपलोड करा
+                        <input id="homePhotoUpload" type="file" accept="image/*" style="display:none;" onchange="handlePhotoFile(this)" />
+                    </label>
+                    <label class="btn btn-soft" style="cursor:pointer;">
+                        📸 कॅमेरा फोटो
+                        <input id="homeCameraCapture" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoFile(this)" />
+                    </label>
+                    <button id="clearPhotoBtn" class="btn btn-soft" style="display:none;" onclick="clearAttachedPhoto()">✕ फोटो काढा</button>
+                </div>
+
+                <div id="homePhotoPreviewBox" class="photo-preview-box">
+                    <img id="homePhotoImg" alt="निवडलेला फोटो" />
+                    <div id="homePhotoLabel" style="font-size:12px; color:#86efac;">फोटो जोडला आहे</div>
+                </div>
+
                 <div class="voice-status-bar">
                     <span id="voiceStatus">माइक ऐकायला सज्ज आहे. प्रश्न विचारल्यावर उत्तर मजकुरात आणि आवाजात मिळेल.</span>
                     <button class="speaker-mini" onclick="speakElementText('assistantBox')">🔊 उत्तर ऐका</button>
@@ -860,6 +941,7 @@ let currentLon = 73.7650;
 let mapInstance = null;
 let mapMarker = null;
 let isListening = false;
+let attachedPhotoDataUrl = "";
 
 const CROP_ICONS = {
     "द्राक्ष": "🍇", "फ्लॉवर": "🥦", "कांदा": "🧅", "टोमॅटो": "🍅",
@@ -986,6 +1068,40 @@ const CROP_GUIDES = {
         ]
     }
 };
+
+function handlePhotoFile(inputEl) {
+    const file = inputEl && inputEl.files && inputEl.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+        attachedPhotoDataUrl = ev.target.result || "";
+        const box = document.getElementById("homePhotoPreviewBox");
+        const img = document.getElementById("homePhotoImg");
+        const lbl = document.getElementById("homePhotoLabel");
+        const clr = document.getElementById("clearPhotoBtn");
+        if (box && img && attachedPhotoDataUrl) {
+            img.src = attachedPhotoDataUrl;
+            box.style.display = "flex";
+            if (lbl) lbl.textContent = `फोटो जोडला: ${file.name}`;
+            if (clr) clr.style.display = "inline-block";
+        }
+    };
+    reader.readAsDataURL(file);
+}
+
+function clearAttachedPhoto() {
+    attachedPhotoDataUrl = "";
+    const box = document.getElementById("homePhotoPreviewBox");
+    const img = document.getElementById("homePhotoImg");
+    const clr = document.getElementById("clearPhotoBtn");
+    const f1 = document.getElementById("homePhotoUpload");
+    const f2 = document.getElementById("homeCameraCapture");
+    if (img) img.src = "";
+    if (box) box.style.display = "none";
+    if (clr) clr.style.display = "none";
+    if (f1) f1.value = "";
+    if (f2) f2.value = "";
+}
 
 function renderTaskbar() {
     const bar = document.getElementById("dynamicTaskbar");
@@ -1298,7 +1414,7 @@ async function saveCropState() {
 async function askAssistant() {
     const q = document.getElementById("assistantInput").value.trim();
     const acres = parseFloat(document.getElementById("calcAcres")?.value || "1") || 1;
-    if (!q) return;
+    if (!q && !attachedPhotoDataUrl) return;
     document.getElementById("assistantBox").textContent = "अचूक उत्तर तयार करत आहे...";
     document.getElementById("voiceStatus").textContent = "उत्तर शोधत आहे...";
     try {
@@ -1309,7 +1425,8 @@ async function askAssistant() {
                 query: q,
                 crop_name: currentCrop || "द्राक्ष",
                 acres: acres,
-                loc_name: currentLocationLabel
+                loc_name: currentLocationLabel,
+                image_data_url: attachedPhotoDataUrl
             })
         });
         const data = await res.json();
@@ -1508,10 +1625,11 @@ def api_ask():
     crop_name = (body.get("crop_name") or "").strip()
     acres = float(body.get("acres") or 1.0)
     loc_name = (body.get("loc_name") or "पालखेड / दिंडोरी, नाशिक").strip()
-    ans = smart_assistant_reply(q, crop_name, acres, loc_name)
+    image_data_url = (body.get("image_data_url") or "").strip()
+    ans = smart_assistant_reply(q, crop_name, acres, loc_name, image_data_url=image_data_url)
     conn = sqlite3.connect(DB_PATH)
     cur = conn.cursor()
-    cur.execute("INSERT INTO assistant_logs (question, answer) VALUES (?, ?)", (q, ans))
+    cur.execute("INSERT INTO assistant_logs (question, answer) VALUES (?, ?)", (q or "[फोटो प्रश्न]", ans))
     conn.commit()
     conn.close()
     return jsonify({"owner": OWNER_NAME, "answer": ans})
