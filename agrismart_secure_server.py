@@ -20,9 +20,9 @@ GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 
 
 def init_db():
-  conn = sqlite3.connect(DB_PATH)
-  cursor = conn.cursor()
-  cursor.execute("""
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("""
         CREATE TABLE IF NOT EXISTS land_surveys (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             district_name TEXT NOT NULL DEFAULT '',
@@ -42,7 +42,7 @@ def init_db():
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
-  cursor.execute("""
+    cursor.execute("""
         CREATE TABLE IF NOT EXISTS saved_crops (
             crop_id TEXT PRIMARY KEY,
             variety TEXT NOT NULL DEFAULT '',
@@ -52,7 +52,7 @@ def init_db():
             updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
-  cursor.execute("""
+    cursor.execute("""
         CREATE TABLE IF NOT EXISTS assistant_logs (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             question TEXT NOT NULL,
@@ -60,8 +60,8 @@ def init_db():
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
-  conn.commit()
-  conn.close()
+    conn.commit()
+    conn.close()
 
 
 init_db()
@@ -69,162 +69,116 @@ init_db()
 
 @app.after_request
 def add_security_headers(response):
-  response.headers["X-Content-Type-Options"] = "nosniff"
-  response.headers["X-Frame-Options"] = "SAMEORIGIN"
-  response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-  return response
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 
 def is_owner_query(query: str) -> bool:
-  q = (query or "").strip()
-  ql = q.lower()
-  owner_keys = [
-      "ओनर",
-      "मालक",
-      "निर्माता",
-      "बनवलं",
-      "बनवणारा",
-      "कोणी बनवलं",
-      "कोण आहे",
-      "कोण तयार केलं",
-      "डेव्हलपर",
-      "owner",
-      "creator",
-      "maker",
-      "developer",
-      "who made",
-      "who built",
-      "who owns",
-  ]
-  return any(k in q or k in ql for k in owner_keys)
+    q = (query or "").strip()
+    ql = q.lower()
+    owner_keys = [
+        "ओनर", "मालक", "निर्माता", "बनवलं", "बनवणारा", "कोणी बनवलं",
+        "कोण आहे", "कोण तयार केलं", "डेव्हलपर", "owner", "creator",
+        "maker", "developer", "who made", "who built", "who owns"
+    ]
+    return any(k in q or k in ql for k in owner_keys)
 
 
-def call_gemini_api(
-    query: str, crop_name: str = "", acres: float = 1.0, loc_name: str = ""
-) -> str:
-  if not GEMINI_API_KEY:
+def call_gemini_api(query: str, crop_name: str = "", acres: float = 1.0, loc_name: str = "") -> str:
+    if not GEMINI_API_KEY:
+        return ""
+    prompt = (
+        "तू 'किसान साथी' या मराठी शेती ॲपचा सहाय्यक आहेस. "
+        "निर्मात्याचे व ओनरचे नाव 'तेजस पवार' आहे. "
+        "वापरकर्त्याने विचारलेल्या प्रश्नाचे अचूक, सविस्तर आणि स्पष्ट उत्तर मराठीत दे. "
+        "औषध/खताबाबत लेबल व कृषी तज्ज्ञांच्या सल्ल्याचा उल्लेख कर. "
+        f"सध्याचे पीक: {crop_name or 'निवडलेले पीक'}, क्षेत्र: {acres} एकर, लोकेशन: {loc_name or 'पालखेड / दिंडोरी, नाशिक'}. "
+        f"प्रश्न: {query}"
+    )
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+    )
+    payload = {"contents": [{"parts": [{"text": prompt}]}]}
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=12) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            cands = data.get("candidates") or []
+            if cands:
+                parts = (cands[0].get("content") or {}).get("parts") or []
+                texts = [p.get("text", "") for p in parts if p.get("text")]
+                return "\n".join(texts).strip()
+    except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
+        return ""
     return ""
-  prompt = (
-      "तू 'किसान साथी' या मराठी शेती ॲपचा बुद्धिमान सहाय्यक आहेस. "
-      "तुझ्या निर्मात्याचे व ओनरचे नाव 'तेजस पवार' आहे. "
-      "वापरकर्त्याने विचारलेल्या प्रश्नाचे अचूक, सविस्तर, प्रामाणिक आणि स्पष्ट उत्तर मराठीत दे. "
-      "औषध/खताबाबत कोणताही खोटा दावा न करता लेबल व कृषी तज्ज्ञांच्या सल्ल्याचा उल्लेख कर. "
-      f"सध्या निवडलेले पीक: {crop_name or 'द्राक्ष'}, क्षेत्र: {acres} एकर, लोकेशन: {loc_name or 'दिंडोरी, नाशिक'}. "
-      f"प्रश्न: {query}"
-  )
-  url = (
-      "https://generativelanguage.googleapis.com/v1beta/models/"
-      f"gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
-  )
-  payload = {"contents": [{"parts": [{"text": prompt}]}]}
-  req = urllib.request.Request(
-      url,
-      data=json.dumps(payload).encode("utf-8"),
-      headers={"Content-Type": "application/json"},
-      method="POST",
-  )
-  try:
-    with urllib.request.urlopen(req, timeout=12) as resp:
-      data = json.loads(resp.read().decode("utf-8"))
-      cands = data.get("candidates") or []
-      if cands:
-        parts = (cands[0].get("content") or {}).get("parts") or []
-        texts = [p.get("text", "") for p in parts if p.get("text")]
-        return "\n".join(texts).strip()
-  except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
-    return ""
-  return ""
 
 
-def smart_assistant_reply(
-    query: str, crop_name: str = "", acres: float = 1.0, loc_name: str = ""
-) -> str:
-  q = (query or "").strip()
-  ql = q.lower()
-  place = (loc_name or "दिंडोरी, नाशिक").strip()
+def smart_assistant_reply(query: str, crop_name: str = "", acres: float = 1.0, loc_name: str = "") -> str:
+    q = (query or "").strip()
+    ql = q.lower()
+    place = (loc_name or "पालखेड / दिंडोरी, नाशिक").strip()
+    active_crop = (crop_name or "द्राक्ष").strip()
 
-  if is_owner_query(q):
+    if is_owner_query(q):
+        return (
+            "या 'किसान साथी' ॲपचे निर्माते आणि ओनर तेजस पवार आहेत. "
+            "शेतकऱ्यांच्या सोयीसाठी पिकांची निवड, पिकाची सविस्तर माहिती, जमीन मोजणी "
+            "आणि लोकेशननुसार हवामान व फवारणी मार्गदर्शन सुलभ व्हावे म्हणून तेजस पवार यांनी हे ॲप तयार केले आहे."
+        )
+
+    gemini_ans = call_gemini_api(q, crop_name=active_crop, acres=acres, loc_name=place)
+    if gemini_ans:
+        return gemini_ans
+
+    if "खासियत" in q or "फायदे" in q or "वैशिष्ट्य" in q or "काय करतं" in q or "feature" in ql:
+        return (
+            "'किसान साथी' ॲपमध्ये होम पेजवर 'पीक निवडा' पर्याय आहे. "
+            "तुम्ही निवडलेले पीक खालच्या टास्क बारमध्ये जोडले जाते आणि त्यावर क्लिक केल्यावर त्या पिकाची सविस्तर माहिती, "
+            "पाणी व खत/पावडर नियोजन आणि त्या पिकाबद्दल प्रश्न विचारण्याची सुविधा मिळते."
+        )
+
+    crops_known = [
+        "द्राक्ष", "फ्लॉवर", "कांदा", "टोमॅटो", "गहू", "ज्वारी",
+        "बाजरी", "मका", "सोयाबीन", "कपाशी", "हरभरा", "ऊस", "भुईमूग"
+    ]
+    for c in crops_known:
+        if c in q:
+            water_l = round(175 * max(acres, 0.1))
+            return (
+                f"{c} पिकाबद्दल सविस्तर माहिती ({acres} एकर, {place}): "
+                f"अंदाजे {water_l} लिटर स्वच्छ पाण्याचे नियोजन ठेवा. "
+                "पावडर, बुरशीनाशक, कीटकनाशक किंवा खत वापरण्यापूर्वी लेबलवरील सूचना व कृषी तज्ज्ञांचा सल्ला घ्या. "
+                "सकाळी किंवा संध्याकाळी शांत वाऱ्यात फवारणी करा आणि पिकाच्या अवस्थेनुसार पाणी व अन्नद्रव्ये द्या."
+            )
+
+    if "हवामान" in q or "पाऊस" in q or "ऊन्ह" in q or "वारा" in q or "weather" in ql:
+        return (
+            f"{place} व तुमच्या लोकेशननुसार हवामान व फवारणी मार्गदर्शन: "
+            "सकाळी ७ ते १० किंवा संध्याकाळी ४ नंतर शांत वाऱ्याची वेळ फवारणीसाठी योग्य मानली जाते. "
+            "कडक उन्हात, जोरदार वाऱ्यात किंवा पावसाची शक्यता असताना फवारणी टाळावी."
+        )
+
+    if "जमीन" in q or "मोजणी" in q or "गट" in q or "सातबारा" in q or "गुंठा" in q or "land" in ql:
+        gunthas = round(acres * 40.0, 2)
+        return (
+            f"जमीन मोजणी ({acres} एकर = अंदाजे {gunthas} गुंठे): "
+            "जमीन मोजणी विभागात नाव, गाव, गट नंबर आणि क्षेत्र नोंदवून नकाशावर तपासता येते. "
+            "अधिकृत सातबारा/मोजणी कागदपत्रांशी ताडून नोंद सेव्ह करावी."
+        )
+
     return (
-        "या 'किसान साथी' ॲपचे निर्माते आणि ओनर तेजस पवार आहेत. "
-        "शेतकऱ्यांच्या सोयीसाठी द्राक्ष, फ्लॉवर, कांदा, टोमॅटो आणि इतर सर्व प्रमुख पिकांसाठी जमीन मोजणी, "
-        "लोकेशननुसार हवामान व फवारणी मार्गदर्शन आणि एकरनुसार नियोजन सुलभ व्हावे म्हणून तेजस पवार यांनी हे ॲप तयार केले आहे."
+        f"'{active_crop}' पिकाच्या संदर्भात '{q}' या प्रश्नाचे उत्तर: "
+        f"सध्या {acres} एकर क्षेत्रासाठी पिकाची अवस्था आणि समस्या सांगितल्यास अधिक अचूक मार्गदर्शन देता येईल. "
+        "कोणताही औषध/खत डोस नेहमी लेबल व कृषी तज्ज्ञांच्या सल्ल्यानेच वापरा."
     )
-
-  gemini_ans = call_gemini_api(q, crop_name=crop_name, acres=acres, loc_name=place)
-  if gemini_ans:
-    return gemini_ans
-
-  if (
-      "खासियत" in q
-      or "फायदे" in q
-      or "वैशिष्ट्य" in q
-      or "काय करतं" in q
-      or "feature" in ql
-  ):
-    return (
-        "'किसान साथी' ॲपची खासियत अशी आहे की यामध्ये शेतकऱ्यांसाठी एकाच ठिकाणी उपयुक्त सुविधा दिल्या आहेत. "
-        "एक म्हणजे जमीन मोजणी, नकाशा आणि गट, गाव व क्षेत्राची नोंद ठेवता येते. "
-        "दोन म्हणजे द्राक्ष, फ्लॉवर, कांदा, टोमॅटो, गहू, ज्वारी, बाजरी, मका, सोयाबीन, कपाशी, हरभरा, ऊस आणि भुईमूग या पिकांसाठी टप्प्यानुसार मार्गदर्शक नियोजन व पाणी/खत माहिती मिळते. "
-        "तीन म्हणजे लोकेशननुसार हवामान व फवारणी वेळेची माहिती मिळते, आणि वाचता न येणाऱ्या शेतकऱ्यांसाठी प्रत्येक महत्त्वाच्या माहितीसोबत स्पीकरवरून ऐकण्याची सोय आहे."
-    )
-
-  crops_known = [
-      "द्राक्ष",
-      "फ्लॉवर",
-      "कांदा",
-      "टोमॅटो",
-      "गहू",
-      "ज्वारी",
-      "बाजरी",
-      "मका",
-      "सोयाबीन",
-      "कपाशी",
-      "हरभरा",
-      "ऊस",
-      "भुईमूग",
-  ]
-  for c in crops_known:
-    if c in q:
-      water_l = round(175 * max(acres, 0.1))
-      return (
-          f"{c} पिकासाठी {acres} एकर ({place}) मार्गदर्शक नियोजन: "
-          f"फवारणीसाठी अंदाजे {water_l} लिटर स्वच्छ पाण्याचा वापर आणि योग्य नोझल ठेवा. "
-          "कोणतीही पावडर, बुरशीनाशक, कीटकनाशक किंवा विद्राव्य खत वापरण्यापूर्वी उत्पादनाच्या लेबलवरील सूचना व कृषी तज्ज्ञांचा/कृषी सेवा केंद्राचा सल्ला घ्या. "
-          "सकाळी किंवा संध्याकाळी शांत वाऱ्यात फवारणी करा आणि जमिनीतील ओलाव्यानुसार पाणी नियोजन ठेवा."
-      )
-
-  if (
-      "हवामान" in q
-      or "पाऊस" in q
-      or "ऊन्ह" in q
-      or "वारा" in q
-      or "weather" in ql
-  ):
-    return (
-        f"{place} व तुमच्या लोकेशननुसार हवामान व फवारणी सल्ला: "
-        "फवारणीसाठी सकाळी ७ ते १० किंवा संध्याकाळी ४ नंतर शांत वाऱ्याची वेळ योग्य असते. "
-        "दुपारच्या कडक उन्हात, जोरदार वाऱ्यात किंवा पावसाची शक्यता असताना फवारणी टाळावी."
-    )
-
-  if (
-      "जमीन" in q
-      or "मोजणी" in q
-      or "गट" in q
-      or "सातबारा" in q
-      or "गुंठा" in q
-      or "land" in ql
-  ):
-    gunthas = round(acres * 40.0, 2)
-    return (
-        f"जमीन मोजणी माहिती ({acres} एकर = अंदाजे {gunthas} गुंठे): "
-        "जमीन मोजणी विभागात शेतकऱ्याचे नाव, गाव, गट नंबर आणि क्षेत्र नोंदवून नकाशावर तपासता येते. "
-        "अधिकृत सातबारा/मोजणी कागदपत्रांशी ताडून नोंद सेव्ह करावी."
-    )
-
-  return (
-      f"तुमच्या '{q}' या प्रश्नाचे उत्तर: पिकाचे नाव, एकर क्षेत्र आणि तुमचे गाव/लोकेशन सांगितल्यास "
-      "अधिक योग्य मार्गदर्शक माहिती देता येईल. कोणताही औषध/खत डोस नेहमी लेबल व कृषी तज्ज्ञांच्या सल्ल्यानेच निश्चित करा."
-  )
 
 
 HTML_PAGE = r"""<!DOCTYPE html>
@@ -243,8 +197,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             --text-main: #f8fafc;
             --text-muted: #9fb0c7;
             --accent: #16a34a;
-            --accent-hover: #15803d;
-            --danger: #dc2626;
             --border: rgba(159, 176, 199, 0.16);
         }
 
@@ -558,6 +510,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
         .powder-company { font-size: 12px; color: #7dd3fc; margin-bottom: 4px; }
         .powder-dose { font-size: 13px; color: #86efac; }
 
+        .crop-detail-panel {
+            background: var(--bg-soft);
+            border: 1px solid rgba(74, 222, 128, 0.45);
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 14px;
+        }
+
         .weather-box {
             background: var(--bg-soft);
             border: 1px solid var(--border);
@@ -602,6 +562,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             border-radius: 12px;
             border: 1px solid var(--border);
             margin-top: 10px;
+            background: #132235;
         }
 
         .saved-list {
@@ -640,6 +601,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             display: flex;
             gap: 8px;
             flex-wrap: wrap;
+            align-items: center;
         }
     </style>
 </head>
@@ -673,7 +635,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
             <div class="gemini-bar">
                 <div class="gemini-row">
-                    <input id="assistantInput" type="text" placeholder="प्रश्न बोला किंवा लिहा (उदा. 'या ॲपची खासियत काय आहे?' किंवा 'सोयाबीन नियोजन')" onkeydown="if(event.key==='Enter') askAssistant()" />
+                    <input id="assistantInput" type="text" placeholder="प्रश्न बोला किंवा लिहा (उदा. 'द्राक्ष पानांवर डाग पडले आहेत काय करावे?')" onkeydown="if(event.key==='Enter') askAssistant()" />
                     <button class="btn btn-blue" onclick="askAssistant()">विचारा</button>
                     <button id="micBtn" class="btn btn-amber" onclick="voiceAsk()">🎤 माइक</button>
                 </div>
@@ -697,8 +659,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
                 </button>
                 <button class="quick-btn" onclick="openScreen('crops')">
                     <span class="quick-icon">🌱</span>
-                    <span class="quick-name">सर्व पिके व मार्गदर्शन</span>
-                    <span class="quick-desc">द्राक्ष, फ्लॉवर, गहू, सोयाबीन, कापूस, ऊस व इतर</span>
+                    <span class="quick-name">पीक निवडा</span>
+                    <span class="quick-desc">कोणतेही पीक निवडा व टास्क बारमध्ये जोडलेले पीक तपासा</span>
                 </button>
                 <button class="quick-btn" onclick="openScreen('records')">
                     <span class="quick-icon">📒</span>
@@ -714,6 +676,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div class="top-bar-row">
                 <div class="screen-title">📐 जमीन मोजणी व नोंद</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button class="btn btn-blue" style="padding:6px 12px; font-size:12px;" onclick="detectLiveLocation()">📍 GPS लोकेशन</button>
                     <button class="speaker-mini" onclick="speakLandInfo()">🔊 ऐका</button>
                     <button class="back-btn" onclick="openScreen('home')">← मुख्य पान</button>
                 </div>
@@ -744,7 +707,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
             <div id="weatherDetails" class="weather-box">
                 <div id="weatherLocationLine" style="font-size:15px; font-weight:700; color:#fde68a; margin-bottom:6px;">
-                    लोकेशन: दिंडोरी, नाशिक (महाराष्ट्र)
+                    लोकेशन: पालखेड / दिंडोरी, नाशिक (महाराष्ट्र)
                 </div>
                 <div id="weatherLiveLine" style="font-size:14px; color:#86efac; margin-bottom:8px;">
                     लाइव्ह हवामान लोड होत आहे...
@@ -759,15 +722,15 @@ HTML_PAGE = r"""<!DOCTYPE html>
     <section id="screen-crops" class="screen">
         <div class="card">
             <div class="top-bar-row">
-                <div class="screen-title">🌱 सर्व पिके, पावडर/औषध प्रकार व नियोजन</div>
+                <div class="screen-title">🌱 पीक निवडा</div>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                    <button class="speaker-mini" onclick="speakCropGuide()">🔊 माहिती ऐका</button>
+                    <button class="speaker-mini" onclick="speakCropGuide()">🔊 पिकाची माहिती ऐका</button>
                     <button class="back-btn" onclick="openScreen('home')">← मुख्य पान</button>
                 </div>
             </div>
 
             <div class="crop-grid" id="cropCards">
-                <div class="crop-card selected" onclick="selectCrop('द्राक्ष', this)">
+                <div class="crop-card" onclick="selectCrop('द्राक्ष', this)">
                     <div class="crop-photo-circle">🍇</div>
                     <div class="crop-name">द्राक्ष</div>
                 </div>
@@ -835,11 +798,38 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div class="powder-box">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
                     <div style="font-size:15px; font-weight:700; color:#fde68a;" id="powderHeading">
-                        द्राक्ष — मार्गदर्शक नियोजन
+                        पीक निवडल्यावर त्याची सविस्तर माहिती येथे दिसेल
                     </div>
-                    <button class="speaker-mini" onclick="speakElementText('powderCards')">🔊 पावडर व नियोजन ऐका</button>
+                    <button class="speaker-mini" onclick="speakElementText('powderCards')">🔊 माहिती ऐका</button>
                 </div>
                 <div class="powder-grid" id="powderCards"></div>
+            </div>
+        </div>
+    </section>
+
+    <section id="screen-crop-detail" class="screen">
+        <div class="card">
+            <div class="top-bar-row">
+                <div class="screen-title" id="cropDetailTitle">पिकाची संपूर्ण माहिती</div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                    <button class="speaker-mini" onclick="speakElementText('cropDetailContent')">🔊 पूर्ण माहिती ऐका</button>
+                    <button class="back-btn" onclick="openScreen('crops')">← पीक निवडा</button>
+                    <button class="back-btn" onclick="openScreen('home')">← मुख्य पान</button>
+                </div>
+            </div>
+
+            <div id="cropDetailContent" class="crop-detail-panel"></div>
+
+            <div class="gemini-bar" style="margin-bottom:0;">
+                <div style="font-size:14px; font-weight:700; color:#fde68a; margin-bottom:8px;" id="cropAskHeading">
+                    या पिकाविषयी प्रश्न विचारा
+                </div>
+                <div class="gemini-row">
+                    <input id="cropSpecificInput" type="text" placeholder="या पिकाबद्दल प्रश्न बोला किंवा लिहा (उदा. रोग, खत, पाणी, फवारणी)" onkeydown="if(event.key==='Enter') askAboutSelectedCrop()" />
+                    <button class="btn btn-blue" onclick="askAboutSelectedCrop()">विचारा</button>
+                    <button class="btn btn-amber" onclick="voiceAskForCrop()">🎤 माइक</button>
+                </div>
+                <div id="cropSpecificReply" class="gemini-reply">निवडलेल्या पिकाविषयी तुम्हाला कोणताही प्रश्न विचारता येईल; उत्तर मजकुरात आणि आवाजात मिळेल.</div>
             </div>
         </div>
     </section>
@@ -856,143 +846,218 @@ HTML_PAGE = r"""<!DOCTYPE html>
 </main>
 
 <div class="bottom-taskbar">
-    <div class="taskbar-inner">
-        <button class="btn btn-green" onclick="openScreen('home')">🏠 मुख्य पान</button>
-        <button class="btn btn-blue" onclick="openScreen('crops'); selectCrop('द्राक्ष');">🍇 द्राक्ष</button>
-        <button class="btn btn-amber" onclick="openScreen('crops'); selectCrop('फ्लॉवर');">🥦 फ्लॉवर</button>
-    </div>
+    <div class="taskbar-inner" id="dynamicTaskbar"></div>
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const STORAGE_KEY = "kisan_sathi_saved_surveys_v1";
-let currentCrop = "द्राक्ष";
-let currentLocationLabel = "दिंडोरी, नाशिक";
-let currentLat = 20.2025;
-let currentLon = 73.8350;
+let currentCrop = "";
+let pinnedCrops = [];
+let currentLocationLabel = "पालखेड / दिंडोरी, नाशिक";
+let currentLat = 20.1450;
+let currentLon = 73.7650;
 let mapInstance = null;
+let mapMarker = null;
 let isListening = false;
+
+const CROP_ICONS = {
+    "द्राक्ष": "🍇", "फ्लॉवर": "🥦", "कांदा": "🧅", "टोमॅटो": "🍅",
+    "गहू": "🌾", "ज्वारी": "🌾", "बाजरी": "🌿", "मका": "🌽",
+    "सोयाबीन": "🫘", "कपाशी": "☁️", "हरभरा": "🌱", "ऊस": "🎋", "भुईमूग": "🥜"
+};
 
 const CROP_GUIDES = {
     "द्राक्ष": {
         season: "ऑक्टोबर छाटणी / एप्रिल छाटणी",
+        soilWater: "निचऱ्याची मध्यम ते भारी जमीन; वाढ व घड विकासानुसार ठिबक/पाणी नियोजन ठेवा.",
         waterBase: 190,
         items: [
-            { kind: "पावडर प्रकार: बुरशीनाशक पावडर (WP/WG)", note: "डाऊनी व भुरी व्यवस्थापनासाठी — प्रमाण व डोस लेबल व कृषी तज्ज्ञांच्या सल्ल्यानुसार घ्या.", water: "१८० ते २०० लिटर पाणी / एकर" },
-            { kind: "पावडर प्रकार: विद्राव्य खत व सूक्ष्म अन्नद्रव्य", note: "काडी व घड विकासासाठी — प्रथम स्वतंत्र भांड्यात विरघळवून लेबलनुसार वापरा.", water: "१८० ते २०० लिटर पाणी / एकर" }
+            { kind: "बुरशीनाशक पावडर / फवारणी नियोजन", note: "डाऊनी व भुरी व्यवस्थापनासाठी लेबल व कृषी तज्ज्ञांच्या सल्ल्याने प्रमाण ठरवा.", water: "१८० ते २०० लिटर पाणी / एकर" },
+            { kind: "अन्नद्रव्य व काडी/घड व्यवस्थापन", note: "प्रथम स्वतंत्र भांड्यात घोळून लेबल व तज्ज्ञ सल्ल्यानुसार वापर करा.", water: "१८० ते २०० लिटर पाणी / एकर" }
         ]
     },
     "फ्लॉवर": {
         season: "खरीप / रब्बी / उन्हाळी लागवड",
+        soilWater: "सेंद्रिय पदार्थयुक्त सुपीक जमीन; गड्डा भरताना नियमित ओलावा ठेवा, पाणी साचू देऊ नका.",
         waterBase: 165,
         items: [
-            { kind: "पावडर प्रकार: कीटक नियंत्रण पावडर/द्रावण", note: "अळी व रसशोषक किडींसाठी — योग्य डोस लेबल व तज्ज्ञ सल्ल्यानुसार ठरवा.", water: "१५० ते १८० लिटर पाणी / एकर" },
-            { kind: "पावडर प्रकार: सूक्ष्म अन्नद्रव्य (बोरॉन/कॅल्शियम)", note: "गड्डा पोषणासाठी — लेबल व माती/पिक स्थितीनुसार वापर करा.", water: "१५० लिटर पाणी / एकर" }
+            { kind: "कीड व अळी नियंत्रण नियोजन", note: "अळी व रसशोषक किडींसाठी डोस लेबल व तज्ज्ञांच्या सल्ल्यानुसार घ्या.", water: "१५० ते १८० लिटर पाणी / एकर" },
+            { kind: "गड्डा पोषण व सूक्ष्म अन्नद्रव्य", note: "बोरॉन/कॅल्शियम व खत नियोजन लेबल व कृषी सल्ल्यानुसार करा.", water: "१५० लिटर पाणी / एकर" }
         ]
     },
     "कांदा": {
         season: "खरीप / रांगडा / रब्बी",
+        soilWater: "पाण्याचा निचरा होणारी पोयट्याची/मध्यम जमीन; कांदा पोसताना समतोल ओलावा ठेवा.",
         waterBase: 175,
         items: [
-            { kind: "पावडर प्रकार: बुरशी नियंत्रण पावडर", note: "करपा व पातीवरील डागांसाठी — डोस लेबल व कृषी सल्ल्यानुसार घ्या.", water: "१६० ते २०० लिटर पाणी / एकर" },
-            { kind: "पावडर प्रकार: पोषण व अन्नद्रव्य नियोजन", note: "कांदा फुगवणीच्या टप्प्यात — लेबलनुसार व ओलावा पाहून नियोजन करा.", water: "१७० ते १९० लिटर पाणी / एकर" }
+            { kind: "करपा व पातीवरील रोग नियोजन", note: "डोस लेबल व कृषी तज्ज्ञांच्या सल्ल्यानुसार घ्या.", water: "१६० ते २०० लिटर पाणी / एकर" },
+            { kind: "कांदा फुगवण व अन्नद्रव्य नियोजन", note: "पिकाच्या अवस्थेनुसार लेबल व तज्ज्ञ सल्ल्यानुसार नियोजन करा.", water: "१७० ते १९० लिटर पाणी / एकर" }
         ]
     },
     "टोमॅटो": {
         season: "खरीप / रब्बी / उन्हाळी",
+        soilWater: "चांगला निचरा असलेली जमीन; अनियमित पाण्यामुळे फळे तडकणे टाळण्यासाठी नियमित ओलावा ठेवा.",
         waterBase: 175,
         items: [
-            { kind: "पावडर प्रकार: रसशोषक/किड नियंत्रण", note: "पांढरी माशी व किडींसाठी — प्रमाण लेबल व तज्ज्ञांच्या सल्ल्यानुसार घ्या.", water: "१६० ते २०० लिटर पाणी / एकर" },
-            { kind: "पावडर प्रकार: कॅल्शियम व सूक्ष्म घटक", note: "फळधारणा व प्रत राखण्यासाठी — लेबलनुसार वापर करा.", water: "१७५ लिटर पाणी / एकर" }
+            { kind: "रसशोषक कीड व रोग व्यवस्थापन", note: "प्रमाण लेबल व तज्ज्ञांच्या सल्ल्यानुसार घ्या.", water: "१६० ते २०० लिटर पाणी / एकर" },
+            { kind: "फळधारणा व कॅल्शियम पोषण", note: "लेबल व कृषी तज्ज्ञ सल्ल्यानुसार वापर करा.", water: "१७५ लिटर पाणी / एकर" }
         ]
     },
     "गहू": {
         season: "रब्बी हंगाम (नोव्हेंबर–डिसेंबर पेरणी)",
+        soilWater: "मध्यम ते भारी जमीन; मुकुटमुळे फुटण्याच्या व दाणे भरण्याच्या वेळी पाणी अत्यंत महत्त्वाचे.",
         waterBase: 160,
         items: [
-            { kind: "पीक नियोजन: मुकुटमुळे व फुटवे अवस्था", note: "मुकुटमुळे फुटण्याच्या वेळी पाणी नियोजन महत्त्वाचे; खत व औषध मात्रा कृषी तज्ज्ञांच्या सल्ल्यानुसार घ्या.", water: "१५० ते १७० लिटर पाणी / एकर" },
-            { kind: "पीक नियोजन: ओंबी येणे व दाणे भरणे", note: "जमिनीतील ओलावा कायम ठेवून तज्ज्ञ सल्ल्यानुसार पोषण व्यवस्थापन करा.", water: "१६० लिटर पाणी / एकर" }
+            { kind: "मुकुटमुळे व फुटवे नियोजन", note: "खत व औषध मात्रा कृषी तज्ज्ञांच्या सल्ल्यानुसार घ्या.", water: "१५० ते १७० लिटर पाणी / एकर" },
+            { kind: "ओंबी व दाणे भरणे काळजी", note: "ओलावा कायम ठेवून तज्ज्ञ सल्ल्यानुसार व्यवस्थापन करा.", water: "१६० लिटर पाणी / एकर" }
         ]
     },
     "ज्वारी": {
         season: "खरीप / रब्बी हंगाम",
+        soilWater: "मध्यम ते भारी जमीन; निचऱ्याची सोय व पिकाच्या अवस्थेनुसार पाणी नियोजन.",
         waterBase: 160,
         items: [
-            { kind: "पीक नियोजन: उगवण ते वाढ अवस्था", note: "तण व किडींचे वेळेवर नियंत्रण; औषध व खत प्रमाण लेबल व तज्ज्ञ सल्ल्यानुसार घ्या.", water: "१५० ते १७० लिटर पाणी / एकर" },
-            { kind: "पीक नियोजन: कणूस व दाणे भरणे", note: "पुरेसा ओलावा ठेवून हंगामानुसार काळजी घ्या.", water: "१६० लिटर पाणी / एकर" }
+            { kind: "वाढ व कीड नियंत्रण", note: "औषध व खत प्रमाण लेबल व तज्ज्ञ सल्ल्यानुसार घ्या.", water: "१५० ते १७० लिटर पाणी / एकर" },
+            { kind: "कणूस व दाणे भरणे", note: "पुरेसा ओलावा ठेवून हंगामानुसार काळजी घ्या.", water: "१६० लिटर पाणी / एकर" }
         ]
     },
     "बाजरी": {
         season: "खरीप / उन्हाळी हंगाम",
+        soilWater: "हलकी ते मध्यम निचऱ्याची जमीन; साचलेले पाणी त्वरित बाहेर काढा.",
         waterBase: 150,
         items: [
-            { kind: "पीक नियोजन: पेरणी व विरळणी", note: "जास्त पाणी साचू देऊ नका; खत व फवारणी प्रमाण तज्ज्ञांच्या सल्ल्यानुसार घ्या.", water: "१४० ते १६० लिटर पाणी / एकर" },
-            { kind: "पीक नियोजन: कणीस भरण्याची अवस्था", note: "योग्य वेळी ओलावा व किड नियंत्रणाकडे लक्ष द्या.", water: "१५० लिटर पाणी / एकर" }
+            { kind: "पेरणी व विरळणी नियोजन", note: "खत व फवारणी प्रमाण तज्ज्ञांच्या सल्ल्यानुसार घ्या.", water: "१४० ते १६० लिटर पाणी / एकर" },
+            { kind: "कणीस भरणे अवस्था", note: "योग्य वेळी ओलावा व किड नियंत्रणाकडे लक्ष द्या.", water: "१५० लिटर पाणी / एकर" }
         ]
     },
     "मका": {
         season: "खरीप / रब्बी / उन्हाळी",
+        soilWater: "सेंद्रिय घटक असलेली निचऱ्याची जमीन; फुलोरा व दाणे भरताना पाण्याचा ताण टाळा.",
         waterBase: 170,
         items: [
-            { kind: "पीक नियोजन: पोंगा व कणूस अवस्था", note: "पोंग्यातील किडी व अन्नद्रव्यांसाठी लेबल व तज्ज्ञ सल्ल्यानुसार नियोजन करा.", water: "१६० ते १८० लिटर पाणी / एकर" },
-            { kind: "पीक नियोजन: पाणी व खत व्यवस्थापन", note: "फुलोरा व दाणे भरताना पाण्याचा ताण येऊ देऊ नका.", water: "१७० लिटर पाणी / एकर" }
+            { kind: "पोंगा व कीड व्यवस्थापन", note: "लेबल व तज्ज्ञ सल्ल्यानुसार नियोजन करा.", water: "१६० ते १८० लिटर पाणी / एकर" },
+            { kind: "कणूस विकास व खत नियोजन", note: "पिकाच्या गरजेनुसार पाणी व पोषण ठेवा.", water: "१७० लिटर पाणी / एकर" }
         ]
     },
     "सोयाबीन": {
         season: "खरीप हंगाम (जून–जुलै पेरणी)",
+        soilWater: "मध्यम ते काळी निचऱ्याची जमीन; शेंगा भरताना जमिनीत ओलावा राखा.",
         waterBase: 165,
         items: [
-            { kind: "पीक नियोजन: फांद्या व फुलोरा अवस्था", note: "अळी, तण व बुरशीसाठी लेबल व कृषी तज्ज्ञांच्या सल्ल्यानुसार प्रमाण ठरवा.", water: "१५० ते १८० लिटर पाणी / एकर" },
-            { kind: "पीक नियोजन: शेंगा व दाणे भरणे", note: "जमिनीतील ओलावा व किड निरीक्षणावर लक्ष ठेवा.", water: "१६५ लिटर पाणी / एकर" }
+            { kind: "अळी, तण व बुरशी नियोजन", note: "लेबल व कृषी तज्ज्ञांच्या सल्ल्यानुसार प्रमाण ठरवा.", water: "१५० ते १८० लिटर पाणी / एकर" },
+            { kind: "फुलोरा व शेंगा भरणे", note: "किड निरीक्षणासह तज्ज्ञ सल्ल्यानुसार नियोजन करा.", water: "१६५ लिटर पाणी / एकर" }
         ]
     },
     "कपाशी": {
         season: "खरीप हंगाम",
+        soilWater: "खोल काळी किंवा मध्यम निचऱ्याची जमीन; पाते, फुले व बोंडे अवस्थेत लक्ष ठेवा.",
         waterBase: 180,
         items: [
-            { kind: "पीक नियोजन: पाते, फुले व बोंडे अवस्था", note: "रसशोषक किडी व बोंड अळीसाठी लेबल व तज्ज्ञांच्या सल्ल्यानुसारच वापर करा.", water: "१७० ते २०० लिटर पाणी / एकर" },
-            { kind: "पीक नियोजन: खत व पाणी संतुलन", note: "वाढीच्या टप्प्यानुसार खत व पाणी नियोजन ठेवा.", water: "१८० लिटर पाणी / एकर" }
+            { kind: "रसशोषक कीड व बोंड अळी लक्ष", note: "लेबल व तज्ज्ञांच्या सल्ल्यानुसारच वापर करा.", water: "१७० ते २०० लिटर पाणी / एकर" },
+            { kind: "वाढ व पोषण नियोजन", note: "अवस्थेनुसार खत व पाणी संतुलन राखा.", water: "१८० लिटर पाणी / एकर" }
         ]
     },
     "हरभरा": {
         season: "रब्बी हंगाम (ऑक्टोबर–नोव्हेंबर)",
+        soilWater: "चांगला निचरा असलेली मध्यम ते भारी जमीन; अतिपाणी व मर टाळा.",
         waterBase: 155,
         items: [
-            { kind: "पीक नियोजन: घाटे अळी व मर नियंत्रण", note: "पिकाची पाहणी करून आवश्यकतेनुसार व तज्ज्ञांच्या सल्ल्यानुसार उपाय करा.", water: "१५० ते १७० लिटर पाणी / एकर" },
-            { kind: "पीक नियोजन: फुलोरा व घाटे भरणे", note: "अतिपाणी टाळून योग्य वेळी हलके पाणी द्या.", water: "१५५ लिटर पाणी / एकर" }
+            { kind: "घाटे अळी व मर नियंत्रण", note: "पिकाची पाहणी करून तज्ज्ञांच्या सल्ल्यानुसार उपाय करा.", water: "१५० ते १७० लिटर पाणी / एकर" },
+            { kind: "फुलोरा व घाटे भरणे", note: "योग्य वेळी हलके पाणी द्या.", water: "१५५ लिटर पाणी / एकर" }
         ]
     },
     "ऊस": {
         season: "आडसाली / सुरू / खोडवा",
+        soilWater: "सुपीक व निचऱ्याची जमीन; ठिबक/पाटपाणी व खतांचे टप्प्यानुसार नियोजन.",
         waterBase: 200,
         items: [
-            { kind: "पीक नियोजन: फुटवे व कांडी बांधणी", note: "ठिबक/पाटपाणी आणि खत मात्रा माती परीक्षण व तज्ज्ञ सल्ल्यानुसार घ्या.", water: "१८० ते २२० लिटर पाणी / एकर" },
-            { kind: "पीक नियोजन: किड व रोग लक्ष", note: "पानांवर डाग किंवा किड दिसल्यास लेबल व तज्ज्ञ सल्ल्यानुसार नियंत्रण करा.", water: "२०० लिटर पाणी / एकर" }
+            { kind: "फुटवे व कांडी बांधणी नियोजन", note: "माती परीक्षण व तज्ज्ञ सल्ल्यानुसार खत/पाणी घ्या.", water: "१८० ते २२० लिटर पाणी / एकर" },
+            { kind: "रोग व कीड निरीक्षण", note: "लेबल व तज्ज्ञ सल्ल्यानुसार नियंत्रण करा.", water: "२०० लिटर पाणी / एकर" }
         ]
     },
     "भुईमूग": {
         season: "खरीप / उन्हाळी हंगाम",
+        soilWater: "भुसभुशीत, हलकी ते मध्यम निचऱ्याची जमीन; आऱ्या सुटताना ओलावा महत्त्वाचा.",
         waterBase: 160,
         items: [
-            { kind: "पीक नियोजन: आऱ्या सुटणे व शेंगा भरणे", note: "भुसभुशीत माती व योग्य ओलावा राखा; खत/औषध तज्ज्ञ सल्ल्यानुसार घ्या.", water: "१५० ते १७० लिटर पाणी / एकर" },
-            { kind: "पीक नियोजन: पर्णरोग लक्ष", note: "टिक्का/तांबेरा दिसल्यास लेबल व कृषी सल्ल्यानुसार उपाय करा.", water: "१६० लिटर पाणी / एकर" }
+            { kind: "आऱ्या व शेंगा भरणे नियोजन", note: "खत/औषध तज्ज्ञ सल्ल्यानुसार घ्या.", water: "१५० ते १७० लिटर पाणी / एकर" },
+            { kind: "पर्णरोग नियंत्रण", note: "लेबल व कृषी सल्ल्यानुसार उपाय करा.", water: "१६० लिटर पाणी / एकर" }
         ]
     }
 };
+
+function renderTaskbar() {
+    const bar = document.getElementById("dynamicTaskbar");
+    if (!bar) return;
+    let html = `<button class="btn btn-green" onclick="openScreen('home')">🏠 मुख्य पान</button>`;
+    pinnedCrops.forEach(crop => {
+        const icon = CROP_ICONS[crop] || "🌱";
+        const safeCrop = crop.replace(/'/g, "\\'");
+        html += `<button class="btn btn-blue" onclick="openCropDetail('${safeCrop}')">${icon} ${escapeHtml(crop)}</button>`;
+    });
+    bar.innerHTML = html;
+}
 
 function openScreen(name) {
     document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
     const el = document.getElementById("screen-" + name);
     if (el) el.classList.add("active");
-    if (name === "land") ensureMap();
+    if (name === "land") {
+        ensureMap();
+        setTimeout(() => {
+            if (mapInstance) mapInstance.invalidateSize();
+        }, 120);
+    }
     if (name === "weather") fetchWeatherForLocation(currentLat, currentLon, currentLocationLabel);
     if (name === "crops") renderPowderCalc();
+    if (name === "crop-detail") renderCropDetail();
     if (name === "records") loadSurveys();
+}
+
+function openCropDetail(crop) {
+    currentCrop = crop;
+    if (!pinnedCrops.includes(crop)) {
+        pinnedCrops.push(crop);
+        renderTaskbar();
+    }
+    openScreen("crop-detail");
+}
+
+function renderCropDetail() {
+    const targetCrop = currentCrop || "द्राक्ष";
+    const acres = parseFloat(document.getElementById("calcAcres")?.value || "1") || 1;
+    const g = CROP_GUIDES[targetCrop] || CROP_GUIDES["द्राक्ष"];
+    const water = Math.round((g.waterBase || 175) * acres);
+    const icon = CROP_ICONS[targetCrop] || "🌱";
+
+    document.getElementById("cropDetailTitle").textContent = `${icon} ${targetCrop} — पिकाची संपूर्ण माहिती`;
+    document.getElementById("cropAskHeading").textContent = `${targetCrop} पिकाविषयी प्रश्न विचारा`;
+    document.getElementById("cropSpecificInput").placeholder = `${targetCrop} पिकाबद्दल प्रश्न बोला किंवा लिहा (उदा. रोग, खत, पाणी, फवारणी)`;
+
+    document.getElementById("cropDetailContent").innerHTML = `
+        <div style="font-size:16px; font-weight:700; color:#fde68a; margin-bottom:6px;">
+            ${icon} ${escapeHtml(targetCrop)} (${escapeHtml(g.season)}) — ${acres} एकर नियोजन
+        </div>
+        <div style="font-size:13px; color:#cbd5e1; margin-bottom:8px;">
+            <strong>जमीन व पाणी:</strong> ${escapeHtml(g.soilWater)} (अंदाजे फवारणी पाणी: <strong>${water} लिटर</strong>)
+        </div>
+        ${g.items.map(i => `
+            <div style="background:var(--bg-main); border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-top:8px;">
+                <div style="font-size:14px; font-weight:700; color:#86efac;">${escapeHtml(i.kind)}</div>
+                <div style="font-size:13px; color:#cbd5e1;">${escapeHtml(i.note)}</div>
+                <div style="font-size:12px; color:#7dd3fc; margin-top:3px;">पाणी: ${escapeHtml(i.water)}</div>
+            </div>
+        `).join("")}
+    `;
 }
 
 function togglePhonePreview() {
     document.body.classList.toggle("phone-preview");
     document.getElementById("phonePreviewBtn").classList.toggle("active");
+    if (mapInstance) {
+        setTimeout(() => mapInstance.invalidateSize(), 150);
+    }
 }
 
 function speakMarathi(text) {
@@ -1017,9 +1082,10 @@ function speakElementText(id) {
 }
 
 function speakCropGuide() {
+    const targetCrop = currentCrop || "द्राक्ष";
     const acres = parseFloat(document.getElementById("calcAcres")?.value || "1") || 1;
-    const g = CROP_GUIDES[currentCrop] || CROP_GUIDES["द्राक्ष"];
-    const summary = `${currentCrop} पिकासाठी ${acres} एकर नियोजन. हंगाम: ${g.season}. ` +
+    const g = CROP_GUIDES[targetCrop] || CROP_GUIDES["द्राक्ष"];
+    const summary = `${targetCrop} पिकासाठी ${acres} एकर माहिती. हंगाम: ${g.season}. ${g.soilWater} ` +
         g.items.map(i => `${i.kind}. ${i.note}`).join(" ");
     speakMarathi(summary);
 }
@@ -1033,13 +1099,16 @@ function speakLandInfo() {
 }
 
 async function fetchWeatherForLocation(lat, lon, label) {
-    currentLat = lat;
-    currentLon = lon;
+    currentLat = parseFloat(lat);
+    currentLon = parseFloat(lon);
     currentLocationLabel = label;
-    document.getElementById("weatherLocationLine").textContent = `लोकेशन: ${label}`;
-    document.getElementById("weatherLiveLine").textContent = "हवामान माहिती घेत आहे...";
+    const locEl = document.getElementById("weatherLocationLine");
+    const liveEl = document.getElementById("weatherLiveLine");
+    const advEl = document.getElementById("weatherSprayAdvice");
+    if (locEl) locEl.textContent = `लोकेशन: ${label}`;
+    if (liveEl) liveEl.textContent = "हवामान माहिती घेत आहे...";
     try {
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto`;
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${currentLat}&longitude=${currentLon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&timezone=auto`;
         const res = await fetch(url);
         if (!res.ok) throw new Error("weather err");
         const data = await res.json();
@@ -1047,39 +1116,55 @@ async function fetchWeatherForLocation(lat, lon, label) {
         const temp = cur.temperature_2m ?? "--";
         const hum = cur.relative_humidity_2m ?? "--";
         const wind = cur.wind_speed_10m ?? "--";
-        const msg = `तापमान: ${temp}°C • आर्द्रता: ${hum}% • वारा: ${wind} किमी/तास`;
-        document.getElementById("weatherLiveLine").textContent = msg;
-        const advice = wind > 15
-            ? "सध्या वारा जास्त आहे; फवारणीसाठी वारा कमी होण्याची वाट पहा."
-            : "सध्या वारा साधारण आहे; सकाळी किंवा संध्याकाळी फवारणीसाठी लेबल व तज्ज्ञ सल्ल्यानुसार नियोजन करा.";
-        document.getElementById("weatherSprayAdvice").textContent = advice;
+        if (liveEl) liveEl.textContent = `तापमान: ${temp}°C • आर्द्रता: ${hum}% • वारा: ${wind} किमी/तास`;
+        if (advEl) {
+            advEl.textContent = wind > 15
+                ? "सध्या वारा जास्त आहे; फवारणीसाठी वारा कमी होण्याची वाट पहा."
+                : "सध्या वारा साधारण आहे; सकाळी किंवा संध्याकाळी फवारणीसाठी लेबल व तज्ज्ञ सल्ल्यानुसार नियोजन करा.";
+        }
     } catch (e) {
-        document.getElementById("weatherLiveLine").textContent =
-            "लाइव्ह हवामान डेटा सध्या उपलब्ध नाही; स्थानिक हवामान तपासूनच फवारणी करा.";
+        if (liveEl) liveEl.textContent = "लाइव्ह हवामान डेटा सध्या उपलब्ध नाही; स्थानिक हवामान तपासूनच फवारणी करा.";
     }
 }
 
 function detectLiveLocation() {
+    const liveEl = document.getElementById("weatherLiveLine");
+    const statusEl = document.getElementById("landStatus");
     if (!navigator.geolocation) {
-        fetchWeatherForLocation(20.2025, 73.8350, "दिंडोरी, नाशिक (डिफॉल्ट)");
+        fetchWeatherForLocation(20.1450, 73.7650, "पालखेड / दिंडोरी, नाशिक (डिफॉल्ट)");
         return;
     }
-    document.getElementById("weatherLiveLine").textContent = "तुमचे लोकेशन शोधत आहे...";
+    if (liveEl) liveEl.textContent = "तुमचे GPS लोकेशन शोधत आहे...";
+    if (statusEl) statusEl.textContent = "GPS लोकेशन घेत आहे...";
     navigator.geolocation.getCurrentPosition(
         (pos) => {
-            const lat = pos.coords.latitude.toFixed(4);
-            const lon = pos.coords.longitude.toFixed(4);
-            fetchWeatherForLocation(lat, lon, `तुमचे लोकेशन (${lat}, ${lon})`);
-            if (mapInstance) mapInstance.setView([lat, lon], 12);
+            const lat = Number(pos.coords.latitude.toFixed(4));
+            const lon = Number(pos.coords.longitude.toFixed(4));
+            const label = `GPS लोकेशन (${lat}, ${lon})`;
+            fetchWeatherForLocation(lat, lon, label);
+            ensureMap();
+            if (mapInstance) {
+                mapInstance.setView([lat, lon], 14);
+                if (mapMarker) mapMarker.setLatLng([lat, lon]);
+                else mapMarker = L.marker([lat, lon]).addTo(mapInstance);
+                mapInstance.invalidateSize();
+            }
+            if (statusEl) statusEl.textContent = `GPS लोकेशन अपडेट झाले: ${lat}, ${lon}`;
         },
         () => {
-            fetchWeatherForLocation(20.2025, 73.8350, "दिंडोरी, नाशिक (लोकेशन परवानगी नसल्याने)");
-        }
+            fetchWeatherForLocation(20.1450, 73.7650, "पालखेड / दिंडोरी, नाशिक (लोकेशन परवानगी नसल्याने)");
+            if (statusEl) statusEl.textContent = "GPS परवानगी मिळाली नाही; डिफॉल्ट लोकेशन ठेवले आहे.";
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
     );
 }
 
 function selectCrop(crop, cardEl = null) {
     currentCrop = crop;
+    if (!pinnedCrops.includes(crop)) {
+        pinnedCrops.push(crop);
+        renderTaskbar();
+    }
     document.querySelectorAll(".crop-card").forEach(c => c.classList.remove("selected"));
     if (cardEl) {
         cardEl.classList.add("selected");
@@ -1093,13 +1178,18 @@ function selectCrop(crop, cardEl = null) {
 }
 
 function renderPowderCalc() {
-    const acres = parseFloat(document.getElementById("calcAcres")?.value || "1") || 1;
-    const g = CROP_GUIDES[currentCrop] || CROP_GUIDES["द्राक्ष"];
-    const water = Math.round((g.waterBase || 175) * acres);
     const heading = document.getElementById("powderHeading");
     const grid = document.getElementById("powderCards");
     if (!heading || !grid) return;
-    heading.textContent = `${currentCrop} (${g.season}) — ${acres} एकर मार्गदर्शक नियोजन (अंदाजे ${water} लिटर पाणी)`;
+    if (!currentCrop) {
+        heading.textContent = "कोणतेही पीक निवडा — निवडलेले पीक खालच्या टास्क बारमध्ये जोडले जाईल";
+        grid.innerHTML = "";
+        return;
+    }
+    const acres = parseFloat(document.getElementById("calcAcres")?.value || "1") || 1;
+    const g = CROP_GUIDES[currentCrop] || CROP_GUIDES["द्राक्ष"];
+    const water = Math.round((g.waterBase || 175) * acres);
+    heading.textContent = `${currentCrop} (${g.season}) — ${acres} एकर सविस्तर माहिती (अंदाजे ${water} लिटर पाणी)`;
     grid.innerHTML = g.items.map(item => `
         <div class="powder-card">
             <div class="powder-title">${escapeHtml(item.kind)}</div>
@@ -1194,6 +1284,7 @@ async function saveSurveyData() {
 }
 
 async function saveCropState() {
+    if (!currentCrop) return;
     const startDate = document.getElementById("cropStartDate")?.value || "";
     try {
         await fetch("/api/crops", {
@@ -1216,7 +1307,7 @@ async function askAssistant() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
                 query: q,
-                crop_name: currentCrop,
+                crop_name: currentCrop || "द्राक्ष",
                 acres: acres,
                 loc_name: currentLocationLabel
             })
@@ -1232,6 +1323,55 @@ async function askAssistant() {
         document.getElementById("voiceStatus").textContent = fallback;
         speakMarathi(fallback);
     }
+}
+
+async function askAboutSelectedCrop() {
+    const targetCrop = currentCrop || "द्राक्ष";
+    const rawQ = document.getElementById("cropSpecificInput").value.trim();
+    if (!rawQ) return;
+    const q = `${targetCrop} पिकाबद्दल: ${rawQ}`;
+    const acres = parseFloat(document.getElementById("calcAcres")?.value || "1") || 1;
+    document.getElementById("cropSpecificReply").textContent = `${targetCrop} पिकासाठी उत्तर तयार करत आहे...`;
+    try {
+        const res = await fetch("/api/ask", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                query: q,
+                crop_name: targetCrop,
+                acres: acres,
+                loc_name: currentLocationLabel
+            })
+        });
+        const data = await res.json();
+        const ans = data.answer || "";
+        document.getElementById("cropSpecificReply").textContent = ans;
+        speakMarathi(ans);
+    } catch (e) {
+        const fallback = "सर्व्हरशी संपर्क होऊ शकला नाही; कृपया पुन्हा प्रयत्न करा.";
+        document.getElementById("cropSpecificReply").textContent = fallback;
+        speakMarathi(fallback);
+    }
+}
+
+function voiceAskForCrop() {
+    const targetCrop = currentCrop || "द्राक्ष";
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR || isListening) return;
+    const rec = new SR();
+    rec.lang = "mr-IN";
+    rec.onstart = () => {
+        isListening = true;
+        document.getElementById("cropSpecificReply").textContent = `🎤 ${targetCrop} पिकाविषयी तुमचा प्रश्न बोला...`;
+    };
+    rec.onresult = (e) => {
+        const spoken = (e.results[0][0].transcript || "").trim();
+        document.getElementById("cropSpecificInput").value = spoken;
+        askAboutSelectedCrop();
+    };
+    rec.onerror = () => { isListening = false; };
+    rec.onend = () => { isListening = false; };
+    try { rec.start(); } catch (err) { isListening = false; }
 }
 
 function voiceAsk() {
@@ -1280,12 +1420,14 @@ function voiceAsk() {
 
 function ensureMap() {
     if (mapInstance || typeof L === "undefined") return;
-    mapInstance = L.map("map").setView([currentLat, currentLon], 10);
+    mapInstance = L.map("map").setView([currentLat, currentLon], 11);
     L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
         attribution: "© OpenStreetMap"
     }).addTo(mapInstance);
+    mapMarker = L.marker([currentLat, currentLon]).addTo(mapInstance);
 }
 
+renderTaskbar();
 renderPowderCalc();
 loadSurveys();
 </script>
@@ -1296,102 +1438,86 @@ loadSurveys();
 
 @app.route("/")
 def index():
-  return render_template_string(HTML_PAGE)
+    return render_template_string(HTML_PAGE)
 
 
 @app.route("/api/surveys", methods=["GET", "POST"])
 def api_surveys():
-  init_db()
-  conn = sqlite3.connect(DB_PATH)
-  conn.row_factory = sqlite3.Row
-  cur = conn.cursor()
+    init_db()
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cur = conn.cursor()
 
-  if request.method == "POST":
-    body = request.get_json(silent=True) or {}
-    owner_name = (body.get("owner_name") or "").strip()
-    village_name = (body.get("village_name") or "").strip()
-    gat_number = (body.get("gat_number") or "").strip()
-    crop_note = (body.get("crop_note") or "").strip()
-    place_name = (body.get("place_name") or village_name).strip()
-    area_acres = float(body.get("area_acres") or 1.0)
-    area_sq_m = area_acres * 4046.8564224
-    area_gunthas = area_acres * 40.0
+    if request.method == "POST":
+        body = request.get_json(silent=True) or {}
+        owner_name = (body.get("owner_name") or "").strip()
+        village_name = (body.get("village_name") or "").strip()
+        gat_number = (body.get("gat_number") or "").strip()
+        crop_note = (body.get("crop_note") or "").strip()
+        place_name = (body.get("place_name") or village_name).strip()
+        area_acres = float(body.get("area_acres") or 1.0)
+        area_sq_m = area_acres * 4046.8564224
+        area_gunthas = area_acres * 40.0
 
-    if owner_name:
-      cur.execute(
-          """
+        if owner_name:
+            cur.execute("""
                 INSERT INTO land_surveys (
                     village_name, gat_number, owner_name, crop_note,
                     place_name, area_sq_m, perimeter_m, area_acres, area_gunthas, points_json
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-          (
-              village_name,
-              gat_number,
-              owner_name,
-              crop_note,
-              place_name,
-              area_sq_m,
-              0.0,
-              area_acres,
-              area_gunthas,
-              "[]",
-          ),
-      )
-      conn.commit()
+            """, (
+                village_name, gat_number, owner_name, crop_note,
+                place_name, area_sq_m, 0.0, area_acres, area_gunthas, "[]"
+            ))
+            conn.commit()
 
-  rows = [
-      dict(r) for r in cur.execute("SELECT * FROM land_surveys ORDER BY id DESC")
-  ]
-  conn.close()
-  return jsonify({"owner": OWNER_NAME, "surveys": rows})
+    rows = [dict(r) for r in cur.execute("SELECT * FROM land_surveys ORDER BY id DESC")]
+    conn.close()
+    return jsonify({"owner": OWNER_NAME, "surveys": rows})
 
 
 @app.route("/api/crops", methods=["POST"])
 def api_crops():
-  init_db()
-  body = request.get_json(silent=True) or {}
-  crop_id = (body.get("crop_id") or "द्राक्ष").strip()
-  variety = (body.get("variety") or crop_id).strip()
-  start_date = (body.get("start_date") or "").strip()
-  conn = sqlite3.connect(DB_PATH)
-  cur = conn.cursor()
-  cur.execute(
-      """
+    init_db()
+    body = request.get_json(silent=True) or {}
+    crop_id = (body.get("crop_id") or "").strip()
+    if not crop_id:
+        return jsonify({"ok": False})
+    variety = (body.get("variety") or crop_id).strip()
+    start_date = (body.get("start_date") or "").strip()
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute("""
         INSERT INTO saved_crops (crop_id, variety, start_date)
         VALUES (?, ?, ?)
         ON CONFLICT(crop_id) DO UPDATE SET
             variety=excluded.variety,
             start_date=excluded.start_date,
             updated_at=CURRENT_TIMESTAMP
-    """,
-      (crop_id, variety, start_date),
-  )
-  conn.commit()
-  conn.close()
-  return jsonify({"ok": True})
+    """, (crop_id, variety, start_date))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True})
 
 
 @app.route("/api/ask", methods=["POST"])
 def api_ask():
-  init_db()
-  body = request.get_json(silent=True) or {}
-  q = (body.get("query") or "").strip()
-  crop_name = (body.get("crop_name") or "").strip()
-  acres = float(body.get("acres") or 1.0)
-  loc_name = (body.get("loc_name") or "दिंडोरी, नाशिक").strip()
-  ans = smart_assistant_reply(q, crop_name, acres, loc_name)
-  conn = sqlite3.connect(DB_PATH)
-  cur = conn.cursor()
-  cur.execute(
-      "INSERT INTO assistant_logs (question, answer) VALUES (?, ?)", (q, ans)
-  )
-  conn.commit()
-  conn.close()
-  return jsonify({"owner": OWNER_NAME, "answer": ans})
+    init_db()
+    body = request.get_json(silent=True) or {}
+    q = (body.get("query") or "").strip()
+    crop_name = (body.get("crop_name") or "").strip()
+    acres = float(body.get("acres") or 1.0)
+    loc_name = (body.get("loc_name") or "पालखेड / दिंडोरी, नाशिक").strip()
+    ans = smart_assistant_reply(q, crop_name, acres, loc_name)
+    conn = sqlite3.connect(DB_PATH)
+    cur = conn.cursor()
+    cur.execute("INSERT INTO assistant_logs (question, answer) VALUES (?, ?)", (q, ans))
+    conn.commit()
+    conn.close()
+    return jsonify({"owner": OWNER_NAME, "answer": ans})
 
 
 if __name__ == "__main__":
-  init_db()
-  port = int(os.environ.get("PORT", 5000))
-  app.run(host="0.0.0.0", port=port, debug=False)
+    init_db()
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
