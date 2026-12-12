@@ -106,7 +106,6 @@ def call_gemini_api(query: str, crop_name: str = "", acres: float = 1.0) -> str:
       "तू 'किसान साथी' या मराठी शेती ॲपचा बुद्धिमान सहाय्यक आहेस. "
       "तुझ्या निर्मात्याचे व ओनरचे नाव 'तेजस पवार' आहे. "
       "वापरकर्त्याने विचारलेल्या प्रश्नाचे अचूक, सविस्तर आणि स्पष्ट उत्तर मराठीत दे. "
-      "बोलून ऐकवण्यासाठी (TTS) सोपे राहील असे सोपे वाक्य वापर; अनावश्यक चिन्हे किंवा लांबलचक तक्ते टाळ. "
       f"सध्या निवडलेले पीक: {crop_name or 'द्राक्ष'}, क्षेत्र: {acres} एकर. "
       f"प्रश्न: {query}"
   )
@@ -162,7 +161,7 @@ def smart_assistant_reply(
         "'किसान साथी' ॲपची खासियत अशी आहे की यामध्ये एकाच ठिकाणी शेतकऱ्यांसाठी गरजेच्या सर्व सुविधा आहेत. "
         "एक म्हणजे जमीन मोजणी आणि गट, गाव व क्षेत्राची नोंद ठेवता येते. "
         "दोन म्हणजे द्राक्ष, फ्लॉवर, कांदा आणि टोमॅटो यांसारख्या पिकांसाठी एकरनुसार पावडर, औषध आणि पाण्याचे प्रमाण सहज समजते. "
-        "तीन म्हणजे हवामान आणि फवारणीच्या वेळेचे मार्गदर्शन मिळते, आणि माइकवरून प्रश्न विचारल्यावर लगेच आवाज आणि मजकुरात उत्तर मिळते."
+        "तीन म्हणजे हवामान आणि फवारणीच्या वेळेचे मार्गदर्शन मिळते, आणि माइकवरून प्रश्न विचारल्यावर लगेच सविस्तर उत्तर मिळते."
     )
 
   if "द्राक्ष" in q:
@@ -225,7 +224,7 @@ def smart_assistant_reply(
   return (
       f"तुमच्या '{q}' या प्रश्नाचे उत्तर: पिकाचे नाव, एकर क्षेत्र आणि नेमकी समस्या किंवा टप्पा सांगितल्यास "
       "अधिक अचूक मार्गदर्शन देता येईल. 'किसान साथी' ॲपमध्ये तुम्ही जमीन मोजणी, हवामान, एकरनुसार पावडर व पाणी प्रमाण "
-      "आणि नोंदी पाहू शकता. (ओनर: तेजस पवार)"
+      "आणि नोंदी पाहू शकता."
   )
 
 
@@ -429,11 +428,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             margin-top: 8px;
             font-size: 12px;
             color: #86efac;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            flex-wrap: wrap;
         }
 
         .gemini-reply {
@@ -578,7 +572,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
         .btn-green { background: var(--accent); color: #fff; }
         .btn-blue { background: #2563eb; color: #fff; }
         .btn-amber { background: #d97706; color: #fff; }
-        .btn-stop { background: var(--danger); color: #fff; }
 
         #map {
             width: 100%;
@@ -643,7 +636,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
         </div>
         <div class="header-actions">
-            <button id="autoMicBtn" class="pill-btn active" onclick="toggleAutoMic()">ऑटो माइक: चालू</button>
             <button id="phonePreviewBtn" class="pill-btn" onclick="togglePhonePreview()">फोन व्ह्यू</button>
             <span class="tag">साइन इन: tejaspawar272008@gmail.com</span>
         </div>
@@ -658,16 +650,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
             <div class="gemini-bar">
                 <div class="gemini-row">
-                    <input id="assistantInput" type="text" placeholder="प्रश्न बोला किंवा लिहा (उदा. 'या ॲपची खासियत काय आहे?' किंवा '१ एकर द्राक्ष औषध प्रमाण')" onkeydown="if(event.key==='Enter') askAssistant(false)" />
-                    <button class="btn btn-blue" onclick="askAssistant(false)">विचारा</button>
+                    <input id="assistantInput" type="text" placeholder="प्रश्न बोला किंवा लिहा (उदा. 'या ॲपची खासियत काय आहे?' किंवा '१ एकर द्राक्ष औषध प्रमाण')" onkeydown="if(event.key==='Enter') askAssistant()" />
+                    <button class="btn btn-blue" onclick="askAssistant()">विचारा</button>
                     <button id="micBtn" class="btn btn-amber" onclick="voiceAsk()">🎤 माइक</button>
-                    <button class="btn btn-stop" onclick="stopSpeaking()">🔇 थांबवा</button>
                 </div>
                 <div class="voice-status-bar">
                     <span id="voiceStatus">माइक ऐकायला सज्ज आहे. प्रश्न विचारल्यावर उत्तर मजकुरात आणि आवाजात मिळेल.</span>
-                    <button class="pill-btn" onclick="replayAnswer()">🔊 पुन्हा ऐका</button>
                 </div>
-                <div id="assistantBox" class="gemini-reply">नमस्कार! मी किसान साथी सहाय्यक आहे. तुम्हाला काय जाणून घ्यायचे आहे? प्रश्न बोला किंवा लिहा; मी सविस्तर उत्तर देईन आणि बोलूनही दाखवेन.</div>
+                <div id="assistantBox" class="gemini-reply">नमस्कार! मी किसान साथी सहाय्यक आहे. तुम्हाला काय जाणून घ्यायचे आहे? प्रश्न बोला किंवा लिहा; मी सविस्तर उत्तर देईन.</div>
             </div>
 
             <div class="quick-grid">
@@ -797,9 +787,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 const STORAGE_KEY = "kisan_sathi_saved_surveys_v1";
 let currentCrop = "द्राक्ष";
 let mapInstance = null;
-let autoMicEnabled = true;
 let isListening = false;
-let lastSpokenText = "";
 
 const POWDER_DATA = {
     "द्राक्ष": [
@@ -834,69 +822,18 @@ function togglePhonePreview() {
     document.getElementById("phonePreviewBtn").classList.toggle("active");
 }
 
-function toggleAutoMic() {
-    autoMicEnabled = !autoMicEnabled;
-    const btn = document.getElementById("autoMicBtn");
-    btn.textContent = autoMicEnabled ? "ऑटो माइक: चालू" : "ऑटो माइक: बंद";
-    btn.classList.toggle("active", autoMicEnabled);
-    if (autoMicEnabled && !isListening) {
-        voiceAsk(true);
-    }
-}
-
-function stopSpeaking() {
-    if ("speechSynthesis" in window) {
-        window.speechSynthesis.cancel();
-    }
-    document.getElementById("voiceStatus").textContent = "आवाज थांबवला आहे.";
-}
-
-function speakMarathi(text, resumeMicAfter = false) {
+function speakMarathi(text) {
     const cleanText = (text || "").trim();
-    if (!cleanText) return;
-    lastSpokenText = cleanText;
-
-    if (!("speechSynthesis" in window)) {
-        if (resumeMicAfter && autoMicEnabled) {
-            setTimeout(() => voiceAsk(true), 400);
-        }
-        return;
-    }
-
+    if (!cleanText || !("speechSynthesis" in window)) return;
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(cleanText);
     utter.lang = "mr-IN";
     utter.rate = 0.98;
-    utter.pitch = 1.0;
-
     const voices = window.speechSynthesis.getVoices() || [];
     const mrVoice = voices.find(v => (v.lang || "").toLowerCase().startsWith("mr")) ||
                     voices.find(v => (v.lang || "").toLowerCase().startsWith("hi"));
     if (mrVoice) utter.voice = mrVoice;
-
-    utter.onstart = () => {
-        document.getElementById("voiceStatus").textContent = "🔊 उत्तर बोलून दाखवत आहे...";
-    };
-    utter.onend = () => {
-        if (resumeMicAfter && autoMicEnabled) {
-            setTimeout(() => voiceAsk(true), 350);
-        } else {
-            document.getElementById("voiceStatus").textContent = "उत्तर पूर्ण झाले. पुन्हा प्रश्न विचारण्यासाठी माइक वापरा.";
-        }
-    };
-    utter.onerror = () => {
-        if (resumeMicAfter && autoMicEnabled) {
-            setTimeout(() => voiceAsk(true), 400);
-        }
-    };
-
     window.speechSynthesis.speak(utter);
-}
-
-function replayAnswer() {
-    if (lastSpokenText) {
-        speakMarathi(lastSpokenText, false);
-    }
 }
 
 function selectCrop(crop, cardEl = null) {
@@ -1026,7 +963,7 @@ async function saveCropState() {
     } catch (e) {}
 }
 
-async function askAssistant(fromVoice = false) {
+async function askAssistant() {
     const q = document.getElementById("assistantInput").value.trim();
     const acres = parseFloat(document.getElementById("calcAcres")?.value || "1") || 1;
     if (!q) return;
@@ -1041,20 +978,20 @@ async function askAssistant(fromVoice = false) {
         const data = await res.json();
         const ans = data.answer || "";
         document.getElementById("assistantBox").textContent = ans;
-        speakMarathi(ans, fromVoice && autoMicEnabled);
+        document.getElementById("voiceStatus").textContent = "उत्तर तयार आहे — आवाज सुरू करत आहे...";
+        speakMarathi(ans);
     } catch (e) {
         const fallback = "सर्व्हरशी संपर्क होऊ शकला नाही; कृपया पुन्हा प्रयत्न करा.";
         document.getElementById("assistantBox").textContent = fallback;
-        speakMarathi(fallback, false);
+        document.getElementById("voiceStatus").textContent = fallback;
+        speakMarathi(fallback);
     }
 }
 
-function voiceAsk(silentAuto = false) {
+function voiceAsk() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
-        if (!silentAuto) {
-            document.getElementById("voiceStatus").textContent = "या ब्राउझरमध्ये माइक उपलब्ध नाही; कृपया प्रश्न टाइप करा.";
-        }
+        document.getElementById("voiceStatus").textContent = "या ब्राउझरमध्ये माइक उपलब्ध नाही; कृपया प्रश्न टाइप करा.";
         return;
     }
     if (isListening) return;
@@ -1076,14 +1013,12 @@ function voiceAsk(silentAuto = false) {
         const spoken = (e.results[0][0].transcript || "").trim();
         document.getElementById("assistantInput").value = spoken;
         document.getElementById("voiceStatus").textContent = `ऐकलेला प्रश्न: "${spoken}"`;
-        askAssistant(true);
+        askAssistant();
     };
 
-    rec.onerror = (e) => {
+    rec.onerror = () => {
         isListening = false;
-        if (!silentAuto || e.error === "not-allowed") {
-            document.getElementById("voiceStatus").textContent = "माइक परवानगी किंवा आवाजासाठी पुन्हा 🎤 माइक दाबा.";
-        }
+        document.getElementById("voiceStatus").textContent = "माइक परवानगी किंवा आवाजासाठी पुन्हा 🎤 माइक दाबा.";
     };
 
     rec.onend = () => {
@@ -1107,11 +1042,6 @@ function ensureMap() {
 
 renderPowderCalc();
 loadSurveys();
-window.addEventListener("load", () => {
-    setTimeout(() => {
-        if (autoMicEnabled) voiceAsk(true);
-    }, 800);
-});
 </script>
 </body>
 </html>
