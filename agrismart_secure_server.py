@@ -1190,16 +1190,55 @@ function togglePhonePreview() {
 }
 
 function speakMarathi(text) {
-    const cleanText = (text || "").trim();
+    const cleanText = (text || "").replace(/[*#`_~]/g, "").trim();
     if (!cleanText || !("speechSynthesis" in window)) return;
+
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(cleanText);
-    utter.lang = "mr-IN";
-    utter.rate = 0.98;
     const voices = window.speechSynthesis.getVoices() || [];
-    const mrVoice = voices.find(v => (v.lang || "").toLowerCase().startsWith("mr")) ||
-                    voices.find(v => (v.lang || "").toLowerCase().startsWith("hi"));
-    if (mrVoice) utter.voice = mrVoice;
+
+    const sweetHints = [
+        "female", "woman", "girl", "zira", "heera", "lekha", "swara",
+        "veena", "priya", "kavya", "aditi", "sunita", "google हिन्दी",
+        "google marathi", "hi-in", "mr-in"
+    ];
+
+    let bestVoice = null;
+    let bestScore = -999;
+
+    for (const v of voices) {
+        const name = (v.name || "").toLowerCase();
+        const lang = (v.lang || "").toLowerCase();
+        let score = 0;
+
+        if (lang.startsWith("mr")) score += 50;
+        else if (lang.startsWith("hi")) score += 40;
+        else if (lang.startsWith("en-in")) score += 20;
+
+        if (name.includes("female") || name.includes("woman") || name.includes("girl")) score += 35;
+        for (const h of sweetHints) {
+            if (name.includes(h) || lang.includes(h)) score += 15;
+        }
+        if (name.includes("google")) score += 10;
+        if (name.includes("male") || name.includes("man") || name.includes("david") || name.includes("ravi")) score -= 25;
+
+        if (score > bestScore) {
+            bestScore = score;
+            bestVoice = v;
+        }
+    }
+
+    if (bestVoice) {
+        utter.voice = bestVoice;
+        utter.lang = bestVoice.lang || "mr-IN";
+    } else {
+        utter.lang = "mr-IN";
+    }
+
+    utter.pitch = 1.25;
+    utter.rate = 0.96;
+    utter.volume = 1.0;
+
     window.speechSynthesis.speak(utter);
 }
 
