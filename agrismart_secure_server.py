@@ -1,6 +1,8 @@
 import json
 import os
 import sqlite3
+import urllib.request
+import urllib.error
 from flask import Flask, jsonify, request, render_template_string
 
 app = Flask(__name__)
@@ -14,6 +16,7 @@ os.makedirs(DATA_DIR, exist_ok=True)
 
 DB_PATH = os.path.join(DATA_DIR, "agrismart_front.db")
 OWNER_NAME = "तेजस पवार"
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 
 
 def init_db():
@@ -39,23 +42,6 @@ def init_db():
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP
         )
     """)
-  cursor.execute("PRAGMA table_info(land_surveys)")
-  cols = [r[1] for r in cursor.fetchall()]
-  add_cols = {
-      "district_name": "TEXT NOT NULL DEFAULT ''",
-      "taluka_name": "TEXT NOT NULL DEFAULT ''",
-      "village_name": "TEXT NOT NULL DEFAULT ''",
-      "owner_name": "TEXT NOT NULL DEFAULT ''",
-      "tenure_type": "TEXT NOT NULL DEFAULT ''",
-      "satbara_area_text": "TEXT NOT NULL DEFAULT ''",
-      "crop_note": "TEXT NOT NULL DEFAULT ''",
-  }
-  for col_name, col_def in add_cols.items():
-    if col_name not in cols:
-      cursor.execute(
-          f"ALTER TABLE land_surveys ADD COLUMN {col_name} {col_def}"
-      )
-
   cursor.execute("""
         CREATE TABLE IF NOT EXISTS saved_crops (
             crop_id TEXT PRIMARY KEY,
@@ -89,9 +75,7 @@ def add_security_headers(response):
   return response
 
 
-def smart_assistant_reply(
-    query: str, crop_name: str = "", acres: float = 1.0
-) -> str:
+def is_owner_query(query: str) -> bool:
   q = (query or "").strip()
   ql = q.lower()
   owner_keys = [
@@ -100,33 +84,149 @@ def smart_assistant_reply(
       "निर्माता",
       "बनवलं",
       "बनवणारा",
-      "नाव काय",
+      "कोणी बनवलं",
       "कोण आहे",
+      "कोण तयार केलं",
+      "डेव्हलपर",
       "owner",
       "creator",
       "maker",
       "developer",
       "who made",
       "who built",
+      "who owns",
   ]
-  if any(k in q or k in ql for k in owner_keys):
+  return any(k in q or k in ql for k in owner_keys)
+
+
+def call_gemini_api(query: str, crop_name: str = "", acres: float = 1.0) -> str:
+  if not GEMINI_API_KEY:
+    return ""
+  prompt = (
+      "तू 'किसान साथी' या मराठी शेती ॲपचा बुद्धिमान सहाय्यक आहेस. "
+      "तुझ्या निर्मात्याचे व ओनरचे नाव 'तेजस पवार' आहे. "
+      "वापरकर्त्याने विचारलेल्या प्रश्नाचे अचूक, सविस्तर आणि स्पष्ट उत्तर मराठीत दे. "
+      "बोलून ऐकवण्यासाठी (TTS) सोपे राहील असे सोपे वाक्य वापर; अनावश्यक चिन्हे किंवा लांबलचक तक्ते टाळ. "
+      f"सध्या निवडलेले पीक: {crop_name or 'द्राक्ष'}, क्षेत्र: {acres} एकर. "
+      f"प्रश्न: {query}"
+  )
+  url = (
+      "https://generativelanguage.googleapis.com/v1beta/models/"
+      f"gemini-2.5-flash:generateContent?key={GEMINI_API_KEY}"
+  )
+  payload = {"contents": [{"parts": [{"text": prompt}]}]}
+  req = urllib.request.Request(
+      url,
+      data=json.dumps(payload).encode("utf-8"),
+      headers={"Content-Type": "application/json"},
+      method="POST",
+  )
+  try:
+    with urllib.request.urlopen(req, timeout=12) as resp:
+      data = json.loads(resp.read().decode("utf-8"))
+      cands = data.get("candidates") or []
+      if cands:
+        parts = (cands[0].get("content") or {}).get("parts") or []
+        texts = [p.get("text", "") for p in parts if p.get("text")]
+        return "\n".join(texts).strip()
+  except (urllib.error.URLError, TimeoutError, ValueError, KeyError):
+    return ""
+  return ""
+
+
+def smart_assistant_reply(
+    query: str, crop_name: str = "", acres: float = 1.0
+) -> str:
+  q = (query or "").strip()
+  ql = q.lower()
+
+  if is_owner_query(q):
     return (
         "या 'किसान साथी' ॲपचे निर्माते आणि ओनर तेजस पवार आहेत. "
-        "शेतकऱ्यांच्या सोयीसाठी द्राक्ष, फ्लॉवर व इतर पिकांसाठी हे ॲप तेजस पवार यांनी तयार केले आहे."
+        "शेतकऱ्यांच्या सोयीसाठी द्राक्ष, फ्लॉवर, कांदा, टोमॅटो आणि इतर पिकांसाठी जमीन मोजणी, "
+        "हवामान सल्ला आणि एकरनुसार औषध-पावडर व पाणी नियोजन सुलभ व्हावे म्हणून तेजस पवार यांनी हे ॲप तयार केले आहे."
     )
+
+  gemini_ans = call_gemini_api(q, crop_name=crop_name, acres=acres)
+  if gemini_ans:
+    return gemini_ans
+
+  if (
+      "खासियत" in q
+      or "फायदे" in q
+      or "वैशिष्ट्य" in q
+      or "काय करतं" in q
+      or "feature" in ql
+  ):
+    return (
+        "'किसान साथी' ॲपची खासियत अशी आहे की यामध्ये एकाच ठिकाणी शेतकऱ्यांसाठी गरजेच्या सर्व सुविधा आहेत. "
+        "एक म्हणजे जमीन मोजणी आणि गट, गाव व क्षेत्राची नोंद ठेवता येते. "
+        "दोन म्हणजे द्राक्ष, फ्लॉवर, कांदा आणि टोमॅटो यांसारख्या पिकांसाठी एकरनुसार पावडर, औषध आणि पाण्याचे प्रमाण सहज समजते. "
+        "तीन म्हणजे हवामान आणि फवारणीच्या वेळेचे मार्गदर्शन मिळते, आणि माइकवरून प्रश्न विचारल्यावर लगेच आवाज आणि मजकुरात उत्तर मिळते."
+    )
+
+  if "द्राक्ष" in q:
+    water_l = round(190 * max(acres, 0.1))
+    return (
+        f"द्राक्ष पिकासाठी {acres} एकर नियोजन: फवारणीसाठी साधारण {water_l} लिटर स्वच्छ पाणी घ्या. "
+        "बुरशीनाशक पावडर किंवा विद्राव्य खत लेबलनुसार मोजून प्रथम थोड्या पाण्यात वेगळी स्लरी तयार करा आणि नंतर टाकीत मिसळा. "
+        "सकाळी शांत वाऱ्यात फवारणी करावी आणि दुपारच्या कडक उन्हात फवारणी टाळावी."
+    )
+
+  if "फ्लॉवर" in q or "कोबी" in q:
+    water_l = round(165 * max(acres, 0.1))
+    return (
+        f"फ्लॉवर पिकासाठी {acres} एकर नियोजन: साधारण {water_l} लिटर पाण्यात आवश्यक प्रमाण मोजून फवारणी करा. "
+        "अळी, रसशोषक किडी आणि बोरॉन-कॅल्शियम पोषणाकडे लक्ष द्या. "
+        "गड्डा भरण्याच्या अवस्थेत स्वच्छ पाणी आणि योग्य वेळेवर फवारणी केल्यास प्रत चांगली राहते."
+    )
+
   if (
       "एकर" in q
       or "औषध" in q
       or "पावडर" in q
       or "फवारणी" in q
+      or "खत" in q
       or "acre" in ql
+      or "spray" in ql
   ):
     water_l = round(175 * max(acres, 0.1))
     return (
-        f"{acres} एकर ({crop_name or 'पीक'}) साठी फवारणी व पावडर/खत नियोजन: "
-        f"साधारण {water_l} लिटर स्वच्छ पाणी वापरा; लेबलनुसार पावडर/औषध मोजून प्रथम वेगळ्या भांड्यात स्लरी तयार करा."
+        f"{acres} एकर ({crop_name or 'पीक'}) साठी फवारणी व पावडर किंवा खत नियोजन: "
+        f"साधारण {water_l} लिटर स्वच्छ पाणी वापरा. "
+        "पावडर किंवा औषध नेहमी मोजून घ्या, प्रथम स्वतंत्र भांड्यात घोळून स्लरी बनवा आणि नंतर फवारणी पंपात टाका. "
+        "वारा कमी असताना सकाळी किंवा संध्याकाळी फवारणी करणे अधिक परिणामकारक ठरते."
     )
-  return f"तुमच्या '{q}' या प्रश्नाची नोंद घेतली आहे. (किसान साथी — ओनर: तेजस पवार)"
+
+  if (
+      "हवामान" in q
+      or "पाऊस" in q
+      or "ऊन्ह" in q
+      or "वारा" in q
+      or "weather" in ql
+  ):
+    return (
+        "हवामान व फवारणी मार्गदर्शन: फवारणीसाठी सकाळी ७ ते १० किंवा संध्याकाळी ४ नंतरची शांत वेळ उत्तम असते. "
+        "जोरदार वारा, ढगाळ वातावरण किंवा दुपारच्या कडक उन्हात फवारणी केल्यास औषधाचा परिणाम कमी होतो."
+    )
+
+  if (
+      "जमीन" in q
+      or "मोजणी" in q
+      or "गट" in q
+      or "सातबारा" in q
+      or "land" in ql
+  ):
+    return (
+        "जमीन मोजणी विभागामध्ये तुम्ही शेतकऱ्याचे नाव, गाव, गट नंबर आणि एकर क्षेत्र नोंदवू शकता. "
+        "नकाशा पाहून आणि नोंद सेव्ह केल्यावर 'माझ्या नोंदी' विभागात ती माहिती सुरक्षित राहते."
+    )
+
+  return (
+      f"तुमच्या '{q}' या प्रश्नाचे उत्तर: पिकाचे नाव, एकर क्षेत्र आणि नेमकी समस्या किंवा टप्पा सांगितल्यास "
+      "अधिक अचूक मार्गदर्शन देता येईल. 'किसान साथी' ॲपमध्ये तुम्ही जमीन मोजणी, हवामान, एकरनुसार पावडर व पाणी प्रमाण "
+      "आणि नोंदी पाहू शकता. (ओनर: तेजस पवार)"
+  )
 
 
 HTML_PAGE = r"""<!DOCTYPE html>
@@ -325,6 +425,17 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
         .gemini-row input { flex: 1; min-width: 200px; }
 
+        .voice-status-bar {
+            margin-top: 8px;
+            font-size: 12px;
+            color: #86efac;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
         .gemini-reply {
             margin-top: 10px;
             background: var(--bg-main);
@@ -467,6 +578,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         .btn-green { background: var(--accent); color: #fff; }
         .btn-blue { background: #2563eb; color: #fff; }
         .btn-amber { background: #d97706; color: #fff; }
+        .btn-stop { background: var(--danger); color: #fff; }
 
         #map {
             width: 100%;
@@ -531,6 +643,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
         </div>
         <div class="header-actions">
+            <button id="autoMicBtn" class="pill-btn active" onclick="toggleAutoMic()">ऑटो माइक: चालू</button>
             <button id="phonePreviewBtn" class="pill-btn" onclick="togglePhonePreview()">फोन व्ह्यू</button>
             <span class="tag">साइन इन: tejaspawar272008@gmail.com</span>
         </div>
@@ -545,11 +658,16 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
             <div class="gemini-bar">
                 <div class="gemini-row">
-                    <input id="assistantInput" type="text" placeholder="उदा. 'या ॲपचा ओनर कोण?' किंवा '१ एकर औषध प्रमाण'" onkeydown="if(event.key==='Enter') askAssistant()" />
-                    <button class="btn btn-blue" onclick="askAssistant()">विचारा</button>
-                    <button class="btn btn-amber" onclick="voiceAsk()">🎤 माइक</button>
+                    <input id="assistantInput" type="text" placeholder="प्रश्न बोला किंवा लिहा (उदा. 'या ॲपची खासियत काय आहे?' किंवा '१ एकर द्राक्ष औषध प्रमाण')" onkeydown="if(event.key==='Enter') askAssistant(false)" />
+                    <button class="btn btn-blue" onclick="askAssistant(false)">विचारा</button>
+                    <button id="micBtn" class="btn btn-amber" onclick="voiceAsk()">🎤 माइक</button>
+                    <button class="btn btn-stop" onclick="stopSpeaking()">🔇 थांबवा</button>
                 </div>
-                <div id="assistantBox" class="gemini-reply">असिस्टंट सज्ज आहे. ओनरबद्दल विचारून पहा: "या ॲपचा ओनर कोण?"</div>
+                <div class="voice-status-bar">
+                    <span id="voiceStatus">माइक ऐकायला सज्ज आहे. प्रश्न विचारल्यावर उत्तर मजकुरात आणि आवाजात मिळेल.</span>
+                    <button class="pill-btn" onclick="replayAnswer()">🔊 पुन्हा ऐका</button>
+                </div>
+                <div id="assistantBox" class="gemini-reply">नमस्कार! मी किसान साथी सहाय्यक आहे. तुम्हाला काय जाणून घ्यायचे आहे? प्रश्न बोला किंवा लिहा; मी सविस्तर उत्तर देईन आणि बोलूनही दाखवेन.</div>
             </div>
 
             <div class="quick-grid">
@@ -679,6 +797,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
 const STORAGE_KEY = "kisan_sathi_saved_surveys_v1";
 let currentCrop = "द्राक्ष";
 let mapInstance = null;
+let autoMicEnabled = true;
+let isListening = false;
+let lastSpokenText = "";
 
 const POWDER_DATA = {
     "द्राक्ष": [
@@ -711,6 +832,71 @@ function openScreen(name) {
 function togglePhonePreview() {
     document.body.classList.toggle("phone-preview");
     document.getElementById("phonePreviewBtn").classList.toggle("active");
+}
+
+function toggleAutoMic() {
+    autoMicEnabled = !autoMicEnabled;
+    const btn = document.getElementById("autoMicBtn");
+    btn.textContent = autoMicEnabled ? "ऑटो माइक: चालू" : "ऑटो माइक: बंद";
+    btn.classList.toggle("active", autoMicEnabled);
+    if (autoMicEnabled && !isListening) {
+        voiceAsk(true);
+    }
+}
+
+function stopSpeaking() {
+    if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+    }
+    document.getElementById("voiceStatus").textContent = "आवाज थांबवला आहे.";
+}
+
+function speakMarathi(text, resumeMicAfter = false) {
+    const cleanText = (text || "").trim();
+    if (!cleanText) return;
+    lastSpokenText = cleanText;
+
+    if (!("speechSynthesis" in window)) {
+        if (resumeMicAfter && autoMicEnabled) {
+            setTimeout(() => voiceAsk(true), 400);
+        }
+        return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(cleanText);
+    utter.lang = "mr-IN";
+    utter.rate = 0.98;
+    utter.pitch = 1.0;
+
+    const voices = window.speechSynthesis.getVoices() || [];
+    const mrVoice = voices.find(v => (v.lang || "").toLowerCase().startsWith("mr")) ||
+                    voices.find(v => (v.lang || "").toLowerCase().startsWith("hi"));
+    if (mrVoice) utter.voice = mrVoice;
+
+    utter.onstart = () => {
+        document.getElementById("voiceStatus").textContent = "🔊 उत्तर बोलून दाखवत आहे...";
+    };
+    utter.onend = () => {
+        if (resumeMicAfter && autoMicEnabled) {
+            setTimeout(() => voiceAsk(true), 350);
+        } else {
+            document.getElementById("voiceStatus").textContent = "उत्तर पूर्ण झाले. पुन्हा प्रश्न विचारण्यासाठी माइक वापरा.";
+        }
+    };
+    utter.onerror = () => {
+        if (resumeMicAfter && autoMicEnabled) {
+            setTimeout(() => voiceAsk(true), 400);
+        }
+    };
+
+    window.speechSynthesis.speak(utter);
+}
+
+function replayAnswer() {
+    if (lastSpokenText) {
+        speakMarathi(lastSpokenText, false);
+    }
 }
 
 function selectCrop(crop, cardEl = null) {
@@ -840,11 +1026,12 @@ async function saveCropState() {
     } catch (e) {}
 }
 
-async function askAssistant() {
+async function askAssistant(fromVoice = false) {
     const q = document.getElementById("assistantInput").value.trim();
     const acres = parseFloat(document.getElementById("calcAcres")?.value || "1") || 1;
     if (!q) return;
-    document.getElementById("assistantBox").textContent = "उत्तर शोधत आहे...";
+    document.getElementById("assistantBox").textContent = "अचूक उत्तर तयार करत आहे...";
+    document.getElementById("voiceStatus").textContent = "उत्तर शोधत आहे...";
     try {
         const res = await fetch("/api/ask", {
             method: "POST",
@@ -852,25 +1039,62 @@ async function askAssistant() {
             body: JSON.stringify({ query: q, crop_name: currentCrop, acres: acres })
         });
         const data = await res.json();
-        document.getElementById("assistantBox").textContent = data.answer || "";
+        const ans = data.answer || "";
+        document.getElementById("assistantBox").textContent = ans;
+        speakMarathi(ans, fromVoice && autoMicEnabled);
     } catch (e) {
-        document.getElementById("assistantBox").textContent = "सर्व्हरशी संपर्क होऊ शकला नाही.";
+        const fallback = "सर्व्हरशी संपर्क होऊ शकला नाही; कृपया पुन्हा प्रयत्न करा.";
+        document.getElementById("assistantBox").textContent = fallback;
+        speakMarathi(fallback, false);
     }
 }
 
-function voiceAsk() {
+function voiceAsk(silentAuto = false) {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
-        alert("या ब्राउझरमध्ये माइक उपलब्ध नाही.");
+        if (!silentAuto) {
+            document.getElementById("voiceStatus").textContent = "या ब्राउझरमध्ये माइक उपलब्ध नाही; कृपया प्रश्न टाइप करा.";
+        }
         return;
     }
+    if (isListening) return;
+    if ("speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+    }
+
     const rec = new SR();
     rec.lang = "mr-IN";
-    rec.onresult = (e) => {
-        document.getElementById("assistantInput").value = e.results[0][0].transcript;
-        askAssistant();
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+
+    rec.onstart = () => {
+        isListening = true;
+        document.getElementById("voiceStatus").textContent = "🎤 माइक चालू आहे — तुमचा प्रश्न बोला...";
     };
-    rec.start();
+
+    rec.onresult = (e) => {
+        const spoken = (e.results[0][0].transcript || "").trim();
+        document.getElementById("assistantInput").value = spoken;
+        document.getElementById("voiceStatus").textContent = `ऐकलेला प्रश्न: "${spoken}"`;
+        askAssistant(true);
+    };
+
+    rec.onerror = (e) => {
+        isListening = false;
+        if (!silentAuto || e.error === "not-allowed") {
+            document.getElementById("voiceStatus").textContent = "माइक परवानगी किंवा आवाजासाठी पुन्हा 🎤 माइक दाबा.";
+        }
+    };
+
+    rec.onend = () => {
+        isListening = false;
+    };
+
+    try {
+        rec.start();
+    } catch (err) {
+        isListening = false;
+    }
 }
 
 function ensureMap() {
@@ -883,6 +1107,11 @@ function ensureMap() {
 
 renderPowderCalc();
 loadSurveys();
+window.addEventListener("load", () => {
+    setTimeout(() => {
+        if (autoMicEnabled) voiceAsk(true);
+    }, 800);
+});
 </script>
 </body>
 </html>
