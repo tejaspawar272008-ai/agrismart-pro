@@ -2103,7 +2103,7 @@ loadSurveys();
             icon: "🍇",
             category: "फळपिक / बागायत",
             markets: "पिंपळगाव बसवंत, लासलगाव, नाशिक, सांगली, तासगाव, पंढरपूर व निर्यात पॅकहाऊस",
-            grading: "एक्सपोर्टसाठी एकसारखा मणी आकार, घडाचा वजन-आकार, देठ हिरवा/मजबूत व अवशेष (Residue) तपासणी; लोकलसाठी गोडी (Brix) व चमक.",
+            grading: "एक्सपोर्टसाठी एकसारखा मणी आकार, घडाचा वजन-आकार, देठ हिरवा/मजबूत व अवशेष तपासणी; लोकलसाठी गोडी व चमक.",
             advice: "काढणीपूर्वी घड व मण्यांची प्रतवारी करा; सकाळच्या थंड वेळी तोडणी केल्यास टिकवणक्षमता व दर चांगला राहतो. अधिकृत APMC/निर्यातदार व्यवस्थेतून विक्रीचे नियोजन करा."
         },
         {
@@ -2121,8 +2121,8 @@ loadSurveys();
             icon: "🧅",
             category: "कंदपिक",
             markets: "लासलगाव, पिंपळगाव बसवंत, उमराणे, चांदवड, मनमाड, पुणे व सोलापूर APMC",
-            grading: "रंग, आकार (मोठा/मध्यम/लहान), मान सुकलेली आणि कुज/डाग नसलेला कांदा.",
-            advice: "कांदा काढणीनंतर व्यवस्थित सुकवून घ्या; साठवणुकीचा (चाळ) कांदा की थेट विक्रीचा कांदा हे प्रतवारी व बाजारातील आवक पाहून ठरवा."
+            grading: "रंग, आकार, मान सुकलेली आणि कुज किंवा डाग नसलेला कांदा.",
+            advice: "कांदा काढणीनंतर व्यवस्थित सुकवून घ्या; साठवणुकीचा कांदा की थेट विक्रीचा कांदा हे प्रतवारी व बाजारातील आवक पाहून ठरवा."
         },
         {
             id: "soybean",
@@ -2130,7 +2130,7 @@ loadSurveys();
             icon: "🫘",
             category: "गळीतधान्य",
             markets: "लातूर, अकोला, वाशीम, अमरावती, छत्रपती संभाजीनगर, नांदेड व हिंगोली APMC",
-            grading: "ओलावा (Moisture) सुरक्षित मर्यादेत, स्वच्छ चाळलेला, काळे/डाग पडलेले व फुटलेले दाणे कमी असलेला माल.",
+            grading: "ओलावा सुरक्षित मर्यादेत, स्वच्छ चाळलेला, काळे किंवा डाग पडलेले दाणे कमी असलेला माल.",
             advice: "मळणी व सुकवणी नीट करून ओलावा तपासा; लिलावापूर्वी जवळच्या APMC मधील ताज्या आवक व दरांचा आढावा घ्या."
         },
         {
@@ -2148,7 +2148,7 @@ loadSurveys();
             icon: "🟡",
             category: "कडधान्य",
             markets: "लातूर, अकोला, जळगाव, अमरावती, बीड, अहिल्यानगर व जवळची APMC",
-            grading: "एकसारखा दाणा, किड/भुंगा नसलेला, स्वच्छ व योग्य प्रमाणात वाळवलेला हरभरा.",
+            grading: "एकसारखा दाणा, कीड किंवा भुंगा नसलेला, स्वच्छ व योग्य प्रमाणात वाळवलेला हरभरा.",
             advice: "साठवणुकीत कीड लागू नये याची काळजी घ्या; बाजारपेठेतील मागणी व आवक पाहून टप्प्याटप्प्याने विक्रीचा विचार करा."
         },
         {
@@ -2157,7 +2157,7 @@ loadSurveys();
             icon: "🌾",
             category: "कडधान्य",
             markets: "लातूर, अकोला, वाशीम, अमरावती, धाराशिव, बुलढाणा APMC",
-            grading: "पूर्ण भरलेले दाणे, कमी ओलावा, कचरा/माती विरहित व डाग नसलेला माल.",
+            grading: "पूर्ण भरलेले दाणे, कमी ओलावा, कचरा किंवा माती विरहित व डाग नसलेला माल.",
             advice: "दाणे चांगले वाळवून पोती व्यवस्थित बंद करा; जवळच्या मोठ्या मार्केटमधील लिलाव व दर तपासा."
         },
         {
@@ -2166,8 +2166,8 @@ loadSurveys();
             icon: "🌽",
             category: "तृणधान्य",
             markets: "जळगाव, धुळे, छत्रपती संभाजीनगर, सांगली, कोल्हापूर व जवळची APMC",
-            grading: "कमी ओलावा, बुरशी/काळा डाग नसलेले व भरलेले दाणे.",
-            advice: "मका व्यवस्थित वाळवल्याशिवाय साठवू नका (बुरशीचा धोका असतो); पोल्ट्री/स्टार्च/मंडी मागणीचा आढावा घेऊन विक्री करा."
+            grading: "कमी ओलावा, बुरशी किंवा काळा डाग नसलेले व भरलेले दाणे.",
+            advice: "मका व्यवस्थित वाळवल्याशिवाय साठवू नका; पोल्ट्री, स्टार्च किंवा मंडी मागणीचा आढावा घेऊन विक्री करा."
         },
         {
             id: "sugarcane",
@@ -2175,7 +2175,7 @@ loadSurveys();
             icon: "🎋",
             category: "बारमाही / नगदी पीक",
             markets: "कोल्हापूर, सांगली, सातारा, पुणे, अहिल्यानगर, सोलापूर व नोंदणीकृत कारखाने",
-            grading: "पक्व कांड्या, साखर उतारा (Recovery), स्वच्छ तोडणी (पाने/वाळा कमी) व वेळेवर गाळप नोंद.",
+            grading: "पक्व कांड्या, साखर उतारा, स्वच्छ तोडणी व वेळेवर गाळप नोंद.",
             advice: "ऊस तोडणीची नोंद व गट नियोजन अद्ययावत ठेवा; साखर उतारा व वाहतुकीचे अंतर लक्षात घेऊन नियोजन करा."
         },
         {
@@ -2184,8 +2184,8 @@ loadSurveys();
             icon: "🍎",
             category: "फळपिक",
             markets: "सांगोला, सोलापूर, पंढरपूर, अहिल्यानगर, नाशिक व निर्यात/होलसेल मार्केट",
-            grading: "आकर्षक लाल रंग, दाण्यांचा रंग व गोडी, फळांचा एकसारखा आकार, तेलकट/डाग किंवा क्रॅकिंग नसलेली फळे.",
-            advice: "तेलकट डाग (Telya) व फळे फुटणे टाळून प्रतवारीप्रमाणे क्रेट/बॉक्स पॅकिंग करा; मोठ्या मार्केट/निर्यात प्रवाहाचा अभ्यास करा."
+            grading: "आकर्षक लाल रंग, दाण्यांचा रंग व गोडी, फळांचा एकसारखा आकार, तेलकट डाग किंवा क्रॅकिंग नसलेली फळे.",
+            advice: "तेलकट डाग व फळे फुटणे टाळून प्रतवारीप्रमाणे क्रेट किंवा बॉक्स पॅकिंग करा; मोठ्या मार्केटचा अभ्यास करा."
         },
         {
             id: "citrus",
@@ -2202,7 +2202,7 @@ loadSurveys();
             icon: "🍌",
             category: "फळपिक",
             markets: "जळगाव (रावेर/यावल), सोलापूर, नांदेड, हिंगोली व प्रमुख होलसेल मंड्या",
-            grading: "फण्यांचा आकार, बोटांची लांबी/जाडी, देठ मजबुती व तापमान/रायपनिंग नियोजन.",
+            grading: "फण्यांचा आकार, बोटांची लांबी व जाडी, देठ मजबुती व पिकवण्याचे नियोजन.",
             advice: "वाहतुकीदरम्यान खरचटणे व जास्त पिकणे टाळण्यासाठी पॅकिंग आणि वाहतूक वेळ अचूक ठेवा."
         },
         {
@@ -2211,10 +2211,34 @@ loadSurveys();
             icon: "🍋",
             category: "फळपिक / बागायत",
             markets: "सोलापूर, पुणे, नाशिक, अकोला व जवळची APMC",
-            grading: "निरोगी साल, रसाचे प्रमाण, एकसारखा आकार आणि गोणपाट/क्रेट पॅकिंग.",
+            grading: "निरोगी साल, रसाचे प्रमाण, एकसारखा आकार आणि गोणपाट किंवा क्रेट पॅकिंग.",
             advice: "उन्हाळ्यात मागणी वाढते; ताजी तोडणी आणि प्रतवारी करून जवळच्या बाजारातील दर तपासा."
         }
     ];
+
+    function stopMarathiSpeech() {
+        try {
+            if ("speechSynthesis" in window) {
+                window.speechSynthesis.cancel();
+            }
+        } catch (e) {}
+    }
+
+    function speakMarathi(text) {
+        if (!text) return;
+        try {
+            if (!("speechSynthesis" in window)) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(text);
+            utter.lang = "mr-IN";
+            utter.rate = 0.96;
+            utter.pitch = 1.04;
+            const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+            const mrVoice = voices.find((v) => /mr|marathi|hi|india/i.test(`${v.lang} ${v.name}`));
+            if (mrVoice) utter.voice = mrVoice;
+            window.speechSynthesis.speak(utter);
+        } catch (e) {}
+    }
 
     function readJson(key, fallback) {
         try {
@@ -2268,7 +2292,7 @@ loadSurveys();
             icon: "🌱",
             category: "महाराष्ट्र पीक",
             markets: `${getCurrentLocation()} जवळील कृषी उत्पन्न बाजार समिती (APMC)`,
-            grading: "पिकाचा प्रकार, ओलावा/ताजेपणा, स्वच्छता व प्रतवारीनुसार बाजारभाव ठरतो.",
+            grading: "पिकाचा प्रकार, ओलावा व ताजेपणा, स्वच्छता आणि प्रतवारीनुसार बाजारभाव ठरतो.",
             advice: "जवळच्या APMC मार्केटमधील ताज्या आवक व खरेदीदारांच्या मागणीनुसार विक्रीचे नियोजन करा."
         };
     }
@@ -2330,11 +2354,28 @@ loadSurveys();
                 </button>
             </div>
 
-            <div style="border-top:1px solid #1e293b;padding-top:12px;">
+            <div style="border-top:1px solid #1e293b;padding-top:12px;margin-bottom:14px;">
                 <div style="font-size:13px;font-weight:800;color:#fbbf24;margin-bottom:8px;">
                     🌾 महाराष्ट्रातील सर्व प्रमुख पिकांची मार्केट व विक्री मार्गदर्शिका (एकत्रित यादी)
                 </div>
                 <div id="kmAllCropsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;max-height:340px;overflow-y:auto;padding-right:4px;"></div>
+            </div>
+
+            <div id="kmBottomSpeakerBar"
+                style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;background:#0b1220;border:1px solid rgba(52,211,153,0.4);">
+                <div style="font-size:12px;color:#cbd5e1;">
+                    <b>🔊 आवाज मदत:</b> वाचता येत नसल्यास खालचा स्पीकर दाबून माहिती ऐका.
+                </div>
+                <div style="display:flex;gap:8px;align-items:center;">
+                    <button type="button" id="kmBottomSpeakerBtn" title="माहिती ऐका"
+                        style="padding:7px 13px;border-radius:999px;border:1px solid #34d399;background:rgba(16,185,129,0.22);color:#a7f3d0;font-weight:800;cursor:pointer;font-size:12px;">
+                        🔊 ऐका
+                    </button>
+                    <button type="button" id="kmStopSpeakerBtn" title="थांबवा"
+                        style="padding:7px 11px;border-radius:999px;border:1px solid #475569;background:#1e293b;color:#f8fafc;font-weight:700;cursor:pointer;font-size:12px;">
+                        ⏹
+                    </button>
+                </div>
             </div>
         `;
 
@@ -2346,6 +2387,7 @@ loadSurveys();
         }
 
         document.getElementById("kmHubCloseBtn").addEventListener("click", () => {
+            stopMarathiSpeech();
             hub.style.display = "none";
         });
 
@@ -2362,9 +2404,10 @@ loadSurveys();
         });
 
         document.getElementById("kmAskDetailedMarketBtn").addEventListener("click", () => {
+            stopMarathiSpeech();
             const cropObj = getActiveCropObj();
             const loc = getCurrentLocation();
-            const promptText = `${cropObj.name} या पिकासाठी ${loc} व महाराष्ट्रातील प्रमुख बाजार समित्यांमध्ये कसे विकावे, प्रतवारी कशी करावी, जवळचे योग्य मार्केट कोणते, नवीन/अधिकृत व्यापाऱ्यांशी कसा संपर्क साधावा आणि विक्रीचे संपूर्ण नियोजन कसे असावे याचे सविस्तर मार्गदर्शन द्या.`;
+            const promptText = `${cropObj.name} या पिकासाठी ${loc} व महाराष्ट्रातील प्रमुख बाजार समित्यांमध्ये कसे विकावे, प्रतवारी कशी करावी, जवळचे योग्य मार्केट कोणते, नवीन किंवा अधिकृत व्यापाऱ्यांशी कसा संपर्क साधावा आणि विक्रीचे संपूर्ण नियोजन कसे असावे याचे सविस्तर मार्गदर्शन द्या.`;
             const inputBox = document.querySelector("textarea, input[type='text']:not(#kmHubSearchInput)");
             if (inputBox) {
                 inputBox.value = promptText;
@@ -2374,6 +2417,16 @@ loadSurveys();
             hub.style.display = "none";
             if (inputBox) inputBox.scrollIntoView({ behavior: "smooth", block: "center" });
         });
+
+        document.getElementById("kmBottomSpeakerBtn").addEventListener("click", () => {
+            const active = getActiveCropObj();
+            const loc = getCurrentLocation();
+            speakMarathi(
+                `${active.name} साठी माहिती. ठिकाण: ${loc}. प्रमुख बाजार: ${active.markets}. प्रतवारी: ${active.grading}. सल्ला: ${active.advice}`
+            );
+        });
+
+        document.getElementById("kmStopSpeakerBtn").addEventListener("click", stopMarathiSpeech);
 
         renderMarketHub();
     }
@@ -2415,7 +2468,13 @@ loadSurveys();
         detail.innerHTML = `
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
                 <div style="font-size:16px;font-weight:800;color:#a7f3d0;">${active.icon} ${active.name}</div>
-                <span style="font-size:11px;padding:3px 9px;border-radius:999px;background:#064e3b;color:#6ee7b7;font-weight:700;">${active.category}</span>
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <span style="font-size:11px;padding:3px 9px;border-radius:999px;background:#064e3b;color:#6ee7b7;font-weight:700;">${active.category}</span>
+                    <button type="button" id="kmDetailSpeakBtn" title="ऐका"
+                        style="padding:4px 9px;border-radius:999px;border:1px solid #34d399;background:rgba(16,185,129,0.2);color:#a7f3d0;font-size:11px;font-weight:700;cursor:pointer;">
+                        🔊
+                    </button>
+                </div>
             </div>
             <div style="font-size:12px;line-height:1.55;color:#e2e8f0;margin-bottom:6px;">
                 <b>📍 प्रमुख बाजार व खरेदी केंद्रे:</b> ${active.markets} (तुमचे लोकेशन: ${loc})
@@ -2431,6 +2490,13 @@ loadSurveys();
             </div>
         `;
 
+        const dSpeak = document.getElementById("kmDetailSpeakBtn");
+        if (dSpeak) {
+            dSpeak.addEventListener("click", () => {
+                speakMarathi(`${active.name}. प्रमुख बाजार: ${active.markets}. प्रतवारी: ${active.grading}. सल्ला: ${active.advice}`);
+            });
+        }
+
         const q = (st.searchQuery || "").trim().toLowerCase();
         const filtered = q
             ? MAHARASHTRA_CROPS.filter((c) =>
@@ -2443,12 +2509,29 @@ loadSurveys();
         allGrid.innerHTML = (filtered.length ? filtered : MAHARASHTRA_CROPS).map((c) => `
             <div data-card-crop="${c.name}"
                 style="padding:11px;border-radius:12px;background:#0b1220;border:1px solid ${c.name === active.name ? "#34d399" : "#1e293b"};cursor:pointer;">
-                <div style="font-weight:800;font-size:13px;color:#f8fafc;margin-bottom:4px;">${c.icon} ${c.name}</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                    <div style="font-weight:800;font-size:13px;color:#f8fafc;">${c.icon} ${c.name}</div>
+                    <button type="button" data-speak-crop="${c.name}" title="ऐका"
+                        style="padding:2px 7px;border-radius:999px;border:1px solid #334155;background:#1e293b;color:#a7f3d0;font-size:11px;cursor:pointer;">
+                        🔊
+                    </button>
+                </div>
                 <div style="font-size:11px;color:#6ee7b7;margin-bottom:4px;">${c.category}</div>
                 <div style="font-size:11px;color:#cbd5e1;line-height:1.4;margin-bottom:5px;"><b>मार्केट:</b> ${c.markets}</div>
                 <div style="font-size:11px;color:#94a3b8;line-height:1.35;"><b>प्रतवारी:</b> ${c.grading}</div>
             </div>
         `).join("");
+
+        allGrid.querySelectorAll("[data-speak-crop]").forEach((spkBtn) => {
+            spkBtn.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                const cName = spkBtn.getAttribute("data-speak-crop");
+                const obj = MAHARASHTRA_CROPS.find((x) => x.name === cName);
+                if (obj) {
+                    speakMarathi(`${obj.name}. प्रमुख बाजार: ${obj.markets}. सल्ला: ${obj.advice}`);
+                }
+            });
+        });
 
         allGrid.querySelectorAll("[data-card-crop]").forEach((cardEl) => {
             cardEl.addEventListener("click", () => {
@@ -2472,12 +2555,7 @@ loadSurveys();
         let parent = target.parentElement;
         for (let i = 0; i < 4 && parent; i++) {
             const style = window.getComputedStyle(parent);
-            if (style.display === "grid" || style.display === "flex" || parent.children.length >= 2) {
-                if (parent.children.length >= 2 && parent.parentElement && parent.parentElement.children.length >= 2) {
-                    // ग्रिड कंटेनर
-                }
-                if (style.display === "grid" || style.display === "flex") return parent;
-            }
+            if (style.display === "grid" || style.display === "flex") return parent;
             parent = parent.parentElement;
         }
         return target.parentElement ? target.parentElement.parentElement : null;
@@ -2514,6 +2592,7 @@ loadSurveys();
             const hub = document.getElementById("kisanMarketHubSection");
             const willOpen = hub.style.display !== "block";
             hub.style.display = willOpen ? "block" : "none";
+            if (!willOpen) stopMarathiSpeech();
             if (willOpen) {
                 const activeCrop = getCurrentCrop();
                 const st = readJson(MARKET_STATE_KEY, {});
