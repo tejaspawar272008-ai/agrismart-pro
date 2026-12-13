@@ -2096,7 +2096,6 @@ loadSurveys();
     const MARKET_KEY = "kisan_sathi_market_tab_v1";
     const CONTEXT_KEY = "kisan_sathi_farm_context_v1";
 
-    // येथे तुम्ही खात्री केलेले अधिकृत/सार्वजनिक मार्केट किंवा खरेदीदार मार्गदर्शक हवे असल्यास जोडू शकता
     const PUBLIC_MARKET_CHANNELS = [
         {
             crop: "द्राक्ष",
@@ -2165,13 +2164,16 @@ loadSurveys();
         panel.id = "kisanMarketHubPanel";
         panel.style.cssText = [
             "display:none",
-            "margin:14px 0",
+            "margin:14px auto",
+            "max-width:960px",
             "padding:16px",
             "border-radius:16px",
-            "background:rgba(15, 23, 42, 0.94)",
-            "border:1px solid rgba(52, 211, 153, 0.5)",
+            "background:rgba(15, 23, 42, 0.97)",
+            "border:1px solid rgba(52, 211, 153, 0.65)",
             "color:#f8fafc",
-            "box-shadow:0 12px 30px rgba(0,0,0,0.35)"
+            "box-shadow:0 12px 30px rgba(0,0,0,0.45)",
+            "position:relative",
+            "z-index:50"
         ].join(";");
 
         panel.innerHTML = `
@@ -2266,25 +2268,22 @@ loadSurveys();
     function addHomeMarketButton() {
         if (document.getElementById("kisanHomeMarketBtn")) return;
 
-        const candidates = Array.from(document.querySelectorAll("button, a, div"));
-        const targetSibling = candidates.find((el) => {
-            const txt = (el.innerText || "").trim();
-            return el.children.length <= 3 && txt.length > 0 && txt.length < 28 && /जमीन मोजणी|हवामान|नोंद/i.test(txt);
-        });
+        const wrap = document.createElement("div");
+        wrap.id = "kisanHomeMarketWrap";
+        wrap.style.cssText = "display:flex;justify-content:flex-end;max-width:960px;margin:8px auto 2px;padding:0 8px;position:relative;z-index:40;";
 
         const btn = document.createElement("button");
         btn.id = "kisanHomeMarketBtn";
         btn.type = "button";
         btn.textContent = "📊 बाजार भाव";
         btn.style.cssText = [
-            "padding:9px 14px",
+            "padding:9px 15px",
             "border-radius:12px",
             "border:1px solid #34d399",
-            "background:rgba(16,185,129,0.16)",
+            "background:rgba(16,185,129,0.22)",
             "color:#a7f3d0",
             "font-weight:800",
             "cursor:pointer",
-            "margin:6px",
             "font-size:13px"
         ].join(";");
 
@@ -2303,13 +2302,17 @@ loadSurveys();
                     writeJson(MARKET_KEY, st);
                 }
                 renderMarketView();
+                panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
             }
         });
 
-        if (targetSibling && targetSibling.parentElement) {
-            targetSibling.insertAdjacentElement("afterend", btn);
+        wrap.appendChild(btn);
+
+        const anchor = document.getElementById("kisanLandMemoryPanel");
+        if (anchor && anchor.parentElement) {
+            anchor.insertAdjacentElement("beforebegin", wrap);
         } else {
-            document.body.prepend(btn);
+            document.body.prepend(wrap);
         }
     }
 
@@ -2343,6 +2346,7 @@ loadSurveys();
     } else {
         bootMarketFeature();
     }
+    setTimeout(bootMarketFeature, 400);
 })();
 </script>
 </body>
