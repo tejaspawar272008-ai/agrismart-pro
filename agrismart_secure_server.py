@@ -1189,13 +1189,81 @@ function togglePhonePreview() {
     }
 }
 
-function speakMarathi(text) {
-    const cleanText = (text || "").replace(/[*#`_~]/g, "").trim();
-    if (!cleanText || !("speechSynthesis" in window)) return;
+function ensureSweetVoiceVisualizer() {
+    let box = document.getElementById("kisanSweetVoiceBar");
+    if (box) return box;
 
-    window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(cleanText);
-    const voices = window.speechSynthesis.getVoices() || [];
+    box = document.createElement("div");
+    box.id = "kisanSweetVoiceBar";
+    box.style.cssText = [
+        "display:none",
+        "align-items:flex-end",
+        "justify-content:center",
+        "gap:5px",
+        "height:34px",
+        "margin:10px auto 4px auto",
+        "padding:6px 14px",
+        "border-radius:12px",
+        "background:rgba(16, 185, 129, 0.12)",
+        "border:1px solid rgba(52, 211, 153, 0.35)"
+    ].join(";");
+
+    const colors = ["#34d399", "#6ee7b7", "#a7f3d0", "#fbbf24", "#6ee7b7", "#34d399", "#a7f3d0", "#34d399"];
+    for (let i = 0; i < 8; i++) {
+        const bar = document.createElement("span");
+        bar.className = "kisan-eq-bar";
+        bar.style.cssText = [
+            "display:inline-block",
+            "width:6px",
+            "height:8px",
+            "border-radius:999px",
+            `background:${colors[i % colors.length]}`,
+            "transition:height 0.14s ease"
+        ].join(";");
+        box.appendChild(bar);
+    }
+
+    const listenBtn = document.querySelector("button[onclick*='speak'], #speakBtn, .speak-btn");
+    if (listenBtn && listenBtn.parentElement) {
+        listenBtn.parentElement.insertAdjacentElement("afterend", box);
+    } else {
+        document.body.appendChild(box);
+    }
+    return box;
+}
+
+function setSweetVisualizerActive(active, pitchVal = 1.25) {
+    const box = ensureSweetVoiceVisualizer();
+    if (!box._eqTimer) box._eqTimer = null;
+    if (box._eqTimer) {
+        clearInterval(box._eqTimer);
+        box._eqTimer = null;
+    }
+
+    const bars = box.querySelectorAll(".kisan-eq-bar");
+    if (!active) {
+        bars.forEach((b) => { b.style.height = "7px"; });
+        box.style.display = "none";
+        return;
+    }
+
+    box.style.display = "flex";
+    const boost = Math.max(0.8, Math.min(1.5, (pitchVal - 0.8) * 1.4 + 0.8));
+    box._eqTimer = setInterval(() => {
+        bars.forEach((b, idx) => {
+            const wave = Math.sin(Date.now() / 130 + idx * 0.85) * 0.5 + 0.5;
+            const rand = Math.random() * 0.65 + 0.35;
+            const h = Math.max(7, Math.min(28, Math.round((7 + wave * 18 * rand) * boost)));
+            b.style.height = `${h}px`;
+        });
+    }, 130);
+}
+
+function pickSweetMarathiVoice() {
+    const synth = window.speechSynthesis;
+    if (!synth) return null;
+    const voices = synth.getVoices() || [];
+    if (!voices.length) return null;
 
     const sweetHints = [
         "female", "woman", "girl", "zira", "heera", "lekha", "swara",
@@ -1228,20 +1296,80 @@ function speakMarathi(text) {
         }
     }
 
-    if (bestVoice) {
-        utter.voice = bestVoice;
-        utter.lang = bestVoice.lang || "mr-IN";
-    } else {
-        utter.lang = "mr-IN";
-    }
-
-    utter.pitch = 1.25;
-    utter.rate = 0.96;
-    utter.volume = 1.0;
-
-    window.speechSynthesis.speak(utter);
+    return bestVoice || voices[0];
 }
 
+function speakMarathi(text) {
+    const cleanText = (text || "").replace(/[*#`_~]/g, "").trim();
+    if (!cleanText || !("speechSynthesis" in window)) return;
+
+    window.speechSynthesis.cancel();
+    setSweetVisualizerActive(false);
+
+    const chunks = cleanText.match(/[^।.!?…]+(?:[।.!?…]+|$)/g) || [cleanText];
+    const chosenVoice = pickSweetMarathiVoice();
+    let idx = 0;
+
+    function speakNextChunk() {
+        if (idx >= chunks.length) {
+            setSweetVisualizerActive(false);
+            return;
+        }
+
+        const part = chunks[idx].trim();
+        idx += 1;
+        if (!part) {
+            speakNextChunk();
+            return;
+        }
+
+        const utter = new SpeechSynthesisUtterance(part);
+        if (chosenVoice) {
+            utter.voice = chosenVoice;
+            utter.lang = chosenVoice.lang || "mr-IN";
+        } else {
+            utter.lang = "mr-IN";
+        }
+
+        let pitch = 1.24;
+        let rate = 0.96;
+        if (part.endsWith("?")) {
+            pitch = 1.34;
+            rate = 0.98;
+        } else if (part.endsWith("!")) {
+            pitch = 1.30;
+            rate = 1.00;
+        } else if (part.length < 35) {
+            pitch = 1.28;
+            rate = 0.95;
+        }
+
+        utter.pitch = pitch;
+        utter.rate = rate;
+        utter.volume = 1.0;
+
+        utter.onstart = () => setSweetVisualizerActive(true, pitch);
+        utter.onend = () => {
+            if (idx >= chunks.length) {
+                setSweetVisualizerActive(false);
+            } else {
+                speakNextChunk();
+            }
+        };
+        utter.onerror = () => setSweetVisualizerActive(false);
+
+        window.speechSynthesis.speak(utter);
+    }
+
+    speakNextChunk();
+}
+
+if ("speechSynthesis" in window) {
+    window.speechSynthesis.getVoices();
+    window.speechSynthesis.onvoiceschanged = () => {
+        pickSweetMarathiVoice();
+    };
+}
 function speakElementText(id) {
     const el = document.getElementById(id);
     if (!el) return;
