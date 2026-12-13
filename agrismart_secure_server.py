@@ -2093,24 +2093,126 @@ loadSurveys();
     }
 })();
 (function initGrapeAndCropMasterIntelligence() {
-    const MARKET_KEY = "kisan_sathi_market_tab_v1";
+    const MARKET_STATE_KEY = "kisan_sathi_market_hub_state_v1";
     const CONTEXT_KEY = "kisan_sathi_farm_context_v1";
 
-    const PUBLIC_MARKET_CHANNELS = [
+    const MAHARASHTRA_CROPS = [
         {
-            crop: "द्राक्ष",
-            title: "द्राक्ष खरेदी व मार्केट संपर्क मार्ग",
-            details: "नाशिक/पिंपळगाव/लासलगाव परिसरातील अधिकृत APMC बाजार समिती, द्राक्ष उत्पादक/निर्यातदार संघटना व नोंदणीकृत कमिशन एजंट कार्यालयामार्फत थेट संपर्क साधा."
+            id: "grapes",
+            name: "द्राक्ष (Grapes)",
+            icon: "🍇",
+            category: "फळपिक / बागायत",
+            markets: "पिंपळगाव बसवंत, लासलगाव, नाशिक, सांगली, तासगाव, पंढरपूर व निर्यात पॅकहाऊस",
+            grading: "एक्सपोर्टसाठी एकसारखा मणी आकार, घडाचा वजन-आकार, देठ हिरवा/मजबूत व अवशेष (Residue) तपासणी; लोकलसाठी गोडी (Brix) व चमक.",
+            advice: "काढणीपूर्वी घड व मण्यांची प्रतवारी करा; सकाळच्या थंड वेळी तोडणी केल्यास टिकवणक्षमता व दर चांगला राहतो. अधिकृत APMC/निर्यातदार व्यवस्थेतून विक्रीचे नियोजन करा."
         },
         {
-            crop: "टोमॅटो",
-            title: "टोमॅटो होलसेल व मार्केट संपर्क मार्ग",
-            details: "जवळची कृषी उत्पन्न बाजार समिती (APMC) लिलाव केंद्र, अधिकृत भाजीपाला आडत/व्यापारी संघटना व क्रेट खरेदी केंद्राशी संपर्क करून ताजे दर तपासा."
+            id: "tomato",
+            name: "टोमॅटो (Tomato)",
+            icon: "🍅",
+            category: "भाजीपाला",
+            markets: "नारायणगाव, जुन्नर, पुणे, नाशिक, कोल्हापूर, नागपूर व जवळची APMC",
+            grading: "लांबच्या बाजारासाठी हिरवट-लाल कडक फळे; स्थानिक/ताज्या विक्रीसाठी लाल व एकसारख्या आकाराची फळे; क्रेटमध्ये व्यवस्थित पॅकिंग.",
+            advice: "पावसाळा/उन्हाळ्यातील आवक पाहून तोडणीचे नियोजन करा; क्रेटमध्ये दाटीवाटी न करता प्रतवारी केल्यास बाजारभाव सुधारतो."
         },
         {
-            crop: "सर्व पिके",
-            title: "कृषी उत्पन्न बाजार समिती (APMC) व अधिकृत खरेदी मार्ग",
-            details: "तुमच्या तालुक्यातील/जिल्ह्यातील अधिकृत APMC मार्केट ऑफिस, e-NAM / अधिकृत खरेदी केंद्र व नोंदणीकृत व्यापाऱ्यांमार्फत व्यवहार करणे सुरक्षित असते."
+            id: "onion",
+            name: "कांदा (Onion)",
+            icon: "🧅",
+            category: "कंदपिक",
+            markets: "लासलगाव, पिंपळगाव बसवंत, उमराणे, चांदवड, मनमाड, पुणे व सोलापूर APMC",
+            grading: "रंग, आकार (मोठा/मध्यम/लहान), मान सुकलेली आणि कुज/डाग नसलेला कांदा.",
+            advice: "कांदा काढणीनंतर व्यवस्थित सुकवून घ्या; साठवणुकीचा (चाळ) कांदा की थेट विक्रीचा कांदा हे प्रतवारी व बाजारातील आवक पाहून ठरवा."
+        },
+        {
+            id: "soybean",
+            name: "सोयाबीन (Soybean)",
+            icon: "🫘",
+            category: "गळीतधान्य",
+            markets: "लातूर, अकोला, वाशीम, अमरावती, छत्रपती संभाजीनगर, नांदेड व हिंगोली APMC",
+            grading: "ओलावा (Moisture) सुरक्षित मर्यादेत, स्वच्छ चाळलेला, काळे/डाग पडलेले व फुटलेले दाणे कमी असलेला माल.",
+            advice: "मळणी व सुकवणी नीट करून ओलावा तपासा; लिलावापूर्वी जवळच्या APMC मधील ताज्या आवक व दरांचा आढावा घ्या."
+        },
+        {
+            id: "cotton",
+            name: "कापूस (Cotton)",
+            icon: "☁️",
+            category: "रोकड पीक",
+            markets: "अकोला, यवतमाळ, जळगाव, धुळे, परभणी, जालना, वर्धा व अधिकृत खरेदी केंद्रे",
+            grading: "पांढराशुभ्र, कोरडा, पालापाचोळा व ओलावा नसलेला कापूस; वेचणी करताना वेगवेगळ्या दर्जाचा कापूस मिसळू नये.",
+            advice: "पहिल्या व पुढील वेचणीचा कापूस स्वच्छ व कोरडा ठेवा; APMC लिलाव किंवा अधिकृत खरेदी व्यवस्थेद्वारे वजनाची खात्री करून विक्री करा."
+        },
+        {
+            id: "gram",
+            name: "हरभरा (Chana / Gram)",
+            icon: "🟡",
+            category: "कडधान्य",
+            markets: "लातूर, अकोला, जळगाव, अमरावती, बीड, अहिल्यानगर व जवळची APMC",
+            grading: "एकसारखा दाणा, किड/भुंगा नसलेला, स्वच्छ व योग्य प्रमाणात वाळवलेला हरभरा.",
+            advice: "साठवणुकीत कीड लागू नये याची काळजी घ्या; बाजारपेठेतील मागणी व आवक पाहून टप्प्याटप्प्याने विक्रीचा विचार करा."
+        },
+        {
+            id: "pigeonpea",
+            name: "तूर (Tur / Pigeon Pea)",
+            icon: "🌾",
+            category: "कडधान्य",
+            markets: "लातूर, अकोला, वाशीम, अमरावती, धाराशिव, बुलढाणा APMC",
+            grading: "पूर्ण भरलेले दाणे, कमी ओलावा, कचरा/माती विरहित व डाग नसलेला माल.",
+            advice: "दाणे चांगले वाळवून पोती व्यवस्थित बंद करा; जवळच्या मोठ्या मार्केटमधील लिलाव व दर तपासा."
+        },
+        {
+            id: "maize",
+            name: "मका (Maize)",
+            icon: "🌽",
+            category: "तृणधान्य",
+            markets: "जळगाव, धुळे, छत्रपती संभाजीनगर, सांगली, कोल्हापूर व जवळची APMC",
+            grading: "कमी ओलावा, बुरशी/काळा डाग नसलेले व भरलेले दाणे.",
+            advice: "मका व्यवस्थित वाळवल्याशिवाय साठवू नका (बुरशीचा धोका असतो); पोल्ट्री/स्टार्च/मंडी मागणीचा आढावा घेऊन विक्री करा."
+        },
+        {
+            id: "sugarcane",
+            name: "ऊस (Sugarcane)",
+            icon: "🎋",
+            category: "बारमाही / नगदी पीक",
+            markets: "कोल्हापूर, सांगली, सातारा, पुणे, अहिल्यानगर, सोलापूर व नोंदणीकृत कारखाने",
+            grading: "पक्व कांड्या, साखर उतारा (Recovery), स्वच्छ तोडणी (पाने/वाळा कमी) व वेळेवर गाळप नोंद.",
+            advice: "ऊस तोडणीची नोंद व गट नियोजन अद्ययावत ठेवा; साखर उतारा व वाहतुकीचे अंतर लक्षात घेऊन नियोजन करा."
+        },
+        {
+            id: "pomegranate",
+            name: "डाळिंब (Pomegranate)",
+            icon: "🍎",
+            category: "फळपिक",
+            markets: "सांगोला, सोलापूर, पंढरपूर, अहिल्यानगर, नाशिक व निर्यात/होलसेल मार्केट",
+            grading: "आकर्षक लाल रंग, दाण्यांचा रंग व गोडी, फळांचा एकसारखा आकार, तेलकट/डाग किंवा क्रॅकिंग नसलेली फळे.",
+            advice: "तेलकट डाग (Telya) व फळे फुटणे टाळून प्रतवारीप्रमाणे क्रेट/बॉक्स पॅकिंग करा; मोठ्या मार्केट/निर्यात प्रवाहाचा अभ्यास करा."
+        },
+        {
+            id: "citrus",
+            name: "संत्रा / मोसंबी (Orange & Sweet Lime)",
+            icon: "🍊",
+            category: "फळपिक",
+            markets: "नागपूर, अमरावती (संत्रा); छत्रपती संभाजीनगर, जालना, अहिल्यानगर (मोसंबी)",
+            grading: "आकार, रसाचे प्रमाण, सालीचा रंग व ताजेपणा यानुसार प्रतवारी.",
+            advice: "बागेतील फळांची पक्वता आणि बाजारातील हंगामी मागणी तपासून तोडणी व विक्रीचे नियोजन करा."
+        },
+        {
+            id: "banana",
+            name: "केळी (Banana)",
+            icon: "🍌",
+            category: "फळपिक",
+            markets: "जळगाव (रावेर/यावल), सोलापूर, नांदेड, हिंगोली व प्रमुख होलसेल मंड्या",
+            grading: "फण्यांचा आकार, बोटांची लांबी/जाडी, देठ मजबुती व तापमान/रायपनिंग नियोजन.",
+            advice: "वाहतुकीदरम्यान खरचटणे व जास्त पिकणे टाळण्यासाठी पॅकिंग आणि वाहतूक वेळ अचूक ठेवा."
+        },
+        {
+            id: "lemon",
+            name: "लिंबू (Lemon)",
+            icon: "🍋",
+            category: "फळपिक / बागायत",
+            markets: "सोलापूर, पुणे, नाशिक, अकोला व जवळची APMC",
+            grading: "निरोगी साल, रसाचे प्रमाण, एकसारखा आकार आणि गोणपाट/क्रेट पॅकिंग.",
+            advice: "उन्हाळ्यात मागणी वाढते; ताजी तोडणी आणि प्रतवारी करून जवळच्या बाजारातील दर तपासा."
         }
     ];
 
@@ -2149,170 +2251,292 @@ loadSurveys();
             const ctx = readJson(CONTEXT_KEY, {});
             if (ctx.location) return ctx.location;
         } catch (e) {}
-        return "लाइव्ह लोकेशन / जवळचे मार्केट";
+        return "महाराष्ट्र / तुमचे लाइव्ह लोकेशन";
     }
 
-    function getActiveCropQuery() {
-        const st = readJson(MARKET_KEY, {});
-        return (st.searchCrop && st.searchCrop.trim()) || getCurrentCrop();
+    function matchCropObj(queryStr) {
+        const q = (queryStr || "").trim().toLowerCase();
+        if (!q) return null;
+        return MAHARASHTRA_CROPS.find((c) =>
+            c.name.toLowerCase().includes(q) ||
+            c.id.toLowerCase().includes(q) ||
+            c.category.toLowerCase().includes(q) ||
+            c.markets.toLowerCase().includes(q)
+        ) || {
+            id: "custom",
+            name: queryStr.trim(),
+            icon: "🌱",
+            category: "महाराष्ट्र पीक",
+            markets: `${getCurrentLocation()} जवळील कृषी उत्पन्न बाजार समिती (APMC)`,
+            grading: "पिकाचा प्रकार, ओलावा/ताजेपणा, स्वच्छता व प्रतवारीनुसार बाजारभाव ठरतो.",
+            advice: "जवळच्या APMC मार्केटमधील ताज्या आवक व खरेदीदारांच्या मागणीनुसार विक्रीचे नियोजन करा."
+        };
     }
 
-    function ensureMarketPanel() {
-        if (document.getElementById("kisanMarketHubPanel")) return;
+    function getActiveCropObj() {
+        const st = readJson(MARKET_STATE_KEY, {});
+        const chosen = (st.selectedCropName && st.selectedCropName.trim()) ||
+                       (st.searchQuery && st.searchQuery.trim()) ||
+                       getCurrentCrop();
+        return matchCropObj(chosen) || MAHARASHTRA_CROPS[0];
+    }
 
-        const panel = document.createElement("section");
-        panel.id = "kisanMarketHubPanel";
-        panel.style.cssText = [
+    function ensureMarketHub() {
+        if (document.getElementById("kisanMarketHubSection")) return;
+
+        const hub = document.createElement("section");
+        hub.id = "kisanMarketHubSection";
+        hub.style.cssText = [
             "display:none",
             "margin:14px auto",
-            "max-width:960px",
-            "padding:16px",
-            "border-radius:16px",
-            "background:rgba(15, 23, 42, 0.97)",
-            "border:1px solid rgba(52, 211, 153, 0.65)",
+            "max-width:980px",
+            "padding:18px",
+            "border-radius:18px",
+            "background:linear-gradient(180deg, rgba(15,23,42,0.98), rgba(2,6,23,0.98))",
+            "border:1px solid rgba(52,211,153,0.55)",
             "color:#f8fafc",
-            "box-shadow:0 12px 30px rgba(0,0,0,0.45)",
+            "box-shadow:0 16px 36px rgba(0,0,0,0.5)",
             "position:relative",
-            "z-index:50"
+            "z-index:60"
         ].join(";");
 
-        panel.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
-                <div style="font-size:16px;font-weight:800;color:#6ee7b7;">📊 बाजार भाव व मार्केट मार्गदर्शन</div>
-                <button type="button" id="kmClosePanelBtn"
-                    style="padding:5px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;cursor:pointer;font-size:12px;">
-                    बंद करा
+        hub.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+                <div>
+                    <div style="font-size:17px;font-weight:800;color:#6ee7b7;">📊 महाराष्ट्र बाजार भाव व मार्केट मार्गदर्शन केंद्र</div>
+                    <div id="kmHubLocSubtitle" style="font-size:12px;color:#94a3b8;margin-top:2px;"></div>
+                </div>
+                <button type="button" id="kmHubCloseBtn"
+                    style="padding:6px 12px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#f1f5f9;cursor:pointer;font-size:12px;font-weight:700;">
+                    ✕ बंद करा
                 </button>
             </div>
 
             <div style="margin-bottom:10px;">
-                <label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:4px;">पीक शोधा (Search Crop)</label>
-                <input id="kmCropSearchInput" type="text" placeholder="उदा. द्राक्ष, टोमॅटो, कांदा, लिंबू..."
-                    style="width:100%;padding:9px 11px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;">
+                <input id="kmHubSearchInput" type="text" placeholder="महाराष्ट्रातील कोणतेही पीक शोधा — उदा. द्राक्ष, टोमॅटो, कांदा, सोयाबीन, कापूस, हरभरा, ऊस, डाळिंब..."
+                    style="width:100%;padding:10px 12px;border-radius:11px;border:1px solid #334155;background:#0b1220;color:#fff;font-size:13px;">
             </div>
 
-            <div id="kmMarketSummaryBox"
-                style="padding:12px;border-radius:12px;background:rgba(16,185,129,0.12);border-left:3px solid #34d399;font-size:13px;line-height:1.55;margin-bottom:12px;">
+            <div id="kmQuickChips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;"></div>
+
+            <div id="kmSelectedCropDetail"
+                style="padding:14px;border-radius:14px;background:rgba(16,185,129,0.10);border:1px solid rgba(52,211,153,0.35);margin-bottom:14px;">
             </div>
 
-            <div id="kmBuyerChannelsBox" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+                <button type="button" id="kmAskDetailedMarketBtn"
+                    style="padding:10px 15px;border-radius:11px;border:none;background:#10b981;color:#022c22;font-weight:800;cursor:pointer;font-size:13px;">
+                    या पिकाचा सविस्तर बाजारभाव, मार्केट व विक्री सल्ला विचारा
+                </button>
+            </div>
 
-            <button type="button" id="kmAskLiveMarketBtn"
-                style="padding:9px 14px;border-radius:10px;border:none;background:#10b981;color:#022c22;font-weight:800;cursor:pointer;font-size:12px;">
-                बाजारभाव, चांगले मार्केट व व्यापारी संपर्क मार्ग विचारा
-            </button>
+            <div style="border-top:1px solid #1e293b;padding-top:12px;">
+                <div style="font-size:13px;font-weight:800;color:#fbbf24;margin-bottom:8px;">
+                    🌾 महाराष्ट्रातील सर्व प्रमुख पिकांची मार्केट व विक्री मार्गदर्शिका (एकत्रित यादी)
+                </div>
+                <div id="kmAllCropsGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;max-height:340px;overflow-y:auto;padding-right:4px;"></div>
+            </div>
         `;
-
-        const anchor = document.getElementById("kisanLandMemoryPanel") || document.body.firstElementChild;
-        if (anchor && anchor.parentElement) {
-            anchor.insertAdjacentElement("afterend", panel);
-        } else {
-            document.body.appendChild(panel);
-        }
-
-        document.getElementById("kmClosePanelBtn").addEventListener("click", () => {
-            panel.style.display = "none";
-        });
-
-        document.getElementById("kmCropSearchInput").addEventListener("input", () => {
-            const val = document.getElementById("kmCropSearchInput").value.trim();
-            const st = readJson(MARKET_KEY, {});
-            st.searchCrop = val;
-            writeJson(MARKET_KEY, st);
-            renderMarketView();
-        });
-
-        document.getElementById("kmAskLiveMarketBtn").addEventListener("click", () => {
-            const crop = getActiveCropQuery() || "निवडलेले पीक";
-            const loc = getCurrentLocation();
-            const q = `${crop} साठी ${loc} जवळील सर्वोत्तम मार्केट कोणते, आजचा संभाव्य बाजारभाव काय आहे, कसे विकावे आणि नवीन/अधिकृत व्यापाऱ्यांशी कसा संपर्क साधावा याचे सविस्तर मार्गदर्शन द्या.`;
-            const mainInput = document.querySelector("textarea, input[type='text']:not(#kmCropSearchInput)");
-            if (mainInput) {
-                mainInput.value = q;
-                mainInput.dispatchEvent(new Event("input", { bubbles: true }));
-                mainInput.focus();
-            }
-            panel.style.display = "none";
-        });
-
-        renderMarketView();
-    }
-
-    function renderMarketView() {
-        const box = document.getElementById("kmMarketSummaryBox");
-        const chBox = document.getElementById("kmBuyerChannelsBox");
-        if (!box || !chBox) return;
-
-        const crop = getActiveCropQuery();
-        const loc = getCurrentLocation();
-
-        box.innerHTML = crop
-            ? `<div><b>🌾 निवडलेले / शोधलेले पीक:</b> ${crop}</div>
-               <div><b>📍 लोकेशन:</b> ${loc}</div>
-               <div style="margin-top:4px;color:#cbd5e1;">पिकाची प्रतवारी, ताज्या मार्केट आवक आणि जवळच्या योग्य बाजाराची माहिती खालील पर्यायातून मिळेल.</div>`
-            : `<div><b>📍 लोकेशन:</b> ${loc}</div>
-               <div style="margin-top:4px;color:#cbd5e1;">वर सर्च बारमध्ये पीक लिहा (उदा. <b>द्राक्ष</b>, <b>टोमॅटो</b>) किंवा आधी पीक निवडा.</div>`;
-
-        const relevant = crop
-            ? PUBLIC_MARKET_CHANNELS.filter((c) => crop.includes(c.crop) || c.crop === "सर्व पिके")
-            : PUBLIC_MARKET_CHANNELS;
-
-        chBox.innerHTML = relevant.map((item) => `
-            <div style="padding:10px 12px;border-radius:10px;background:#020617;border:1px solid #1e293b;font-size:12px;">
-                <div style="font-weight:700;color:#fbbf24;margin-bottom:3px;">${item.title}</div>
-                <div style="color:#e2e8f0;line-height:1.45;">${item.details}</div>
-            </div>
-        `).join("");
-    }
-
-    function addHomeMarketButton() {
-        if (document.getElementById("kisanHomeMarketBtn")) return;
-
-        const wrap = document.createElement("div");
-        wrap.id = "kisanHomeMarketWrap";
-        wrap.style.cssText = "display:flex;justify-content:flex-end;max-width:960px;margin:8px auto 2px;padding:0 8px;position:relative;z-index:40;";
-
-        const btn = document.createElement("button");
-        btn.id = "kisanHomeMarketBtn";
-        btn.type = "button";
-        btn.textContent = "📊 बाजार भाव";
-        btn.style.cssText = [
-            "padding:9px 15px",
-            "border-radius:12px",
-            "border:1px solid #34d399",
-            "background:rgba(16,185,129,0.22)",
-            "color:#a7f3d0",
-            "font-weight:800",
-            "cursor:pointer",
-            "font-size:13px"
-        ].join(";");
-
-        btn.addEventListener("click", () => {
-            ensureMarketPanel();
-            const panel = document.getElementById("kisanMarketHubPanel");
-            const nextOpen = panel.style.display !== "block";
-            panel.style.display = nextOpen ? "block" : "none";
-            if (nextOpen) {
-                const searchEl = document.getElementById("kmCropSearchInput");
-                const active = getCurrentCrop();
-                if (searchEl && active && !searchEl.value) {
-                    searchEl.value = active;
-                    const st = readJson(MARKET_KEY, {});
-                    st.searchCrop = active;
-                    writeJson(MARKET_KEY, st);
-                }
-                renderMarketView();
-                panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
-            }
-        });
-
-        wrap.appendChild(btn);
 
         const anchor = document.getElementById("kisanLandMemoryPanel");
         if (anchor && anchor.parentElement) {
-            anchor.insertAdjacentElement("beforebegin", wrap);
+            anchor.insertAdjacentElement("beforebegin", hub);
         } else {
-            document.body.prepend(wrap);
+            document.body.appendChild(hub);
+        }
+
+        document.getElementById("kmHubCloseBtn").addEventListener("click", () => {
+            hub.style.display = "none";
+        });
+
+        document.getElementById("kmHubSearchInput").addEventListener("input", (e) => {
+            const val = e.target.value;
+            const st = readJson(MARKET_STATE_KEY, {});
+            st.searchQuery = val;
+            if (val.trim()) {
+                const hit = matchCropObj(val);
+                if (hit) st.selectedCropName = hit.name;
+            }
+            writeJson(MARKET_STATE_KEY, st);
+            renderMarketHub();
+        });
+
+        document.getElementById("kmAskDetailedMarketBtn").addEventListener("click", () => {
+            const cropObj = getActiveCropObj();
+            const loc = getCurrentLocation();
+            const promptText = `${cropObj.name} या पिकासाठी ${loc} व महाराष्ट्रातील प्रमुख बाजार समित्यांमध्ये कसे विकावे, प्रतवारी कशी करावी, जवळचे योग्य मार्केट कोणते, नवीन/अधिकृत व्यापाऱ्यांशी कसा संपर्क साधावा आणि विक्रीचे संपूर्ण नियोजन कसे असावे याचे सविस्तर मार्गदर्शन द्या.`;
+            const inputBox = document.querySelector("textarea, input[type='text']:not(#kmHubSearchInput)");
+            if (inputBox) {
+                inputBox.value = promptText;
+                inputBox.dispatchEvent(new Event("input", { bubbles: true }));
+                inputBox.focus();
+            }
+            hub.style.display = "none";
+            if (inputBox) inputBox.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+
+        renderMarketHub();
+    }
+
+    function renderMarketHub() {
+        const sub = document.getElementById("kmHubLocSubtitle");
+        const chips = document.getElementById("kmQuickChips");
+        const detail = document.getElementById("kmSelectedCropDetail");
+        const allGrid = document.getElementById("kmAllCropsGrid");
+        if (!sub || !chips || !detail || !allGrid) return;
+
+        const loc = getCurrentLocation();
+        const st = readJson(MARKET_STATE_KEY, {});
+        const active = getActiveCropObj();
+
+        sub.textContent = `सध्याचे ठिकाण: ${loc} • निवडलेले पीक: ${getCurrentCrop() || active.name}`;
+
+        chips.innerHTML = MAHARASHTRA_CROPS.map((c) => {
+            const isSel = c.name === active.name;
+            return `<button type="button" data-pick-crop="${c.name}"
+                style="padding:5px 10px;border-radius:999px;border:1px solid ${isSel ? "#34d399" : "#334155"};background:${isSel ? "rgba(16,185,129,0.25)" : "#0f172a"};color:${isSel ? "#a7f3d0" : "#cbd5e1"};font-size:11px;font-weight:700;cursor:pointer;">
+                ${c.icon} ${c.name.split(" ")[0]}
+            </button>`;
+        }).join("");
+
+        chips.querySelectorAll("[data-pick-crop]").forEach((b) => {
+            b.addEventListener("click", () => {
+                const chosenName = b.getAttribute("data-pick-crop");
+                const nextSt = readJson(MARKET_STATE_KEY, {});
+                nextSt.selectedCropName = chosenName;
+                nextSt.searchQuery = chosenName.split(" ")[0];
+                writeJson(MARKET_STATE_KEY, nextSt);
+                const sInput = document.getElementById("kmHubSearchInput");
+                if (sInput) sInput.value = nextSt.searchQuery;
+                renderMarketHub();
+            });
+        });
+
+        detail.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <div style="font-size:16px;font-weight:800;color:#a7f3d0;">${active.icon} ${active.name}</div>
+                <span style="font-size:11px;padding:3px 9px;border-radius:999px;background:#064e3b;color:#6ee7b7;font-weight:700;">${active.category}</span>
+            </div>
+            <div style="font-size:12px;line-height:1.55;color:#e2e8f0;margin-bottom:6px;">
+                <b>📍 प्रमुख बाजार व खरेदी केंद्रे:</b> ${active.markets} (तुमचे लोकेशन: ${loc})
+            </div>
+            <div style="font-size:12px;line-height:1.55;color:#e2e8f0;margin-bottom:6px;">
+                <b>📦 प्रतवारी व पॅकिंग निकष:</b> ${active.grading}
+            </div>
+            <div style="font-size:12px;line-height:1.55;color:#fde68a;">
+                <b>💡 विक्री व मार्केट सल्ला:</b> ${active.advice}
+            </div>
+            <div style="font-size:11px;color:#94a3b8;margin-top:8px;">
+                * प्रत्यक्ष दैनिक लिलाव दर दररोज बदलतात; व्यवहारापूर्वी संबंधित APMC/खरेदी केंद्राशी खात्री करून घ्या.
+            </div>
+        `;
+
+        const q = (st.searchQuery || "").trim().toLowerCase();
+        const filtered = q
+            ? MAHARASHTRA_CROPS.filter((c) =>
+                c.name.toLowerCase().includes(q) ||
+                c.category.toLowerCase().includes(q) ||
+                c.markets.toLowerCase().includes(q)
+            )
+            : MAHARASHTRA_CROPS;
+
+        allGrid.innerHTML = (filtered.length ? filtered : MAHARASHTRA_CROPS).map((c) => `
+            <div data-card-crop="${c.name}"
+                style="padding:11px;border-radius:12px;background:#0b1220;border:1px solid ${c.name === active.name ? "#34d399" : "#1e293b"};cursor:pointer;">
+                <div style="font-weight:800;font-size:13px;color:#f8fafc;margin-bottom:4px;">${c.icon} ${c.name}</div>
+                <div style="font-size:11px;color:#6ee7b7;margin-bottom:4px;">${c.category}</div>
+                <div style="font-size:11px;color:#cbd5e1;line-height:1.4;margin-bottom:5px;"><b>मार्केट:</b> ${c.markets}</div>
+                <div style="font-size:11px;color:#94a3b8;line-height:1.35;"><b>प्रतवारी:</b> ${c.grading}</div>
+            </div>
+        `).join("");
+
+        allGrid.querySelectorAll("[data-card-crop]").forEach((cardEl) => {
+            cardEl.addEventListener("click", () => {
+                const cName = cardEl.getAttribute("data-card-crop");
+                const nextSt = readJson(MARKET_STATE_KEY, {});
+                nextSt.selectedCropName = cName;
+                writeJson(MARKET_STATE_KEY, nextSt);
+                renderMarketHub();
+                detail.scrollIntoView({ behavior: "smooth", block: "nearest" });
+            });
+        });
+    }
+
+    function findDashboardGrid() {
+        const headings = Array.from(document.querySelectorAll("div, h1, h2, h3, h4, span, p, button, a"));
+        const target = headings.find((el) => {
+            const t = (el.innerText || "").trim();
+            return el.children.length <= 2 && t.length > 0 && t.length < 30 && /^(पीक निवडा|माझ्या नोंदी|जमीन मोजणी|हवामान)$/i.test(t);
+        });
+        if (!target) return null;
+        let parent = target.parentElement;
+        for (let i = 0; i < 4 && parent; i++) {
+            const style = window.getComputedStyle(parent);
+            if (style.display === "grid" || style.display === "flex" || parent.children.length >= 2) {
+                if (parent.children.length >= 2 && parent.parentElement && parent.parentElement.children.length >= 2) {
+                    // ग्रिड कंटेनर
+                }
+                if (style.display === "grid" || style.display === "flex") return parent;
+            }
+            parent = parent.parentElement;
+        }
+        return target.parentElement ? target.parentElement.parentElement : null;
+    }
+
+    function addDashboardMarketCard() {
+        if (document.getElementById("kisanMarketDashboardCard")) return;
+
+        const card = document.createElement("div");
+        card.id = "kisanMarketDashboardCard";
+        card.style.cssText = [
+            "cursor:pointer",
+            "padding:18px",
+            "border-radius:16px",
+            "background:rgba(15, 23, 42, 0.92)",
+            "border:1px solid rgba(52, 211, 153, 0.45)",
+            "color:#f8fafc",
+            "display:flex",
+            "flex-direction:column",
+            "gap:6px",
+            "transition:transform 0.15s ease, border-color 0.15s ease"
+        ].join(";");
+
+        card.innerHTML = `
+            <div style="font-size:22px;line-height:1;">📊</div>
+            <div style="font-size:16px;font-weight:800;color:#6ee7b7;">बाजार भाव</div>
+            <div style="font-size:12px;color:#cbd5e1;line-height:1.45;">
+                महाराष्ट्रातील सर्व पिकांची मार्केट, प्रतवारी व विक्री मार्गदर्शिका उघडा
+            </div>
+        `;
+
+        card.addEventListener("click", () => {
+            ensureMarketHub();
+            const hub = document.getElementById("kisanMarketHubSection");
+            const willOpen = hub.style.display !== "block";
+            hub.style.display = willOpen ? "block" : "none";
+            if (willOpen) {
+                const activeCrop = getCurrentCrop();
+                const st = readJson(MARKET_STATE_KEY, {});
+                if (activeCrop && !st.selectedCropName) {
+                    const hit = matchCropObj(activeCrop);
+                    if (hit) st.selectedCropName = hit.name;
+                    writeJson(MARKET_STATE_KEY, st);
+                }
+                renderMarketHub();
+                hub.scrollIntoView({ behavior: "smooth", block: "start" });
+            }
+        });
+
+        const grid = findDashboardGrid();
+        if (grid) {
+            grid.appendChild(card);
+        } else {
+            const anchor = document.getElementById("kisanLandMemoryPanel");
+            if (anchor && anchor.parentElement) {
+                anchor.insertAdjacentElement("beforebegin", card);
+            } else {
+                document.body.prepend(card);
+            }
         }
     }
 
@@ -2321,13 +2545,13 @@ loadSurveys();
         try {
             const url = typeof input === "string" ? input : (input && input.url) || "";
             if (init && init.method && init.method.toUpperCase() === "POST" && typeof init.body === "string" && !/login|auth|token/i.test(url)) {
-                const crop = getActiveCropQuery();
+                const active = getActiveCropObj();
                 const loc = getCurrentLocation();
                 const parsed = JSON.parse(init.body);
                 const key = ["message", "prompt", "question", "text"].find((k) => typeof parsed[k] === "string");
-                if (key && (crop || loc) && !parsed[key].includes("बाजारभाव संदर्भ:")) {
-                    const marketCtx = `बाजारभाव संदर्भ: पीक=${crop || "निवडलेले नाही"} | लोकेशन=${loc}`;
-                    parsed[key] = `${parsed[key]}\n\n[${marketCtx}]`;
+                if (key && active && !parsed[key].includes("बाजारभाव संदर्भ:")) {
+                    const ctxLine = `बाजारभाव संदर्भ: पीक=${active.name} | लोकेशन=${loc} | प्रमुख मार्केट=${active.markets}`;
+                    parsed[key] = `${parsed[key]}\n\n[${ctxLine}]`;
                     init = Object.assign({}, init, { body: JSON.stringify(parsed) });
                 }
             }
@@ -2335,18 +2559,18 @@ loadSurveys();
         return prevFetch.apply(this, arguments);
     };
 
-    function bootMarketFeature() {
-        addHomeMarketButton();
-        ensureMarketPanel();
-        renderMarketView();
+    function bootAllMarketHub() {
+        addDashboardMarketCard();
+        ensureMarketHub();
+        renderMarketHub();
     }
 
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", bootMarketFeature);
+        document.addEventListener("DOMContentLoaded", bootAllMarketHub);
     } else {
-        bootMarketFeature();
+        bootAllMarketHub();
     }
-    setTimeout(bootMarketFeature, 400);
+    setTimeout(bootAllMarketHub, 450);
 })();
 </script>
 </body>
