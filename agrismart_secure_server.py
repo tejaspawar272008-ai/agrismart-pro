@@ -2092,6 +2092,195 @@ loadSurveys();
         bootAll();
     }
 })();
+(function initGrapeAndCropMasterIntelligence() {
+    const MASTER_KEY = "kisan_sathi_crop_master_profile_v1";
+    const LAND_LOG_KEY = "kisan_sathi_land_history_v1";
+
+    function loadMaster() {
+        try {
+            return JSON.parse(localStorage.getItem(MASTER_KEY) || "{}");
+        } catch (e) {
+            return {};
+        }
+    }
+
+    function saveMaster(data) {
+        try {
+            localStorage.setItem(MASTER_KEY, JSON.stringify(data));
+        } catch (e) {}
+    }
+
+    function daysBetween(startDateStr) {
+        if (!startDateStr) return null;
+        const start = new Date(startDateStr);
+        if (isNaN(start.getTime())) return null;
+        const now = new Date();
+        return Math.max(0, Math.floor((now - start) / (1000 * 60 * 60 * 24)));
+    }
+
+    function buildSmartTimelineAdvice(m) {
+        const days = daysBetween(m.pruningDate);
+        const varietyTxt = m.variety ? `व्हरायटी: ${m.variety}` : "व्हरायटी निवडलेली नाही";
+        const marketTxt = m.marketType ? `उद्दिष्ट: ${m.marketType}` : "एक्सपोर्ट/लोकल निवडलेले नाही";
+        const stageTxt = m.stage || "अवस्था नोंदवलेली नाही";
+
+        const notes = [`[${varietyTxt} | ${marketTxt} | अवस्था: ${stageTxt}]`];
+
+        if (days !== null) {
+            notes.push(`छाटणीपासून आज ${days} दिवस पूर्ण झाले आहेत.`);
+            if (days >= 105) {
+                notes.push("काढणीचा टप्पा जवळ आहे — साखर (TSS), रंग आणि बाजारातील दर व व्यापाऱ्यांचे नियोजन तपासा.");
+            } else if (days >= 75) {
+                notes.push("पाणी उतरण्याचा (Veraison) टप्पा सुरू/जवळ आहे — पाण्याचे संतुलन, पोटॅश व्यवस्थापन आणि मणी तडकू नयेत याची काळजी घ्या.");
+            } else if (days >= 35) {
+                notes.push("फुलोरा व मणी सेटिंगचा महत्त्वाचा टप्पा — आर्द्रता, बुरशीजन्य रोग (डाऊनी/भुरी) आणि सूक्ष्म अन्नद्रव्ये यावर विशेष लक्ष ठेवा.");
+            } else {
+                notes.push("सुरुवातीची फुट व काडी परिपक्वतेची अवस्था — घड जिरू नयेत म्हणून पाणी व अन्नद्रव्य नियंत्रण ठेवा.");
+            }
+        }
+
+        if (/export|एक्सपोर्ट/i.test(m.marketType || "")) {
+            notes.push("एक्सपोर्ट नियोजनानुसार औषधांचा रेसिड्यू कालावधी (PHI), मण्याचा एकसारखा आकार व देठ मजबुती काटेकोर पाळा.");
+        } else if (/local|लोकल/i.test(m.marketType || "")) {
+            notes.push("लोकल मार्केटसाठी चमक, गोडी (Brix) आणि जवळच्या बाजारातील ताज्या दरांचा आढावा घ्या.");
+        }
+
+        return notes.join(" ");
+    }
+
+    function renderMasterCard() {
+        if (document.getElementById("kisanGrapeMasterCard")) return;
+
+        const m = loadMaster();
+        const card = document.createElement("div");
+        card.id = "kisanGrapeMasterCard";
+        card.style.cssText = [
+            "margin:12px 0",
+            "padding:14px",
+            "border-radius:14px",
+            "background:rgba(15, 23, 42, 0.88)",
+            "border:1px solid rgba(52, 211, 153, 0.45)",
+            "color:#f8fafc",
+            "font-size:13px"
+        ].join(";");
+
+        card.innerHTML = `
+            <div style="font-weight:800;color:#6ee7b7;font-size:14px;margin-bottom:8px;">
+                🍇 पीक व बागेची संपूर्ण माहिती (व्हरायटी • टप्पा • एक्सपोर्ट/लोकल)
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:8px;">
+                <div>
+                    <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">पिक व व्हरायटी</label>
+                    <input id="kmVariety" type="text" placeholder="उदा. द्राक्ष - थॉम्पसन / सोनाका / शरद" value="${(m.variety || "").replace(/"/g, "&quot;")}"
+                        style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;">
+                </div>
+                <div>
+                    <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">तयारीचा प्रकार (Market)</label>
+                    <select id="kmMarketType"
+                        style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;">
+                        <option value="">प्रकार निवडा</option>
+                        <option value="एक्सपोर्ट (Export)" ${m.marketType === "एक्सपोर्ट (Export)" ? "selected" : ""}>एक्सपोर्ट (Export)</option>
+                        <option value="लोकल मार्केट (Local)" ${m.marketType === "लोकल मार्केट (Local)" ? "selected" : ""}>लोकल मार्केट (Local)</option>
+                        <option value="बेदाणा (Raisin)" ${m.marketType === "बेदाणा (Raisin)" ? "selected" : ""}>बेदाणा (Raisin)</option>
+                        <option value="मिश्र / इतर" ${m.marketType === "मिश्र / इतर" ? "selected" : ""}>मिश्र / इतर</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">छाटणी / लागवड तारीख</label>
+                    <input id="kmPruningDate" type="date" value="${m.pruningDate || ""}"
+                        style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;">
+                </div>
+                <div>
+                    <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">सध्याची अवस्था (Stage)</label>
+                    <select id="kmStage"
+                        style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;">
+                        <option value="">अवस्था निवडा</option>
+                        <option value="फुट व काडी वाढ" ${m.stage === "फुट व काडी वाढ" ? "selected" : ""}>फुट व काडी वाढ</option>
+                        <option value="फुलोरा (Flowering)" ${m.stage === "फुलोरा (Flowering)" ? "selected" : ""}>फुलोरा (Flowering)</option>
+                        <option value="मणी सेटिंग (Berry Setting)" ${m.stage === "मणी सेटिंग (Berry Setting)" ? "selected" : ""}>मणी सेटिंग (Berry Setting)</option>
+                        <option value="पाणी उतरणे (Veraison)" ${m.stage === "पाणी उतरणे (Veraison)" ? "selected" : ""}>पाणी उतरणे (Veraison)</option>
+                        <option value="साखर भरणे व काढणी जवळ" ${m.stage === "साखर भरणे व काढणी जवळ" ? "selected" : ""}>साखर भरणे व काढणी जवळ</option>
+                        <option value="काढणी व विक्री सुरू" ${m.stage === "काढणी व विक्री सुरू" ? "selected" : ""}>काढणी व विक्री सुरू</option>
+                    </select>
+                </div>
+            </div>
+            <div>
+                <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">आजची विशेष नोंद (हवामान / पाणी / बागेची स्थिती)</label>
+                <input id="kmCustomNote" type="text" placeholder="उदा. फुलोरा संपत आलाय, आता पाणी उतरण्याची तयारी करायची आहे" value="${(m.customNote || "").replace(/"/g, "&quot;")}"
+                    style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;">
+            </div>
+            <div id="kmAutoTimelineAdvice" style="margin-top:9px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.12);border-left:3px solid #fbbf24;color:#fef3c7;font-size:12px;"></div>
+        `;
+
+        const anchor = document.getElementById("kisanTodayStatusBox") || document.body.firstElementChild;
+        if (anchor && anchor.parentElement) {
+            anchor.insertAdjacentElement("beforebegin", card);
+        } else {
+            document.body.prepend(card);
+        }
+
+        const fields = ["kmVariety", "kmMarketType", "kmPruningDate", "kmStage", "kmCustomNote"];
+        function syncMaster() {
+            const updated = {
+                variety: document.getElementById("kmVariety").value.trim(),
+                marketType: document.getElementById("kmMarketType").value,
+                pruningDate: document.getElementById("kmPruningDate").value,
+                stage: document.getElementById("kmStage").value,
+                customNote: document.getElementById("kmCustomNote").value.trim()
+            };
+            saveMaster(updated);
+            document.getElementById("kmAutoTimelineAdvice").textContent =
+                "स्वयंचलित सल्ला व वेळापत्रक: " + buildSmartTimelineAdvice(updated);
+        }
+
+        fields.forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener("input", syncMaster);
+                el.addEventListener("change", syncMaster);
+            }
+        });
+        syncMaster();
+    }
+
+    // प्रत्येक प्रश्नासोबत बागेची संपूर्ण कुंडली (व्हरायटी, तारीख, अवस्था, एक्सपोर्ट/लोकल व जुने प्रश्न) पाठवणे
+    const baseFetch = window.fetch;
+    window.fetch = async function(input, init) {
+        try {
+            const url = typeof input === "string" ? input : (input && input.url) || "";
+            if (init && init.method && init.method.toUpperCase() === "POST" && typeof init.body === "string" && !/login|auth|token/i.test(url)) {
+                const m = loadMaster();
+                const days = daysBetween(m.pruningDate);
+                const logs = JSON.parse(localStorage.getItem(LAND_LOG_KEY) || "[]");
+                const prevQs = logs.slice(-4).map((x) => x.question).filter(Boolean).join(" ; ");
+
+                const masterContext = [
+                    m.variety ? `पीक व व्हरायटी: ${m.variety}` : "",
+                    m.marketType ? `तयारीचा प्रकार: ${m.marketType}` : "",
+                    m.pruningDate ? `छाटणी/लागवड तारीख: ${m.pruningDate} (आज ${days} दिवस)` : "",
+                    m.stage ? `सध्याची अवस्था: ${m.stage}` : "",
+                    m.customNote ? `आजची बागेची नोंद: ${m.customNote}` : "",
+                    prevQs ? `शेतकऱ्याने यापूर्वी विचारलेले प्रश्न: ${prevQs}` : "",
+                    "सूचना: शेतकऱ्याने विचारलेल्या प्रश्नाचे उत्तर देताना बागेची व्हरायटी, एक्सपोर्ट किंवा लोकल उद्दिष्ट, छाटणीचे दिवस आणि सध्याच्या टप्प्यापुढील (उदा. फुलोऱ्यानंतर पाणी उतरणे व काढणीपर्यंत) काय जपावे, पुढच्या तारखेनुसार काय नियोजन करावे आणि काढणी/विक्रीसाठी बाजारभाव व मार्केटचा सल्ला सविस्तर द्या."
+                ].filter(Boolean).join(" | ");
+
+                const parsed = JSON.parse(init.body);
+                const key = ["message", "prompt", "question", "text"].find((k) => typeof parsed[k] === "string");
+                if (key && masterContext && !parsed[key].includes("तयारीचा प्रकार:")) {
+                    parsed[key] = `${parsed[key]}\n\n[${masterContext}]`;
+                    init = Object.assign({}, init, { body: JSON.stringify(parsed) });
+                }
+            }
+        } catch (e) {}
+        return baseFetch.apply(this, arguments);
+    };
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", renderMasterCard);
+    } else {
+        renderMasterCard();
+    }
+})();
 </script>
 </body>
 </html>
