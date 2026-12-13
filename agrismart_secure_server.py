@@ -1727,6 +1727,371 @@ function ensureMap() {
 renderTaskbar();
 renderPowderCalc();
 loadSurveys();
+(function initKisanSmartLandAndStyle() {
+    const PROFILE_KEY = "kisan_sathi_farmer_profile_v1";
+    const LAND_LOG_KEY = "kisan_sathi_land_history_v1";
+    const CONTEXT_KEY = "kisan_sathi_farm_context_v1";
+
+    function safeRead(key, fallback) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+            return fallback;
+        }
+    }
+
+    function safeWrite(key, value) {
+        try {
+            localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {}
+    }
+
+    function hidePersonalOwnerBadge() {
+        document.querySelectorAll("div, span, button, a").forEach((el) => {
+            if (el.children.length === 0 && /tejaspawar272008@gmail\.com/i.test(el.textContent || "")) {
+                const parent = el.closest("div");
+                if (parent && parent.id !== "kisanFarmerSigninBar") {
+                    parent.style.display = "none";
+                } else {
+                    el.style.display = "none";
+                }
+            }
+        });
+    }
+
+    function injectAppStyleAndSplash() {
+        if (!document.getElementById("kisanStyleSheet")) {
+            const style = document.createElement("style");
+            style.id = "kisanStyleSheet";
+            style.textContent = `
+                @keyframes kisanFadeOut {
+                    0% { opacity: 1; transform: scale(1); }
+                    75% { opacity: 1; transform: scale(1); }
+                    100% { opacity: 0; transform: scale(1.03); pointer-events: none; visibility: hidden; }
+                }
+                @keyframes kisanPulseGlow {
+                    0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.35); }
+                    50% { box-shadow: 0 0 22px 4px rgba(52, 211, 153, 0.25); }
+                }
+                #kisanOpeningSplash {
+                    position: fixed;
+                    inset: 0;
+                    z-index: 9999;
+                    display: flex;
+                    flex-direction: column;
+                    align-items: center;
+                    justify-content: center;
+                    background: radial-gradient(circle at top, #064e3b, #020617 75%);
+                    color: #ecfdf5;
+                    text-align: center;
+                    padding: 24px;
+                    animation: kisanFadeOut 1.8s ease forwards;
+                }
+                .kisan-splash-badge {
+                    width: 74px;
+                    height: 74px;
+                    border-radius: 22px;
+                    background: linear-gradient(135deg, #10b981, #eab308);
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    font-size: 36px;
+                    margin-bottom: 14px;
+                    animation: kisanPulseGlow 1.6s infinite;
+                }
+                #kisanClosingBanner {
+                    display: none;
+                    margin-top: 16px;
+                    padding: 12px 16px;
+                    border-radius: 14px;
+                    background: linear-gradient(90deg, rgba(16,185,129,0.16), rgba(234,179,8,0.12));
+                    border: 1px solid rgba(52,211,153,0.35);
+                    color: #d1fae5;
+                    font-size: 13px;
+                    text-align: center;
+                }
+            `;
+            document.head.appendChild(style);
+        }
+
+        if (!document.getElementById("kisanOpeningSplash")) {
+            const splash = document.createElement("div");
+            splash.id = "kisanOpeningSplash";
+            splash.innerHTML = `
+                <div class="kisan-splash-badge">🌱</div>
+                <div style="font-size:24px;font-weight:800;letter-spacing:0.3px;">किसान साथी</div>
+                <div style="font-size:13px;color:#a7f3d0;margin-top:6px;">शेतकऱ्याचा डिजिटल शेती सोबती</div>
+            `;
+            document.body.appendChild(splash);
+            setTimeout(() => {
+                if (splash && splash.parentElement) splash.remove();
+            }, 1900);
+        }
+
+        if (!document.getElementById("kisanClosingBanner")) {
+            const closeBox = document.createElement("div");
+            closeBox.id = "kisanClosingBanner";
+            closeBox.innerHTML = `🌿 <strong>किसान साथी</strong> — तुमची जमीन, पीक आणि प्रश्नांची नोंद फोनमध्ये सुरक्षित जतन केली आहे. पुन्हा भेटूया!`;
+            document.body.appendChild(closeBox);
+        }
+
+        window.addEventListener("beforeunload", () => {
+            const closeBox = document.getElementById("kisanClosingBanner");
+            if (closeBox) closeBox.style.display = "block";
+        });
+    }
+
+    function buildFarmerSigninBar() {
+        if (document.getElementById("kisanFarmerSigninBar")) return;
+        const profile = safeRead(PROFILE_KEY, { name: "", village: "", contact: "", signedIn: false });
+
+        const bar = document.createElement("div");
+        bar.id = "kisanFarmerSigninBar";
+        bar.style.cssText = [
+            "margin:10px 0",
+            "padding:12px",
+            "border-radius:14px",
+            "background:rgba(6, 78, 59, 0.25)",
+            "border:1px solid rgba(52, 211, 153, 0.35)",
+            "color:#ecfdf5",
+            "font-size:13px"
+        ].join(";");
+
+        bar.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <strong style="color:#6ee7b7;">👨‍🌾 शेतकरी साइन-इन व नोंद</strong>
+                <span id="kisanSigninStatus" style="font-size:12px;color:#fde68a;">${profile.signedIn && profile.name ? `साइन इन: ${profile.name}` : "साइन इन बाकी आहे"}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;">
+                <input id="kisanFarmerName" type="text" placeholder="शेतकऱ्याचे नाव" value="${(profile.name || "").replace(/"/g, "&quot;")}"
+                    style="padding:7px 9px;border-radius:8px;border:1px solid #1e293b;background:#0f172a;color:#fff;">
+                <input id="kisanFarmerVillage" type="text" placeholder="गाव / तालुका / जिल्हा" value="${(profile.village || "").replace(/"/g, "&quot;")}"
+                    style="padding:7px 9px;border-radius:8px;border:1px solid #1e293b;background:#0f172a;color:#fff;">
+                <input id="kisanFarmerContact" type="text" placeholder="मोबाईल किंवा ईमेल" value="${(profile.contact || "").replace(/"/g, "&quot;")}"
+                    style="padding:7px 9px;border-radius:8px;border:1px solid #1e293b;background:#0f172a;color:#fff;">
+            </div>
+            <div style="margin-top:8px;display:flex;gap:8px;align-items:center;">
+                <button type="button" id="kisanSaveSigninBtn"
+                    style="padding:7px 14px;border-radius:8px;border:none;background:#10b981;color:#022c22;font-weight:700;cursor:pointer;">
+                    साइन इन सेव्ह करा
+                </button>
+                <span id="kisanSigninMsg" style="font-size:12px;color:#a7f3d0;"></span>
+            </div>
+        `;
+
+        const anchor = document.body.firstElementChild;
+        if (anchor && anchor.nextSibling) {
+            anchor.parentElement.insertBefore(bar, anchor.nextSibling);
+        } else {
+            document.body.prepend(bar);
+        }
+
+        document.getElementById("kisanSaveSigninBtn").addEventListener("click", () => {
+            const name = document.getElementById("kisanFarmerName").value.trim();
+            const village = document.getElementById("kisanFarmerVillage").value.trim();
+            const contact = document.getElementById("kisanFarmerContact").value.trim();
+            const data = { name, village, contact, signedIn: Boolean(name || village || contact) };
+            safeWrite(PROFILE_KEY, data);
+            document.getElementById("kisanSigninStatus").textContent = data.signedIn
+                ? `साइन इन: ${name || village || contact}`
+                : "साइन इन बाकी आहे";
+            document.getElementById("kisanSigninMsg").textContent = "माहिती फोनमध्ये सेव्ह झाली.";
+        });
+    }
+
+    function buildLandMemoryPanel() {
+        if (document.getElementById("kisanLandMemoryPanel")) return;
+
+        const panel = document.createElement("div");
+        panel.id = "kisanLandMemoryPanel";
+        panel.style.cssText = [
+            "margin:12px 0",
+            "padding:12px",
+            "border-radius:14px",
+            "background:rgba(15, 23, 42, 0.82)",
+            "border:1px solid rgba(251, 191, 36, 0.32)",
+            "color:#f1f5f9",
+            "font-size:13px"
+        ].join(";");
+
+        panel.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <strong style="color:#fcd34d;">🌾 जमिनीची नोंद, मागील प्रश्न व सेल्फ-सल्ला</strong>
+                <button type="button" id="kisanClearLandLogBtn"
+                    style="padding:4px 10px;border-radius:6px;border:1px solid #475569;background:transparent;color:#cbd5e1;font-size:11px;cursor:pointer;">
+                    नोंद साफ करा
+                </button>
+            </div>
+            <div id="kisanSelfAdviceBox" style="padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.12);border-left:3px solid #34d399;color:#d1fae5;margin-bottom:8px;font-size:12px;">
+                सेल्फ-सल्ला: जमिनीबद्दल प्रश्न विचारल्यावर मागील नोंदींशी तुलना करून पुढचा सल्ला येथे आपोआप तयार होईल.
+            </div>
+            <div id="kisanLandHistoryList" style="max-height:180px;overflow-y:auto;font-size:12px;color:#cbd5e1;"></div>
+        `;
+
+        const statusBox = document.getElementById("kisanTodayStatusBox");
+        if (statusBox && statusBox.parentElement) {
+            statusBox.insertAdjacentElement("afterend", panel);
+        } else {
+            document.body.appendChild(panel);
+        }
+
+        document.getElementById("kisanClearLandLogBtn").addEventListener("click", () => {
+            safeWrite(LAND_LOG_KEY, []);
+            renderLandHistory();
+        });
+
+        renderLandHistory();
+    }
+
+    function generateSelfAdvice(logs, latestQuestion, latestAnswer) {
+        const ctx = safeRead(CONTEXT_KEY, {});
+        const tips = [];
+
+        if (!logs.length) {
+            return "सेल्फ-सल्ला: पहिला प्रश्न नोंदवला गेला आहे. अचूक सल्ल्यासाठी पिकाची स्टेज, तारीख आणि शक्य असल्यास पानाचा/जमिनीचा स्पष्ट फोटो जोडा.";
+        }
+
+        if (ctx.stage) {
+            tips.push(`सध्याची स्टेज (${ctx.stage}) लक्षात घेऊन पाणी आणि खताचे नियोजन तपासा.`);
+        } else {
+            tips.push("पिकाची सध्याची स्टेज नमूद केल्यास सल्ला अधिक अचूक मिळेल.");
+        }
+
+        if (logs.length >= 2) {
+            const prev = logs[logs.length - 2];
+            tips.push(`मागील प्रश्न ("${prev.question.slice(0, 45)}...") आणि आत्ताच्या प्रश्नातील बदल तपासून फवारणी/पाणी वेळापत्रक जुळवा.`);
+        }
+
+        if (/फोटो|पाना|डाग|रोग|किड/i.test(latestQuestion + " " + latestAnswer)) {
+            tips.push("रोग/किडीची खात्री करण्यासाठी प्रभावित पानाचा किंवा जमिनीचा स्पष्ट फोटो अपलोड करणे फायदेशीर ठरेल.");
+        }
+
+        return `सेल्फ-सल्ला: ${tips.join(" ")}`;
+    }
+
+    function renderLandHistory() {
+        const listEl = document.getElementById("kisanLandHistoryList");
+        const adviceEl = document.getElementById("kisanSelfAdviceBox");
+        if (!listEl || !adviceEl) return;
+
+        const logs = safeRead(LAND_LOG_KEY, []);
+        if (!logs.length) {
+            listEl.innerHTML = `<div style="color:#94a3b8;">अजून जमिनीच्या प्रश्नांची नोंद झालेली नाही.</div>`;
+            return;
+        }
+
+        adviceEl.textContent = generateSelfAdvice(
+            logs,
+            logs[logs.length - 1].question || "",
+            logs[logs.length - 1].answer || ""
+        );
+
+        listEl.innerHTML = logs
+            .slice()
+            .reverse()
+            .slice(0, 12)
+            .map((item) => `
+                <div style="padding:7px 8px;margin-bottom:6px;border-radius:8px;background:#0f172a;border:1px solid #1e293b;">
+                    <div style="color:#93c5fd;font-size:11px;">📅 ${item.time || ""} ${item.crop ? `| 🌱 ${item.crop}` : ""}</div>
+                    <div style="color:#f8fafc;margin-top:2px;"><strong>प्रश्न:</strong> ${escapeHtml(item.question)}</div>
+                    ${item.answer ? `<div style="color:#a7f3d0;margin-top:3px;"><strong>उत्तर/निरीक्षण:</strong> ${escapeHtml(item.answer.slice(0, 180))}${item.answer.length > 180 ? "..." : ""}</div>` : ""}
+                </div>
+            `)
+            .join("");
+    }
+
+    function escapeHtml(str) {
+        return (str || "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+    }
+
+    let lastSentQuestion = "";
+    const origFetch = window.fetch;
+    window.fetch = async function(input, init) {
+        let extractedQuestion = "";
+        try {
+            const url = typeof input === "string" ? input : (input && input.url) || "";
+            if (init && init.method && init.method.toUpperCase() === "POST" && typeof init.body === "string" && !/login|auth|token/i.test(url)) {
+                const parsed = JSON.parse(init.body);
+                const qField = ["message", "prompt", "question", "text"].find((k) => typeof parsed[k] === "string");
+                if (qField) {
+                    const rawQ = parsed[qField].split("\n\n[")[0].trim();
+                    extractedQuestion = rawQ;
+                    lastSentQuestion = rawQ;
+
+                    const profile = safeRead(PROFILE_KEY, {});
+                    const ctx = safeRead(CONTEXT_KEY, {});
+                    const logs = safeRead(LAND_LOG_KEY, []);
+                    const recentSummary = logs.slice(-3).map((x) => `प्र:${x.question} -> उ:${(x.answer || "").slice(0, 90)}`).join(" || ");
+
+                    const memoryBlock = [
+                        profile.name ? `शेतकरी: ${profile.name}` : "",
+                        profile.village ? `गाव/परिसर: ${profile.village}` : "",
+                        ctx.crops && ctx.crops.length ? `पिकं: ${ctx.crops.join(", ")}` : "",
+                        ctx.stage ? `स्टेज: ${ctx.stage}` : "",
+                        ctx.note ? `आजची स्थिती: ${ctx.note}` : "",
+                        recentSummary ? `मागील जमिनीच्या नोंदी: ${recentSummary}` : "",
+                        "सूचना: मागील नोंदी व सध्याच्या स्थितीचा संदर्भ ठेवून थेट पिकाच्या स्थितीवर अचूक सल्ला द्या. अनावश्यक कौतुक टाळा."
+                    ].filter(Boolean).join(" | ");
+
+                    if (memoryBlock && !parsed[qField].includes("मागील जमिनीच्या नोंदी:")) {
+                        parsed[qField] = `${parsed[qField]}\n\n[${memoryBlock}]`;
+                        init = Object.assign({}, init, { body: JSON.stringify(parsed) });
+                    }
+                }
+            }
+        } catch (e) {}
+
+        const response = await origFetch.apply(this, arguments);
+
+        try {
+            if (extractedQuestion) {
+                const clone = response.clone();
+                const contentType = clone.headers.get("content-type") || "";
+                let ansText = "";
+                if (contentType.includes("application/json")) {
+                    const data = await clone.json();
+                    ansText = data.reply || data.answer || data.response || data.text ||
+                        (data.candidates && data.candidates[0] && data.candidates[0].content &&
+                         data.candidates[0].content.parts && data.candidates[0].content.parts[0] &&
+                         data.candidates[0].content.parts[0].text) || "";
+                } else {
+                    ansText = await clone.text();
+                }
+
+                const ctx = safeRead(CONTEXT_KEY, {});
+                const logs = safeRead(LAND_LOG_KEY, []);
+                logs.push({
+                    time: new Date().toLocaleString("mr-IN", { dateStyle: "short", timeStyle: "short" }),
+                    crop: (ctx.crops && ctx.crops.join(", ")) || "",
+                    question: extractedQuestion || lastSentQuestion,
+                    answer: (typeof ansText === "string" ? ansText : "").replace(/[*#`_~]/g, "").trim()
+                });
+                safeWrite(LAND_LOG_KEY, logs.slice(-50));
+                renderLandHistory();
+            }
+        } catch (e) {}
+
+        return response;
+    };
+
+    function bootAll() {
+        hidePersonalOwnerBadge();
+        injectAppStyleAndSplash();
+        buildFarmerSigninBar();
+        buildLandMemoryPanel();
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bootAll);
+    } else {
+        bootAll();
+    }
+})();
 </script>
 </body>
 </html>
