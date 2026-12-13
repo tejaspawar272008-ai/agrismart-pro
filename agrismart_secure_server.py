@@ -2093,192 +2093,255 @@ loadSurveys();
     }
 })();
 (function initGrapeAndCropMasterIntelligence() {
-    const MASTER_KEY = "kisan_sathi_crop_master_profile_v1";
-    const LAND_LOG_KEY = "kisan_sathi_land_history_v1";
+    const MARKET_KEY = "kisan_sathi_market_tab_v1";
+    const CONTEXT_KEY = "kisan_sathi_farm_context_v1";
 
-    function loadMaster() {
+    // येथे तुम्ही खात्री केलेले अधिकृत/सार्वजनिक मार्केट किंवा खरेदीदार मार्गदर्शक हवे असल्यास जोडू शकता
+    const PUBLIC_MARKET_CHANNELS = [
+        {
+            crop: "द्राक्ष",
+            title: "द्राक्ष खरेदी व मार्केट संपर्क मार्ग",
+            details: "नाशिक/पिंपळगाव/लासलगाव परिसरातील अधिकृत APMC बाजार समिती, द्राक्ष उत्पादक/निर्यातदार संघटना व नोंदणीकृत कमिशन एजंट कार्यालयामार्फत थेट संपर्क साधा."
+        },
+        {
+            crop: "टोमॅटो",
+            title: "टोमॅटो होलसेल व मार्केट संपर्क मार्ग",
+            details: "जवळची कृषी उत्पन्न बाजार समिती (APMC) लिलाव केंद्र, अधिकृत भाजीपाला आडत/व्यापारी संघटना व क्रेट खरेदी केंद्राशी संपर्क करून ताजे दर तपासा."
+        },
+        {
+            crop: "सर्व पिके",
+            title: "कृषी उत्पन्न बाजार समिती (APMC) व अधिकृत खरेदी मार्ग",
+            details: "तुमच्या तालुक्यातील/जिल्ह्यातील अधिकृत APMC मार्केट ऑफिस, e-NAM / अधिकृत खरेदी केंद्र व नोंदणीकृत व्यापाऱ्यांमार्फत व्यवहार करणे सुरक्षित असते."
+        }
+    ];
+
+    function readJson(key, fallback) {
         try {
-            return JSON.parse(localStorage.getItem(MASTER_KEY) || "{}");
+            return JSON.parse(localStorage.getItem(key) || JSON.stringify(fallback));
         } catch (e) {
-            return {};
+            return fallback;
         }
     }
 
-    function saveMaster(data) {
+    function writeJson(key, val) {
         try {
-            localStorage.setItem(MASTER_KEY, JSON.stringify(data));
+            localStorage.setItem(key, JSON.stringify(val));
         } catch (e) {}
     }
 
-    function daysBetween(startDateStr) {
-        if (!startDateStr) return null;
-        const start = new Date(startDateStr);
-        if (isNaN(start.getTime())) return null;
-        const now = new Date();
-        return Math.max(0, Math.floor((now - start) / (1000 * 60 * 60 * 24)));
-    }
-
-    function buildSmartTimelineAdvice(m) {
-        const days = daysBetween(m.pruningDate);
-        const varietyTxt = m.variety ? `व्हरायटी: ${m.variety}` : "व्हरायटी निवडलेली नाही";
-        const marketTxt = m.marketType ? `उद्दिष्ट: ${m.marketType}` : "एक्सपोर्ट/लोकल निवडलेले नाही";
-        const stageTxt = m.stage || "अवस्था नोंदवलेली नाही";
-
-        const notes = [`[${varietyTxt} | ${marketTxt} | अवस्था: ${stageTxt}]`];
-
-        if (days !== null) {
-            notes.push(`छाटणीपासून आज ${days} दिवस पूर्ण झाले आहेत.`);
-            if (days >= 105) {
-                notes.push("काढणीचा टप्पा जवळ आहे — साखर (TSS), रंग आणि बाजारातील दर व व्यापाऱ्यांचे नियोजन तपासा.");
-            } else if (days >= 75) {
-                notes.push("पाणी उतरण्याचा (Veraison) टप्पा सुरू/जवळ आहे — पाण्याचे संतुलन, पोटॅश व्यवस्थापन आणि मणी तडकू नयेत याची काळजी घ्या.");
-            } else if (days >= 35) {
-                notes.push("फुलोरा व मणी सेटिंगचा महत्त्वाचा टप्पा — आर्द्रता, बुरशीजन्य रोग (डाऊनी/भुरी) आणि सूक्ष्म अन्नद्रव्ये यावर विशेष लक्ष ठेवा.");
-            } else {
-                notes.push("सुरुवातीची फुट व काडी परिपक्वतेची अवस्था — घड जिरू नयेत म्हणून पाणी व अन्नद्रव्य नियंत्रण ठेवा.");
+    function getCurrentCrop() {
+        try {
+            if (typeof window.currentCrop === "string" && window.currentCrop.trim()) {
+                return window.currentCrop.trim();
             }
-        }
-
-        if (/export|एक्सपोर्ट/i.test(m.marketType || "")) {
-            notes.push("एक्सपोर्ट नियोजनानुसार औषधांचा रेसिड्यू कालावधी (PHI), मण्याचा एकसारखा आकार व देठ मजबुती काटेकोर पाळा.");
-        } else if (/local|लोकल/i.test(m.marketType || "")) {
-            notes.push("लोकल मार्केटसाठी चमक, गोडी (Brix) आणि जवळच्या बाजारातील ताज्या दरांचा आढावा घ्या.");
-        }
-
-        return notes.join(" ");
+            const ctx = readJson(CONTEXT_KEY, {});
+            if (Array.isArray(ctx.crops) && ctx.crops.length) {
+                return ctx.crops[ctx.crops.length - 1];
+            }
+        } catch (e) {}
+        return "";
     }
 
-    function renderMasterCard() {
-        if (document.getElementById("kisanGrapeMasterCard")) return;
+    function getCurrentLocation() {
+        try {
+            if (typeof window.currentLocationLabel === "string" && window.currentLocationLabel.trim()) {
+                return window.currentLocationLabel.trim();
+            }
+            const ctx = readJson(CONTEXT_KEY, {});
+            if (ctx.location) return ctx.location;
+        } catch (e) {}
+        return "लाइव्ह लोकेशन / जवळचे मार्केट";
+    }
 
-        const m = loadMaster();
-        const card = document.createElement("div");
-        card.id = "kisanGrapeMasterCard";
-        card.style.cssText = [
-            "margin:12px 0",
-            "padding:14px",
-            "border-radius:14px",
-            "background:rgba(15, 23, 42, 0.88)",
-            "border:1px solid rgba(52, 211, 153, 0.45)",
+    function getActiveCropQuery() {
+        const st = readJson(MARKET_KEY, {});
+        return (st.searchCrop && st.searchCrop.trim()) || getCurrentCrop();
+    }
+
+    function ensureMarketPanel() {
+        if (document.getElementById("kisanMarketHubPanel")) return;
+
+        const panel = document.createElement("section");
+        panel.id = "kisanMarketHubPanel";
+        panel.style.cssText = [
+            "display:none",
+            "margin:14px 0",
+            "padding:16px",
+            "border-radius:16px",
+            "background:rgba(15, 23, 42, 0.94)",
+            "border:1px solid rgba(52, 211, 153, 0.5)",
             "color:#f8fafc",
+            "box-shadow:0 12px 30px rgba(0,0,0,0.35)"
+        ].join(";");
+
+        panel.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+                <div style="font-size:16px;font-weight:800;color:#6ee7b7;">📊 बाजार भाव व मार्केट मार्गदर्शन</div>
+                <button type="button" id="kmClosePanelBtn"
+                    style="padding:5px 10px;border-radius:8px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;cursor:pointer;font-size:12px;">
+                    बंद करा
+                </button>
+            </div>
+
+            <div style="margin-bottom:10px;">
+                <label style="display:block;font-size:12px;color:#94a3b8;margin-bottom:4px;">पीक शोधा (Search Crop)</label>
+                <input id="kmCropSearchInput" type="text" placeholder="उदा. द्राक्ष, टोमॅटो, कांदा, लिंबू..."
+                    style="width:100%;padding:9px 11px;border-radius:10px;border:1px solid #334155;background:#020617;color:#fff;">
+            </div>
+
+            <div id="kmMarketSummaryBox"
+                style="padding:12px;border-radius:12px;background:rgba(16,185,129,0.12);border-left:3px solid #34d399;font-size:13px;line-height:1.55;margin-bottom:12px;">
+            </div>
+
+            <div id="kmBuyerChannelsBox" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>
+
+            <button type="button" id="kmAskLiveMarketBtn"
+                style="padding:9px 14px;border-radius:10px;border:none;background:#10b981;color:#022c22;font-weight:800;cursor:pointer;font-size:12px;">
+                बाजारभाव, चांगले मार्केट व व्यापारी संपर्क मार्ग विचारा
+            </button>
+        `;
+
+        const anchor = document.getElementById("kisanLandMemoryPanel") || document.body.firstElementChild;
+        if (anchor && anchor.parentElement) {
+            anchor.insertAdjacentElement("afterend", panel);
+        } else {
+            document.body.appendChild(panel);
+        }
+
+        document.getElementById("kmClosePanelBtn").addEventListener("click", () => {
+            panel.style.display = "none";
+        });
+
+        document.getElementById("kmCropSearchInput").addEventListener("input", () => {
+            const val = document.getElementById("kmCropSearchInput").value.trim();
+            const st = readJson(MARKET_KEY, {});
+            st.searchCrop = val;
+            writeJson(MARKET_KEY, st);
+            renderMarketView();
+        });
+
+        document.getElementById("kmAskLiveMarketBtn").addEventListener("click", () => {
+            const crop = getActiveCropQuery() || "निवडलेले पीक";
+            const loc = getCurrentLocation();
+            const q = `${crop} साठी ${loc} जवळील सर्वोत्तम मार्केट कोणते, आजचा संभाव्य बाजारभाव काय आहे, कसे विकावे आणि नवीन/अधिकृत व्यापाऱ्यांशी कसा संपर्क साधावा याचे सविस्तर मार्गदर्शन द्या.`;
+            const mainInput = document.querySelector("textarea, input[type='text']:not(#kmCropSearchInput)");
+            if (mainInput) {
+                mainInput.value = q;
+                mainInput.dispatchEvent(new Event("input", { bubbles: true }));
+                mainInput.focus();
+            }
+            panel.style.display = "none";
+        });
+
+        renderMarketView();
+    }
+
+    function renderMarketView() {
+        const box = document.getElementById("kmMarketSummaryBox");
+        const chBox = document.getElementById("kmBuyerChannelsBox");
+        if (!box || !chBox) return;
+
+        const crop = getActiveCropQuery();
+        const loc = getCurrentLocation();
+
+        box.innerHTML = crop
+            ? `<div><b>🌾 निवडलेले / शोधलेले पीक:</b> ${crop}</div>
+               <div><b>📍 लोकेशन:</b> ${loc}</div>
+               <div style="margin-top:4px;color:#cbd5e1;">पिकाची प्रतवारी, ताज्या मार्केट आवक आणि जवळच्या योग्य बाजाराची माहिती खालील पर्यायातून मिळेल.</div>`
+            : `<div><b>📍 लोकेशन:</b> ${loc}</div>
+               <div style="margin-top:4px;color:#cbd5e1;">वर सर्च बारमध्ये पीक लिहा (उदा. <b>द्राक्ष</b>, <b>टोमॅटो</b>) किंवा आधी पीक निवडा.</div>`;
+
+        const relevant = crop
+            ? PUBLIC_MARKET_CHANNELS.filter((c) => crop.includes(c.crop) || c.crop === "सर्व पिके")
+            : PUBLIC_MARKET_CHANNELS;
+
+        chBox.innerHTML = relevant.map((item) => `
+            <div style="padding:10px 12px;border-radius:10px;background:#020617;border:1px solid #1e293b;font-size:12px;">
+                <div style="font-weight:700;color:#fbbf24;margin-bottom:3px;">${item.title}</div>
+                <div style="color:#e2e8f0;line-height:1.45;">${item.details}</div>
+            </div>
+        `).join("");
+    }
+
+    function addHomeMarketButton() {
+        if (document.getElementById("kisanHomeMarketBtn")) return;
+
+        const candidates = Array.from(document.querySelectorAll("button, a, div"));
+        const targetSibling = candidates.find((el) => {
+            const txt = (el.innerText || "").trim();
+            return el.children.length <= 3 && txt.length > 0 && txt.length < 28 && /जमीन मोजणी|हवामान|नोंद/i.test(txt);
+        });
+
+        const btn = document.createElement("button");
+        btn.id = "kisanHomeMarketBtn";
+        btn.type = "button";
+        btn.textContent = "📊 बाजार भाव";
+        btn.style.cssText = [
+            "padding:9px 14px",
+            "border-radius:12px",
+            "border:1px solid #34d399",
+            "background:rgba(16,185,129,0.16)",
+            "color:#a7f3d0",
+            "font-weight:800",
+            "cursor:pointer",
+            "margin:6px",
             "font-size:13px"
         ].join(";");
 
-        card.innerHTML = `
-            <div style="font-weight:800;color:#6ee7b7;font-size:14px;margin-bottom:8px;">
-                🍇 पीक व बागेची संपूर्ण माहिती (व्हरायटी • टप्पा • एक्सपोर्ट/लोकल)
-            </div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin-bottom:8px;">
-                <div>
-                    <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">पिक व व्हरायटी</label>
-                    <input id="kmVariety" type="text" placeholder="उदा. द्राक्ष - थॉम्पसन / सोनाका / शरद" value="${(m.variety || "").replace(/"/g, "&quot;")}"
-                        style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;">
-                </div>
-                <div>
-                    <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">तयारीचा प्रकार (Market)</label>
-                    <select id="kmMarketType"
-                        style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;">
-                        <option value="">प्रकार निवडा</option>
-                        <option value="एक्सपोर्ट (Export)" ${m.marketType === "एक्सपोर्ट (Export)" ? "selected" : ""}>एक्सपोर्ट (Export)</option>
-                        <option value="लोकल मार्केट (Local)" ${m.marketType === "लोकल मार्केट (Local)" ? "selected" : ""}>लोकल मार्केट (Local)</option>
-                        <option value="बेदाणा (Raisin)" ${m.marketType === "बेदाणा (Raisin)" ? "selected" : ""}>बेदाणा (Raisin)</option>
-                        <option value="मिश्र / इतर" ${m.marketType === "मिश्र / इतर" ? "selected" : ""}>मिश्र / इतर</option>
-                    </select>
-                </div>
-                <div>
-                    <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">छाटणी / लागवड तारीख</label>
-                    <input id="kmPruningDate" type="date" value="${m.pruningDate || ""}"
-                        style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;">
-                </div>
-                <div>
-                    <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">सध्याची अवस्था (Stage)</label>
-                    <select id="kmStage"
-                        style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;">
-                        <option value="">अवस्था निवडा</option>
-                        <option value="फुट व काडी वाढ" ${m.stage === "फुट व काडी वाढ" ? "selected" : ""}>फुट व काडी वाढ</option>
-                        <option value="फुलोरा (Flowering)" ${m.stage === "फुलोरा (Flowering)" ? "selected" : ""}>फुलोरा (Flowering)</option>
-                        <option value="मणी सेटिंग (Berry Setting)" ${m.stage === "मणी सेटिंग (Berry Setting)" ? "selected" : ""}>मणी सेटिंग (Berry Setting)</option>
-                        <option value="पाणी उतरणे (Veraison)" ${m.stage === "पाणी उतरणे (Veraison)" ? "selected" : ""}>पाणी उतरणे (Veraison)</option>
-                        <option value="साखर भरणे व काढणी जवळ" ${m.stage === "साखर भरणे व काढणी जवळ" ? "selected" : ""}>साखर भरणे व काढणी जवळ</option>
-                        <option value="काढणी व विक्री सुरू" ${m.stage === "काढणी व विक्री सुरू" ? "selected" : ""}>काढणी व विक्री सुरू</option>
-                    </select>
-                </div>
-            </div>
-            <div>
-                <label style="display:block;font-size:11px;color:#94a3b8;margin-bottom:3px;">आजची विशेष नोंद (हवामान / पाणी / बागेची स्थिती)</label>
-                <input id="kmCustomNote" type="text" placeholder="उदा. फुलोरा संपत आलाय, आता पाणी उतरण्याची तयारी करायची आहे" value="${(m.customNote || "").replace(/"/g, "&quot;")}"
-                    style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid #334155;background:#020617;color:#fff;">
-            </div>
-            <div id="kmAutoTimelineAdvice" style="margin-top:9px;padding:9px 11px;border-radius:10px;background:rgba(16,185,129,0.12);border-left:3px solid #fbbf24;color:#fef3c7;font-size:12px;"></div>
-        `;
-
-        const anchor = document.getElementById("kisanTodayStatusBox") || document.body.firstElementChild;
-        if (anchor && anchor.parentElement) {
-            anchor.insertAdjacentElement("beforebegin", card);
-        } else {
-            document.body.prepend(card);
-        }
-
-        const fields = ["kmVariety", "kmMarketType", "kmPruningDate", "kmStage", "kmCustomNote"];
-        function syncMaster() {
-            const updated = {
-                variety: document.getElementById("kmVariety").value.trim(),
-                marketType: document.getElementById("kmMarketType").value,
-                pruningDate: document.getElementById("kmPruningDate").value,
-                stage: document.getElementById("kmStage").value,
-                customNote: document.getElementById("kmCustomNote").value.trim()
-            };
-            saveMaster(updated);
-            document.getElementById("kmAutoTimelineAdvice").textContent =
-                "स्वयंचलित सल्ला व वेळापत्रक: " + buildSmartTimelineAdvice(updated);
-        }
-
-        fields.forEach((id) => {
-            const el = document.getElementById(id);
-            if (el) {
-                el.addEventListener("input", syncMaster);
-                el.addEventListener("change", syncMaster);
+        btn.addEventListener("click", () => {
+            ensureMarketPanel();
+            const panel = document.getElementById("kisanMarketHubPanel");
+            const nextOpen = panel.style.display !== "block";
+            panel.style.display = nextOpen ? "block" : "none";
+            if (nextOpen) {
+                const searchEl = document.getElementById("kmCropSearchInput");
+                const active = getCurrentCrop();
+                if (searchEl && active && !searchEl.value) {
+                    searchEl.value = active;
+                    const st = readJson(MARKET_KEY, {});
+                    st.searchCrop = active;
+                    writeJson(MARKET_KEY, st);
+                }
+                renderMarketView();
             }
         });
-        syncMaster();
+
+        if (targetSibling && targetSibling.parentElement) {
+            targetSibling.insertAdjacentElement("afterend", btn);
+        } else {
+            document.body.prepend(btn);
+        }
     }
 
-    // प्रत्येक प्रश्नासोबत बागेची संपूर्ण कुंडली (व्हरायटी, तारीख, अवस्था, एक्सपोर्ट/लोकल व जुने प्रश्न) पाठवणे
-    const baseFetch = window.fetch;
+    const prevFetch = window.fetch;
     window.fetch = async function(input, init) {
         try {
             const url = typeof input === "string" ? input : (input && input.url) || "";
             if (init && init.method && init.method.toUpperCase() === "POST" && typeof init.body === "string" && !/login|auth|token/i.test(url)) {
-                const m = loadMaster();
-                const days = daysBetween(m.pruningDate);
-                const logs = JSON.parse(localStorage.getItem(LAND_LOG_KEY) || "[]");
-                const prevQs = logs.slice(-4).map((x) => x.question).filter(Boolean).join(" ; ");
-
-                const masterContext = [
-                    m.variety ? `पीक व व्हरायटी: ${m.variety}` : "",
-                    m.marketType ? `तयारीचा प्रकार: ${m.marketType}` : "",
-                    m.pruningDate ? `छाटणी/लागवड तारीख: ${m.pruningDate} (आज ${days} दिवस)` : "",
-                    m.stage ? `सध्याची अवस्था: ${m.stage}` : "",
-                    m.customNote ? `आजची बागेची नोंद: ${m.customNote}` : "",
-                    prevQs ? `शेतकऱ्याने यापूर्वी विचारलेले प्रश्न: ${prevQs}` : "",
-                    "सूचना: शेतकऱ्याने विचारलेल्या प्रश्नाचे उत्तर देताना बागेची व्हरायटी, एक्सपोर्ट किंवा लोकल उद्दिष्ट, छाटणीचे दिवस आणि सध्याच्या टप्प्यापुढील (उदा. फुलोऱ्यानंतर पाणी उतरणे व काढणीपर्यंत) काय जपावे, पुढच्या तारखेनुसार काय नियोजन करावे आणि काढणी/विक्रीसाठी बाजारभाव व मार्केटचा सल्ला सविस्तर द्या."
-                ].filter(Boolean).join(" | ");
-
+                const crop = getActiveCropQuery();
+                const loc = getCurrentLocation();
                 const parsed = JSON.parse(init.body);
                 const key = ["message", "prompt", "question", "text"].find((k) => typeof parsed[k] === "string");
-                if (key && masterContext && !parsed[key].includes("तयारीचा प्रकार:")) {
-                    parsed[key] = `${parsed[key]}\n\n[${masterContext}]`;
+                if (key && (crop || loc) && !parsed[key].includes("बाजारभाव संदर्भ:")) {
+                    const marketCtx = `बाजारभाव संदर्भ: पीक=${crop || "निवडलेले नाही"} | लोकेशन=${loc}`;
+                    parsed[key] = `${parsed[key]}\n\n[${marketCtx}]`;
                     init = Object.assign({}, init, { body: JSON.stringify(parsed) });
                 }
             }
         } catch (e) {}
-        return baseFetch.apply(this, arguments);
+        return prevFetch.apply(this, arguments);
     };
 
+    function bootMarketFeature() {
+        addHomeMarketButton();
+        ensureMarketPanel();
+        renderMarketView();
+    }
+
     if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", renderMasterCard);
+        document.addEventListener("DOMContentLoaded", bootMarketFeature);
     } else {
-        renderMasterCard();
+        bootMarketFeature();
     }
 })();
 </script>
