@@ -2096,6 +2096,7 @@ loadSurveys();
     const MARKET_STATE_KEY = "kisan_sathi_market_hub_state_v1";
     const CONTEXT_KEY = "kisan_sathi_farm_context_v1";
     const LAND_LOG_KEY = "kisan_sathi_land_history_v1";
+    const SINGLE_THREAD_KEY = "kisan_sathi_single_chat_thread_v1";
 
     const MAHARASHTRA_CROPS = [
         {
@@ -2113,7 +2114,7 @@ loadSurveys();
             icon: "🍅",
             category: "भाजीपाला",
             markets: "नारायणगाव, जुन्नर, पुणे, नाशिक, कोल्हापूर, नागपूर व जवळची APMC",
-            grading: "लांबच्या बाजारासाठी हिरवट-लाल कडक फळे; स्थानिक विक्रीसाठी लाल व एकसारखी फळे; क्रेटमध्ये व्यवस्थित पॅकिंग.",
+            grading: "लांबच्या बाजारासाठी हिरवट-लाल कडक फळे; स्थानिक विक्रीसाठी लाल व एकसारख्या फळे; क्रेटमध्ये व्यवस्थित पॅकिंग.",
             advice: "आवक व मागणीप्रमाणे क्रेट/किलो दर बदलतात; क्रेटमध्ये दाटीवाटी न करता प्रतवारी केल्यास बाजारभाव सुधारतो."
         },
         {
@@ -2255,6 +2256,18 @@ loadSurveys();
         } catch (e) {}
     }
 
+    // एकच कायमस्वरूपी चॅट धागा (ॲपमधून बाहेर पडून परत आल्यावरही टिकून राहतो)
+    function readSingleThread() {
+        return readJson(SINGLE_THREAD_KEY, []);
+    }
+
+    function appendSingleThread(userQ, aiA) {
+        const list = readSingleThread();
+        if (userQ) list.push({ role: "user", text: userQ });
+        if (aiA) list.push({ role: "assistant", text: aiA });
+        writeJson(SINGLE_THREAD_KEY, list.slice(-24));
+    }
+
     function getCurrentCrop() {
         try {
             if (typeof window.currentCrop === "string" && window.currentCrop.trim()) {
@@ -2300,6 +2313,12 @@ loadSurveys();
             farmerProfile = vals.join(", ");
         } catch (e) {}
 
+        const thread = readSingleThread();
+        const threadSummary = thread
+            .slice(-10)
+            .map((m) => `${m.role === "user" ? "शेतकरी" : "उत्तर"}: ${m.text}`)
+            .join(" || ");
+
         const activeCrop = getCurrentCrop();
         const loc = getCurrentLocation();
         const st = readJson(MARKET_STATE_KEY, {});
@@ -2311,8 +2330,123 @@ loadSurveys();
             `बाजारभाव_पीक=${chosenMarketCrop}`,
             farmerProfile ? `शेतकरी_नोंदी=[${farmerProfile}]` : "",
             ctx.acres ? `क्षेत्र=${ctx.acres}` : "",
-            recentQs ? `मागील_प्रश्न=${recentQs}` : ""
+            threadSummary ? `एकच_सलग_चॅट_धागा=[${threadSummary}]` : (recentQs ? `मागील_प्रश्न=${recentQs}` : "")
         ].filter(Boolean).join(" | ");
+    }
+
+    function cleanBoilerplateIntro(text) {
+        if (typeof text !== "string") return text;
+        let out = text
+            .replace(/नमस्कार[! ]*\s*मी\s*['"]?किसान\s+साथी['"]?[\s\S]*?(?=\n\n|\*\*|$)/i, "")
+            .replace(/नमस्कार\s+शेतकरी\s+बंधू[,!]?\s*मी\s*['"]?किसान\s+साथी['"]?[\s\S]*?(?=\n\n|\*\*|$)/i, "")
+            .replace(/या\s+ॲपचे\s*\*?\*?\s*निर्माते\s+आणि\s+मालक[\s\S]*?(?=\n\n|\*\*|$)/i, "")
+            .trim();
+        return out || text.trim();
+    }
+
+    // वापरकर्त्याने सांगितलेल्या जागी/सेक्शनवर घेऊन जाणे व मार्गदर्शन करणे
+    function showGuideToast(msg) {
+        let box = document.getElementById("kisanGuidedNavToast");
+        if (!box) {
+            box = document.createElement("div");
+            box.id = "kisanGuidedNavToast";
+            box.style.cssText = [
+                "position:fixed",
+                "bottom:72px",
+                "left:50%",
+                "transform:translateX(-50%)",
+                "max-width:92vw",
+                "width:540px",
+                "padding:12px 15px",
+                "border-radius:14px",
+                "background:#0f172a",
+                "border:1px solid #34d399",
+                "color:#f8fafc",
+                "font-size:12px",
+                "line-height:1.5",
+                "box-shadow:0 12px 32px rgba(0,0,0,0.6)",
+                "z-index:9999",
+                "display:none"
+            ].join(";");
+            document.body.appendChild(box);
+        }
+        box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+            <div><b style="color:#6ee7b7;">🧭 ॲप मार्गदर्शन:</b> ${msg}</div>
+            <button type="button" id="kisanCloseNavToast" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:11px;">✕</button>
+        </div>`;
+        box.style.display = "block";
+        const closeBtn = document.getElementById("kisanCloseNavToast");
+        if (closeBtn) closeBtn.onclick = () => { box.style.display = "none"; };
+    }
+
+    function clickElementByText(pattern) {
+        const els = Array.from(document.querySelectorAll("button, a, div, h2, h3, span"));
+        const match = els.find((el) => {
+            const t = (el.innerText || "").trim();
+            return el.children.length <= 3 && t.length > 0 && t.length < 45 && pattern.test(t);
+        });
+        if (match) {
+            match.scrollIntoView({ behavior: "smooth", block: "center" });
+            match.click();
+            return match;
+        }
+        return null;
+    }
+
+    function navigateAppByCommand(text) {
+        const q = (text || "").toLowerCase();
+        const wantsMove = /घेऊन\s*चल|ने\s*ना|दाखव|उघड|कुठे\s*आहे|जायचे\s*आहे|जाऊया|स्थिती\s*नोंद|माहिती\s*नोंद/i.test(q);
+        if (!wantsMove) return;
+
+        if (/बाजार\s*भाव|मार्केट|दर/i.test(q)) {
+            ensureMarketHub();
+            const hub = document.getElementById("kisanMarketHubSection");
+            if (hub) {
+                hub.style.display = "block";
+                if (/द्राक्ष|grape/i.test(q)) {
+                    const st = readJson(MARKET_STATE_KEY, {});
+                    st.selectedCropName = "द्राक्ष (Grapes)";
+                    writeJson(MARKET_STATE_KEY, st);
+                } else if (/टोमॅटो|tomato/i.test(q)) {
+                    const st = readJson(MARKET_STATE_KEY, {});
+                    st.selectedCropName = "टोमॅटो (Tomato)";
+                    writeJson(MARKET_STATE_KEY, st);
+                }
+                renderMarketHub();
+                hub.scrollIntoView({ behavior: "smooth", block: "start" });
+                showGuideToast("तुम्हाला <b>बाजार भाव केंद्रात</b> आणले आहे. येथे पीक निवडा/शोधा, मार्केट व प्रतवारी पाहा, खालच्या <b>🔊 ऐका</b> स्पीकरने ऐकता येईल किंवा खालील बॉक्समध्ये पुढचा प्रश्न विचारा.");
+            }
+            return;
+        }
+
+        if (/द्राक्ष|पीक\s*निवड|स्थिती\s*नोंद|लागवड|छाटणी/i.test(q)) {
+            const hit = clickElementByText(/पीक\s*निवडा|पीक/i);
+            showGuideToast("तुम्हाला <b>पीक निवडा / पिकाच्या माहितीच्या</b> विभागात नेले आहे. येथे पीक (उदा. द्राक्ष) व पिकाची स्थिती/नोंद निवडून तुम्ही खालील बॉक्समध्ये पुढील मार्गदर्शन विचारू शकता.");
+            if (!hit) {
+                const mem = document.getElementById("kisanLandMemoryPanel");
+                if (mem) mem.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+            return;
+        }
+
+        if (/जमीन\s*मोजणी|मोजणी|एकरा/i.test(q)) {
+            clickElementByText(/जमीन\s*मोजणी/i);
+            showGuideToast("तुम्हाला <b>जमीन मोजणी</b> विभागात नेले आहे. येथे क्षेत्र व तपशील भरून खालील प्रश्न बॉक्समध्ये शंका विचारू शकता.");
+            return;
+        }
+
+        if (/हवामान|पाऊस/i.test(q)) {
+            clickElementByText(/हवामान/i);
+            showGuideToast("तुम्हाला <b>हवामान</b> विभागात नेले आहे. हवामानानुसार फवारणी किंवा पाणी नियोजनाचा प्रश्न खाली विचारू शकता.");
+            return;
+        }
+
+        if (/माझ्या\s*नोंदी|नोंद|हिस्ट्री/i.test(q)) {
+            const mem = document.getElementById("kisanLandMemoryPanel");
+            if (mem) mem.scrollIntoView({ behavior: "smooth", block: "center" });
+            clickElementByText(/माझ्या\s*नोंदी/i);
+            showGuideToast("तुम्हाला <b>माझ्या नोंदी व हिस्ट्री</b> विभागात आणले आहे. येथे मागील नोंदी पाहता येतील किंवा खाली पुढचा प्रश्न विचारता येईल.");
+        }
     }
 
     function matchCropObj(queryStr) {
@@ -2656,27 +2790,53 @@ loadSurveys();
         }
     }
 
-    // माईक किंवा टाईप करून पाठवलेल्या प्रत्येक POST प्रश्नासोबत शेतकऱ्याची सर्व माहिती व बाजारभाव/दर मार्गदर्शन सूचना जोडणे
     const prevFetch = window.fetch;
     window.fetch = async function(input, init) {
+        let rawUserQuestion = "";
         try {
             const url = typeof input === "string" ? input : (input && input.url) || "";
             if (init && init.method && init.method.toUpperCase() === "POST" && typeof init.body === "string" && !/login|auth|token/i.test(url)) {
                 const parsed = JSON.parse(init.body);
                 const key = ["message", "prompt", "question", "text"].find((k) => typeof parsed[k] === "string");
                 if (key && !parsed[key].includes("किसान_साथी_संदर्भ:")) {
+                    rawUserQuestion = parsed[key].trim();
+                    navigateAppByCommand(rawUserQuestion);
                     const fullCtx = collectFullFarmerContext();
                     const instruction = [
                         `किसान_साथी_संदर्भ: ${fullCtx}`,
-                        "सूचना: शेतकऱ्याने व्हॉइस/माईक किंवा टाईप करून विचारलेल्या प्रश्नाचे उत्तर वर दिलेल्या शेतकऱ्याच्या सर्व माहितीनुसार द्या.",
-                        "जर प्रश्न 'बाजारभाव काय?' असा सर्वसाधारण असेल किंवा पीक स्पष्ट नसेल, तर आधी कोणत्या पिकाचा बाजारभाव हवा (उदा. द्राक्ष, टोमॅटो, कांदा इ.) ते विचारून किंवा निवडलेल्या पिकाचे प्रतिकिलो/पॅकिंग-जाळी (उदा. द्राक्षासाठी किलो व एक्सपोर्ट पॅकिंग/जाळी संदर्भ) व दर्जा/प्रतवारीनुसार दर कसा ठरतो ते स्पष्ट सांगा (प्रत्यक्ष रोजचे दर बदलतात हे नमूद करून)."
+                        "सूचना: हा फक्त एकच कायमस्वरूपी सलग संवादाचा धागा आहे. मागील प्रश्न व उत्तरे लक्षात ठेवून थेट व अचूक उत्तर द्या.",
+                        "प्रत्येक उत्तरात सुरुवातीला स्वतःची ओळख ('मी सहाय्यक बोलत आहे') किंवा 'निर्माते व मालक तेजस पवार' अशी प्रस्तावना पुन्हा पुन्हा देऊ नको; थेट विषयाचे उत्तर दे."
                     ].join(" | ");
                     parsed[key] = `${parsed[key]}\n\n[${instruction}]`;
                     init = Object.assign({}, init, { body: JSON.stringify(parsed) });
                 }
             }
         } catch (e) {}
-        return prevFetch.apply(this, arguments);
+
+        const response = await prevFetch.apply(this, arguments);
+        try {
+            if (rawUserQuestion && response && response.clone) {
+                const cloned = response.clone();
+                const contentType = cloned.headers.get("content-type") || "";
+                if (contentType.includes("application/json")) {
+                    const data = await cloned.json();
+                    const ansField = ["answer", "reply", "response", "text", "message"].find((f) => typeof data[f] === "string");
+                    if (ansField) {
+                        const cleaned = cleanBoilerplateIntro(data[ansField]);
+                        appendSingleThread(rawUserQuestion, cleaned);
+                        if (cleaned !== data[ansField]) {
+                            data[ansField] = cleaned;
+                            return new Response(JSON.stringify(data), {
+                                status: response.status,
+                                statusText: response.statusText,
+                                headers: response.headers
+                            });
+                        }
+                    }
+                }
+            }
+        } catch (e) {}
+        return response;
     };
 
     function bootAllMarketHub() {
@@ -2691,7 +2851,7 @@ loadSurveys();
         bootAllMarketHub();
     }
     setTimeout(bootAllMarketHub, 450);
-})();
+})();;
 </script>
 </body>
 </html>
