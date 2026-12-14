@@ -2091,7 +2091,8 @@ loadSurveys();
     } else {
         bootAll();
     }
-})();(function initGrapeAndCropMasterIntelligence() {
+})();
+(function initGrapeAndCropMasterIntelligence() {
     const MARKET_STATE_KEY = "kisan_sathi_market_hub_state_v1";
     const CONTEXT_KEY = "kisan_sathi_farm_context_v1";
     const LAND_LOG_KEY = "kisan_sathi_land_history_v1";
