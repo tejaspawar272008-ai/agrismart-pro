@@ -2091,10 +2091,10 @@ loadSurveys();
     } else {
         bootAll();
     }
-})();
-(function initGrapeAndCropMasterIntelligence() {
+})();(function initGrapeAndCropMasterIntelligence() {
     const MARKET_STATE_KEY = "kisan_sathi_market_hub_state_v1";
     const CONTEXT_KEY = "kisan_sathi_farm_context_v1";
+    const LAND_LOG_KEY = "kisan_sathi_land_history_v1";
 
     const MAHARASHTRA_CROPS = [
         {
@@ -2103,8 +2103,8 @@ loadSurveys();
             icon: "🍇",
             category: "फळपिक / बागायत",
             markets: "पिंपळगाव बसवंत, लासलगाव, नाशिक, सांगली, तासगाव, पंढरपूर व निर्यात पॅकहाऊस",
-            grading: "एक्सपोर्टसाठी एकसारखा मणी आकार, घडाचा वजन-आकार, देठ हिरवा/मजबूत व अवशेष तपासणी; लोकलसाठी गोडी व चमक.",
-            advice: "काढणीपूर्वी घड व मण्यांची प्रतवारी करा; सकाळच्या थंड वेळी तोडणी केल्यास टिकवणक्षमता व दर चांगला राहतो. अधिकृत APMC/निर्यातदार व्यवस्थेतून विक्रीचे नियोजन करा."
+            grading: "एक्सपोर्टसाठी एकसारखा मणी आकार, घडाचा वजन-आकार, देठ हिरवा व मजबूत, अवशेष तपासणी; पॅकिंगमध्ये किलो व जाळी/क्रेट वजन नियोजन; लोकलसाठी गोडी व चमक.",
+            advice: "द्राक्षाचा दर प्रतिकिलो तसेच एक्सपोर्ट पॅकिंग/जाळी (उदा. 10 किलो किंवा निर्यात पॅकिंग) आणि मणी-घडाच्या दर्जावर अवलंबून असतो; प्रत्यक्ष दर दररोज बदलतात. सकाळी थंडीत तोडणी करून प्रतवारीप्रमाणे विक्रीचे नियोजन करा."
         },
         {
             id: "tomato",
@@ -2112,8 +2112,8 @@ loadSurveys();
             icon: "🍅",
             category: "भाजीपाला",
             markets: "नारायणगाव, जुन्नर, पुणे, नाशिक, कोल्हापूर, नागपूर व जवळची APMC",
-            grading: "लांबच्या बाजारासाठी हिरवट-लाल कडक फळे; स्थानिक/ताज्या विक्रीसाठी लाल व एकसारख्या आकाराची फळे; क्रेटमध्ये व्यवस्थित पॅकिंग.",
-            advice: "पावसाळा/उन्हाळ्यातील आवक पाहून तोडणीचे नियोजन करा; क्रेटमध्ये दाटीवाटी न करता प्रतवारी केल्यास बाजारभाव सुधारतो."
+            grading: "लांबच्या बाजारासाठी हिरवट-लाल कडक फळे; स्थानिक विक्रीसाठी लाल व एकसारखी फळे; क्रेटमध्ये व्यवस्थित पॅकिंग.",
+            advice: "आवक व मागणीप्रमाणे क्रेट/किलो दर बदलतात; क्रेटमध्ये दाटीवाटी न करता प्रतवारी केल्यास बाजारभाव सुधारतो."
         },
         {
             id: "onion",
@@ -2122,7 +2122,7 @@ loadSurveys();
             category: "कंदपिक",
             markets: "लासलगाव, पिंपळगाव बसवंत, उमराणे, चांदवड, मनमाड, पुणे व सोलापूर APMC",
             grading: "रंग, आकार, मान सुकलेली आणि कुज किंवा डाग नसलेला कांदा.",
-            advice: "कांदा काढणीनंतर व्यवस्थित सुकवून घ्या; साठवणुकीचा कांदा की थेट विक्रीचा कांदा हे प्रतवारी व बाजारातील आवक पाहून ठरवा."
+            advice: "कांदा काढणीनंतर व्यवस्थित सुकवून घ्या; साठवणुकीचा की थेट विक्रीचा कांदा हे प्रतवारी व बाजारातील आवक पाहून ठरवा."
         },
         {
             id: "soybean",
@@ -2139,7 +2139,7 @@ loadSurveys();
             icon: "☁️",
             category: "रोकड पीक",
             markets: "अकोला, यवतमाळ, जळगाव, धुळे, परभणी, जालना, वर्धा व अधिकृत खरेदी केंद्रे",
-            grading: "पांढराशुभ्र, कोरडा, पालापाचोळा व ओलावा नसलेला कापूस; वेचणी करताना वेगवेगळ्या दर्जाचा कापूस मिसळू नये.",
+            grading: "पांढराशुभ्र, कोरडा, पालापाचोळा व ओलावा नसलेला कापूस; वेगवेगळ्या दर्जाचा कापूस मिसळू नये.",
             advice: "पहिल्या व पुढील वेचणीचा कापूस स्वच्छ व कोरडा ठेवा; APMC लिलाव किंवा अधिकृत खरेदी व्यवस्थेद्वारे वजनाची खात्री करून विक्री करा."
         },
         {
@@ -2278,6 +2278,42 @@ loadSurveys();
         return "महाराष्ट्र / तुमचे लाइव्ह लोकेशन";
     }
 
+    function collectFullFarmerContext() {
+        const ctx = readJson(CONTEXT_KEY, {});
+        const logs = readJson(LAND_LOG_KEY, []);
+        const recentQs = Array.isArray(logs)
+            ? logs.slice(-5).map((x) => x && x.question).filter(Boolean).join(" ; ")
+            : "";
+
+        let farmerProfile = "";
+        try {
+            const inputs = Array.from(document.querySelectorAll("input, select"));
+            const vals = inputs
+                .map((el) => {
+                    const lbl = (el.placeholder || el.name || el.id || "").trim();
+                    const v = (el.value || "").trim();
+                    return v && lbl ? `${lbl}:${v}` : "";
+                })
+                .filter(Boolean)
+                .slice(0, 6);
+            farmerProfile = vals.join(", ");
+        } catch (e) {}
+
+        const activeCrop = getCurrentCrop();
+        const loc = getCurrentLocation();
+        const st = readJson(MARKET_STATE_KEY, {});
+        const chosenMarketCrop = st.selectedCropName || st.searchQuery || activeCrop || "अनिश्चित";
+
+        return [
+            `लोकेशन=${loc}`,
+            `निवडलेले_पीक=${activeCrop || "निवडलेले नाही"}`,
+            `बाजारभाव_पीक=${chosenMarketCrop}`,
+            farmerProfile ? `शेतकरी_नोंदी=[${farmerProfile}]` : "",
+            ctx.acres ? `क्षेत्र=${ctx.acres}` : "",
+            recentQs ? `मागील_प्रश्न=${recentQs}` : ""
+        ].filter(Boolean).join(" | ");
+    }
+
     function matchCropObj(queryStr) {
         const q = (queryStr || "").trim().toLowerCase();
         if (!q) return null;
@@ -2407,7 +2443,7 @@ loadSurveys();
             stopMarathiSpeech();
             const cropObj = getActiveCropObj();
             const loc = getCurrentLocation();
-            const promptText = `${cropObj.name} या पिकासाठी ${loc} व महाराष्ट्रातील प्रमुख बाजार समित्यांमध्ये कसे विकावे, प्रतवारी कशी करावी, जवळचे योग्य मार्केट कोणते, नवीन किंवा अधिकृत व्यापाऱ्यांशी कसा संपर्क साधावा आणि विक्रीचे संपूर्ण नियोजन कसे असावे याचे सविस्तर मार्गदर्शन द्या.`;
+            const promptText = `${cropObj.name} या पिकाचा बाजारभाव काय असतो, किलो किंवा जाळी/क्रेट पॅकिंग व दर्जा कसा ठरतो, ${loc} जवळील योग्य मार्केट कोणते आणि विक्रीचे नियोजन कसे असावे याचे सविस्तर मार्गदर्शन द्या.`;
             const inputBox = document.querySelector("textarea, input[type='text']:not(#kmHubSearchInput)");
             if (inputBox) {
                 inputBox.value = promptText;
@@ -2480,13 +2516,13 @@ loadSurveys();
                 <b>📍 प्रमुख बाजार व खरेदी केंद्रे:</b> ${active.markets} (तुमचे लोकेशन: ${loc})
             </div>
             <div style="font-size:12px;line-height:1.55;color:#e2e8f0;margin-bottom:6px;">
-                <b>📦 प्रतवारी व पॅकिंग निकष:</b> ${active.grading}
+                <b>📦 प्रतवारी व पॅकिंग/वजन निकष:</b> ${active.grading}
             </div>
             <div style="font-size:12px;line-height:1.55;color:#fde68a;">
-                <b>💡 विक्री व मार्केट सल्ला:</b> ${active.advice}
+                <b>💡 विक्री व दर मार्गदर्शक:</b> ${active.advice}
             </div>
             <div style="font-size:11px;color:#94a3b8;margin-top:8px;">
-                * प्रत्यक्ष दैनिक लिलाव दर दररोज बदलतात; व्यवहारापूर्वी संबंधित APMC/खरेदी केंद्राशी खात्री करून घ्या.
+                * प्रत्यक्ष दैनिक बाजारभाव/एक्सपोर्ट दर रोज बदलतात; व्यवहारापूर्वी संबंधित APMC/खरेदी केंद्राशी खात्री करा.
             </div>
         `;
 
@@ -2518,7 +2554,7 @@ loadSurveys();
                 </div>
                 <div style="font-size:11px;color:#6ee7b7;margin-bottom:4px;">${c.category}</div>
                 <div style="font-size:11px;color:#cbd5e1;line-height:1.4;margin-bottom:5px;"><b>मार्केट:</b> ${c.markets}</div>
-                <div style="font-size:11px;color:#94a3b8;line-height:1.35;"><b>प्रतवारी:</b> ${c.grading}</div>
+                <div style="font-size:11px;color:#94a3b8;line-height:1.35;"><b>प्रतवारी/पॅकिंग:</b> ${c.grading}</div>
             </div>
         `).join("");
 
@@ -2619,18 +2655,22 @@ loadSurveys();
         }
     }
 
+    // माईक किंवा टाईप करून पाठवलेल्या प्रत्येक POST प्रश्नासोबत शेतकऱ्याची सर्व माहिती व बाजारभाव/दर मार्गदर्शन सूचना जोडणे
     const prevFetch = window.fetch;
     window.fetch = async function(input, init) {
         try {
             const url = typeof input === "string" ? input : (input && input.url) || "";
             if (init && init.method && init.method.toUpperCase() === "POST" && typeof init.body === "string" && !/login|auth|token/i.test(url)) {
-                const active = getActiveCropObj();
-                const loc = getCurrentLocation();
                 const parsed = JSON.parse(init.body);
                 const key = ["message", "prompt", "question", "text"].find((k) => typeof parsed[k] === "string");
-                if (key && active && !parsed[key].includes("बाजारभाव संदर्भ:")) {
-                    const ctxLine = `बाजारभाव संदर्भ: पीक=${active.name} | लोकेशन=${loc} | प्रमुख मार्केट=${active.markets}`;
-                    parsed[key] = `${parsed[key]}\n\n[${ctxLine}]`;
+                if (key && !parsed[key].includes("किसान_साथी_संदर्भ:")) {
+                    const fullCtx = collectFullFarmerContext();
+                    const instruction = [
+                        `किसान_साथी_संदर्भ: ${fullCtx}`,
+                        "सूचना: शेतकऱ्याने व्हॉइस/माईक किंवा टाईप करून विचारलेल्या प्रश्नाचे उत्तर वर दिलेल्या शेतकऱ्याच्या सर्व माहितीनुसार द्या.",
+                        "जर प्रश्न 'बाजारभाव काय?' असा सर्वसाधारण असेल किंवा पीक स्पष्ट नसेल, तर आधी कोणत्या पिकाचा बाजारभाव हवा (उदा. द्राक्ष, टोमॅटो, कांदा इ.) ते विचारून किंवा निवडलेल्या पिकाचे प्रतिकिलो/पॅकिंग-जाळी (उदा. द्राक्षासाठी किलो व एक्सपोर्ट पॅकिंग/जाळी संदर्भ) व दर्जा/प्रतवारीनुसार दर कसा ठरतो ते स्पष्ट सांगा (प्रत्यक्ष रोजचे दर बदलतात हे नमूद करून)."
+                    ].join(" | ");
+                    parsed[key] = `${parsed[key]}\n\n[${instruction}]`;
                     init = Object.assign({}, init, { body: JSON.stringify(parsed) });
                 }
             }
