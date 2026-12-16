@@ -2096,7 +2096,7 @@ loadSurveys();
     const MARKET_STATE_KEY = "kisan_sathi_market_hub_state_v1";
     const CONTEXT_KEY = "kisan_sathi_farm_context_v1";
     const LAND_LOG_KEY = "kisan_sathi_land_history_v1";
-    const SINGLE_THREAD_KEY = "kisan_sathi_single_chat_thread_v1";
+    const PERSISTENT_CHAT_KEY = "kisan_sathi_persistent_chat_v1";
 
     const MAHARASHTRA_CROPS = [
         {
@@ -2256,16 +2256,52 @@ loadSurveys();
         } catch (e) {}
     }
 
-    // एकच कायमस्वरूपी चॅट धागा (ॲपमधून बाहेर पडून परत आल्यावरही टिकून राहतो)
-    function readSingleThread() {
-        return readJson(SINGLE_THREAD_KEY, []);
+    function stripInstructionTag(str) {
+        if (typeof str !== "string") return "";
+        return str.replace(/\n\n\[किसान_साथी_संदर्भ:[\s\S]*$/i, "").trim();
     }
 
-    function appendSingleThread(userQ, aiA) {
-        const list = readSingleThread();
-        if (userQ) list.push({ role: "user", text: userQ });
-        if (aiA) list.push({ role: "assistant", text: aiA });
-        writeJson(SINGLE_THREAD_KEY, list.slice(-24));
+    function readPersistentThread() {
+        return readJson(PERSISTENT_CHAT_KEY, []);
+    }
+
+    function recordUserQuestion(userQ) {
+        const cleanQ = stripInstructionTag(userQ);
+        if (!cleanQ) return;
+        const list = readPersistentThread();
+        const last = list[list.length - 1];
+        if (!last || last.role !== "user" || last.text !== cleanQ) {
+            list.push({ role: "user", text: cleanQ, at: Date.now() });
+            writeJson(PERSISTENT_CHAT_KEY, list.slice(-40));
+        }
+    }
+
+    function recordAssistantAnswer(aiA) {
+        const cleanA = cleanBoilerplateIntro(aiA);
+        if (!cleanA) return;
+        const list = readPersistentThread();
+        const last = list[list.length - 1];
+        if (!last || last.role !== "assistant" || last.text !== cleanA) {
+            list.push({ role: "assistant", text: cleanA, at: Date.now() });
+            writeJson(PERSISTENT_CHAT_KEY, list.slice(-40));
+        }
+    }
+
+    function getPreviousUserQuestion(currentQ) {
+        const cleanCurrent = stripInstructionTag(currentQ);
+        const userQs = readPersistentThread()
+            .filter((m) => m.role === "user" && m.text)
+            .map((m) => m.text);
+        if (!userQs.length) return "";
+        if (userQs[userQs.length - 1] === cleanCurrent) {
+            return userQs.length >= 2 ? userQs[userQs.length - 2] : "";
+        }
+        return userQs[userQs.length - 1];
+    }
+
+    function isAskingForPreviousQuestion(text) {
+        const q = (text || "").toLowerCase();
+        return /मगाचा\s*प्रश्न|मागचा\s*प्रश्न|आधीचा\s*प्रश्न|काय\s*विचारलं|काय\s*विचारला|काय\s*म्हणालो|काय\s*बोललो|सांग\s*परत/i.test(q);
     }
 
     function getCurrentCrop() {
@@ -2313,9 +2349,9 @@ loadSurveys();
             farmerProfile = vals.join(", ");
         } catch (e) {}
 
-        const thread = readSingleThread();
+        const thread = readPersistentThread();
         const threadSummary = thread
-            .slice(-10)
+            .slice(-12)
             .map((m) => `${m.role === "user" ? "शेतकरी" : "उत्तर"}: ${m.text}`)
             .join(" || ");
 
@@ -2330,7 +2366,7 @@ loadSurveys();
             `बाजारभाव_पीक=${chosenMarketCrop}`,
             farmerProfile ? `शेतकरी_नोंदी=[${farmerProfile}]` : "",
             ctx.acres ? `क्षेत्र=${ctx.acres}` : "",
-            threadSummary ? `एकच_सलग_चॅट_धागा=[${threadSummary}]` : (recentQs ? `मागील_प्रश्न=${recentQs}` : "")
+            threadSummary ? `एकच_कायमस्वरूपी_चॅट=[${threadSummary}]` : (recentQs ? `मागील_प्रश्न=${recentQs}` : "")
         ].filter(Boolean).join(" | ");
     }
 
@@ -2339,12 +2375,12 @@ loadSurveys();
         let out = text
             .replace(/नमस्कार[! ]*\s*मी\s*['"]?किसान\s+साथी['"]?[\s\S]*?(?=\n\n|\*\*|$)/i, "")
             .replace(/नमस्कार\s+शेतकरी\s+बंधू[,!]?\s*मी\s*['"]?किसान\s+साथी['"]?[\s\S]*?(?=\n\n|\*\*|$)/i, "")
+            .replace(/आमचे\s+निर्माते\s+आणि\s+ओनर[\s\S]*?(?=\n\n|\*\*|$)/i, "")
             .replace(/या\s+ॲपचे\s*\*?\*?\s*निर्माते\s+आणि\s+मालक[\s\S]*?(?=\n\n|\*\*|$)/i, "")
             .trim();
         return out || text.trim();
     }
 
-    // वापरकर्त्याने सांगितलेल्या जागी/सेक्शनवर घेऊन जाणे व मार्गदर्शन करणे
     function showGuideToast(msg) {
         let box = document.getElementById("kisanGuidedNavToast");
         if (!box) {
@@ -2793,6 +2829,7 @@ loadSurveys();
     const prevFetch = window.fetch;
     window.fetch = async function(input, init) {
         let rawUserQuestion = "";
+        let prevUserQ = "";
         try {
             const url = typeof input === "string" ? input : (input && input.url) || "";
             if (init && init.method && init.method.toUpperCase() === "POST" && typeof init.body === "string" && !/login|auth|token/i.test(url)) {
@@ -2800,13 +2837,21 @@ loadSurveys();
                 const key = ["message", "prompt", "question", "text"].find((k) => typeof parsed[k] === "string");
                 if (key && !parsed[key].includes("किसान_साथी_संदर्भ:")) {
                     rawUserQuestion = parsed[key].trim();
+                    prevUserQ = getPreviousUserQuestion(rawUserQuestion);
+                    recordUserQuestion(rawUserQuestion);
                     navigateAppByCommand(rawUserQuestion);
+
                     const fullCtx = collectFullFarmerContext();
+                    const prevHint = isAskingForPreviousQuestion(rawUserQuestion) && prevUserQ
+                        ? `तुम्ही मगाशी विचारलेला प्रश्न होता: "${prevUserQ}". `
+                        : "";
                     const instruction = [
                         `किसान_साथी_संदर्भ: ${fullCtx}`,
-                        "सूचना: हा फक्त एकच कायमस्वरूपी सलग संवादाचा धागा आहे. मागील प्रश्न व उत्तरे लक्षात ठेवून थेट व अचूक उत्तर द्या.",
-                        "प्रत्येक उत्तरात सुरुवातीला स्वतःची ओळख ('मी सहाय्यक बोलत आहे') किंवा 'निर्माते व मालक तेजस पवार' अशी प्रस्तावना पुन्हा पुन्हा देऊ नको; थेट विषयाचे उत्तर दे."
-                    ].join(" | ");
+                        prevHint ? `मागचा_प्रश्न_उत्तर: ${prevHint}` : "",
+                        "सूचना: हा फक्त एकच कायमस्वरूपी सलग चॅट धागा आहे. मागील प्रश्न व उत्तरे लक्षात ठेवून थेट व अचूक उत्तर द्या.",
+                        "सुरुवातीला स्वतःची ओळख ('मी सहाय्यक बोलत आहे') किंवा 'निर्माते व मालक तेजस पवार' अशी प्रस्तावना पुन्हा पुन्हा देऊ नको; थेट मुद्द्याचे उत्तर दे."
+                    ].filter(Boolean).join(" | ");
+
                     parsed[key] = `${parsed[key]}\n\n[${instruction}]`;
                     init = Object.assign({}, init, { body: JSON.stringify(parsed) });
                 }
@@ -2822,8 +2867,11 @@ loadSurveys();
                     const data = await cloned.json();
                     const ansField = ["answer", "reply", "response", "text", "message"].find((f) => typeof data[f] === "string");
                     if (ansField) {
-                        const cleaned = cleanBoilerplateIntro(data[ansField]);
-                        appendSingleThread(rawUserQuestion, cleaned);
+                        let cleaned = cleanBoilerplateIntro(data[ansField]);
+                        if (isAskingForPreviousQuestion(rawUserQuestion) && prevUserQ && !cleaned.includes(prevUserQ)) {
+                            cleaned = `तुम्ही मगाशी **"${prevUserQ}"** हा प्रश्न विचारला होता.\n\n${cleaned}`;
+                        }
+                        recordAssistantAnswer(cleaned);
                         if (cleaned !== data[ansField]) {
                             data[ansField] = cleaned;
                             return new Response(JSON.stringify(data), {
@@ -2851,7 +2899,7 @@ loadSurveys();
         bootAllMarketHub();
     }
     setTimeout(bootAllMarketHub, 450);
-})();;
+})();
 </script>
 </body>
 </html>
