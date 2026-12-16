@@ -2097,6 +2097,7 @@ loadSurveys();
     const CONTEXT_KEY = "kisan_sathi_farm_context_v1";
     const LAND_LOG_KEY = "kisan_sathi_land_history_v1";
     const PERSISTENT_CHAT_KEY = "kisan_sathi_persistent_chat_v1";
+    const LIVE_GPS_CACHE_KEY = "kisan_sathi_live_gps_weather_v1";
 
     const MAHARASHTRA_CROPS = [
         {
@@ -2106,7 +2107,7 @@ loadSurveys();
             category: "फळपिक / बागायत",
             markets: "पिंपळगाव बसवंत, लासलगाव, नाशिक, सांगली, तासगाव, पंढरपूर व निर्यात पॅकहाऊस",
             grading: "एक्सपोर्टसाठी एकसारखा मणी आकार, घडाचा वजन-आकार, देठ हिरवा व मजबूत, अवशेष तपासणी; पॅकिंगमध्ये किलो व जाळी/क्रेट वजन नियोजन; लोकलसाठी गोडी व चमक.",
-            advice: "द्राक्षाचा दर प्रतिकिलो तसेच एक्सपोर्ट पॅकिंग/जाळी (उदा. 10 किलो किंवा निर्यात पॅकिंग) आणि मणी-घडाच्या दर्जावर अवलंबून असतो; प्रत्यक्ष दर दररोज बदलतात. सकाळी थंडीत तोडणी करून प्रतवारीप्रमाणे विक्रीचे नियोजन करा."
+            advice: "द्राक्षाचा दर प्रतिकिलो तसेच एक्सपोर्ट पॅकिंग/जाळी आणि मणी-घडाच्या दर्जावर अवलंबून असतो; प्रत्यक्ष दर दररोज बदलतात. सकाळी थंडीत तोडणी करून प्रतवारीप्रमाणे विक्रीचे नियोजन करा."
         },
         {
             id: "tomato",
@@ -2218,11 +2219,45 @@ loadSurveys();
         }
     ];
 
+    function injectFuturisticTheme() {
+        if (document.getElementById("kisanFuturisticThemeStyle")) return;
+        const st = document.createElement("style");
+        st.id = "kisanFuturisticThemeStyle";
+        st.textContent = `
+            body {
+                background: radial-gradient(circle at 15% 10%, #0b2926 0%, #050b16 48%, #020617 100%) !important;
+                color: #f8fafc !important;
+                padding-bottom: 105px !important;
+                font-family: 'Segoe UI', system-ui, -apple-system, sans-serif !important;
+            }
+            section, .card, [class*="card"], [class*="panel"] {
+                backdrop-filter: blur(14px);
+                -webkit-backdrop-filter: blur(14px);
+                border-radius: 18px !important;
+                transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+            }
+            #kisanMarketDashboardCard:hover {
+                transform: translateY(-3px);
+                border-color: #34d399 !important;
+                box-shadow: 0 12px 28px rgba(16, 185, 129, 0.22);
+            }
+            @keyframes kisanPulseGlow {
+                0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+                70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+                100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+            }
+            .kisan-mic-live {
+                background: #dc2626 !important;
+                color: #fff !important;
+                animation: kisanPulseGlow 1.4s infinite;
+            }
+        `;
+        document.head.appendChild(st);
+    }
+
     function stopMarathiSpeech() {
         try {
-            if ("speechSynthesis" in window) {
-                window.speechSynthesis.cancel();
-            }
+            if ("speechSynthesis" in window) window.speechSynthesis.cancel();
         } catch (e) {}
     }
 
@@ -2317,7 +2352,7 @@ loadSurveys();
         return "";
     }
 
-    function getCurrentLocation() {
+    function getSavedLocation() {
         try {
             if (typeof window.currentLocationLabel === "string" && window.currentLocationLabel.trim()) {
                 return window.currentLocationLabel.trim();
@@ -2325,60 +2360,187 @@ loadSurveys();
             const ctx = readJson(CONTEXT_KEY, {});
             if (ctx.location) return ctx.location;
         } catch (e) {}
-        return "महाराष्ट्र / तुमचे लाइव्ह लोकेशन";
+        return "तुमचे सेव्ह केलेले ठिकाण";
     }
 
-    function collectFullFarmerContext() {
+    async function fetchRealLiveGPSWeather() {
+        return new Promise((resolve) => {
+            if (!("geolocation" in navigator)) {
+                resolve({ ok: false, error: "या डिव्हाइसवर GPS उपलब्ध नाही." });
+                return;
+            }
+            navigator.geolocation.getCurrentPosition(
+                async (pos) => {
+                    try {
+                        const lat = Number(pos.coords.latitude.toFixed(4));
+                        const lon = Number(pos.coords.longitude.toFixed(4));
+                        const [wRes, gRes] = await Promise.all([
+                            fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`),
+                            fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=mr,en`)
+                        ]);
+                        const wData = await wRes.json();
+                        let placeName = `GPS (${lat}, ${lon})`;
+                        try {
+                            const gData = await gRes.json();
+                            const addr = gData.address || {};
+                            const city = addr.village || addr.town || addr.city || addr.suburb || addr.county || "";
+                            const state = addr.state || "";
+                            if (city || state) placeName = [city, state].filter(Boolean).join(", ");
+                        } catch (e) {}
+
+                        const cur = wData.current || {};
+                        const daily = wData.daily || {};
+                        const result = {
+                            ok: true,
+                            place: placeName,
+                            lat,
+                            lon,
+                            temp: cur.temperature_2m,
+                            humidity: cur.relative_humidity_2m,
+                            wind: cur.wind_speed_10m,
+                            rainNow: cur.precipitation,
+                            maxTemp: Array.isArray(daily.temperature_2m_max) ? daily.temperature_2m_max[0] : null,
+                            minTemp: Array.isArray(daily.temperature_2m_min) ? daily.temperature_2m_min[0] : null,
+                            rainProb: Array.isArray(daily.precipitation_probability_max) ? daily.precipitation_probability_max[0] : null,
+                            fetchedAt: new Date().toLocaleTimeString("mr-IN", { hour: "2-digit", minute: "2-digit" })
+                        };
+                        writeJson(LIVE_GPS_CACHE_KEY, result);
+                        resolve(result);
+                    } catch (err) {
+                        resolve({ ok: false, error: "हवामान सर्व्हरशी संपर्क होऊ शकला नाही. इंटरनेट तपासा." });
+                    }
+                },
+                () => {
+                    resolve({ ok: false, error: "अचूक हवामानासाठी कृपया ब्राउझरमध्ये GPS / Location परवानगी (Allow) द्या." });
+                },
+                { enableHighAccuracy: true, timeout: 9000, maximumAge: 60000 }
+            );
+        });
+    }
+
+    function renderLiveWeatherCard(data) {
+        let box = document.getElementById("kisanRealGpsWeatherCard");
+        if (!box) {
+            box = document.createElement("section");
+            box.id = "kisanRealGpsWeatherCard";
+            box.style.cssText = [
+                "margin:14px auto",
+                "max-width:980px",
+                "padding:16px 18px",
+                "border-radius:18px",
+                "background:linear-gradient(135deg, rgba(14,116,144,0.28), rgba(15,23,42,0.94))",
+                "border:1px solid rgba(56,189,248,0.5)",
+                "color:#f8fafc",
+                "box-shadow:0 12px 30px rgba(0,0,0,0.4)"
+            ].join(";");
+            const anchor = document.getElementById("kisanLandMemoryPanel");
+            if (anchor && anchor.parentElement) {
+                anchor.insertAdjacentElement("beforebegin", box);
+            } else {
+                document.body.prepend(box);
+            }
+        }
+        if (!data.ok) {
+            box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div style="font-size:13px;color:#fde68a;"><b>📍 लाइव्ह GPS हवामान:</b> ${data.error}</div>
+                <button type="button" id="kisanRetryGpsBtn" style="padding:6px 12px;border-radius:10px;border:1px solid #38bdf8;background:#0c4a6e;color:#e0f2fe;font-size:12px;font-weight:700;cursor:pointer;">पुन्हा GPS तपासा</button>
+            </div>`;
+            const rb = document.getElementById("kisanRetryGpsBtn");
+            if (rb) rb.onclick = async () => renderLiveWeatherCard(await fetchRealLiveGPSWeather());
+            return;
+        }
+        box.innerHTML = `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px;">
+                <div style="font-size:15px;font-weight:800;color:#7dd3fc;">🌤️ प्रत्यक्ष लाइव्ह GPS हवामान: ${data.place}</div>
+                <span style="font-size:11px;color:#94a3b8;">GPS: ${data.lat}, ${data.lon} • वेळ: ${data.fetchedAt}</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;font-size:13px;">
+                <div style="padding:8px 10px;border-radius:10px;background:rgba(2,6,23,0.65);">🌡️ आताचे तापमान: <b>${data.temp}°C</b></div>
+                <div style="padding:8px 10px;border-radius:10px;background:rgba(2,6,23,0.65);">📈 कमाल / किमान: <b>${data.maxTemp}° / ${data.minTemp}°C</b></div>
+                <div style="padding:8px 10px;border-radius:10px;background:rgba(2,6,23,0.65);">💧 आर्द्रता: <b>${data.humidity}%</b></div>
+                <div style="padding:8px 10px;border-radius:10px;background:rgba(2,6,23,0.65);">🌧️ पाऊस शक्यता: <b>${data.rainProb ?? 0}%</b></div>
+                <div style="padding:8px 10px;border-radius:10px;background:rgba(2,6,23,0.65);">💨 वारा वेग: <b>${data.wind} km/h</b></div>
+            </div>
+        `;
+    }
+
+    // खाजगी डेटा (पासवर्ड, कीज, सर्व्हर रचना) न पाठवता फक्त उघड शेती/ॲप संदर्भ एकत्र करणे
+    function collectSafePublicContext() {
         const ctx = readJson(CONTEXT_KEY, {});
         const logs = readJson(LAND_LOG_KEY, []);
+        const gps = readJson(LIVE_GPS_CACHE_KEY, null);
         const recentQs = Array.isArray(logs)
             ? logs.slice(-5).map((x) => x && x.question).filter(Boolean).join(" ; ")
             : "";
 
-        let farmerProfile = "";
+        let safeInputs = "";
         try {
             const inputs = Array.from(document.querySelectorAll("input, select"));
             const vals = inputs
+                .filter((el) => {
+                    const t = (el.type || "").toLowerCase();
+                    const idOrName = `${el.id || ""} ${el.name || ""} ${el.placeholder || ""}`.toLowerCase();
+                    return t !== "password" &&
+                        !/password|pass|secret|token|key|auth|api|pin|otp/i.test(idOrName) &&
+                        el.id !== "kisanFuturisticInput" &&
+                        el.id !== "kmHubSearchInput";
+                })
                 .map((el) => {
                     const lbl = (el.placeholder || el.name || el.id || "").trim();
                     const v = (el.value || "").trim();
                     return v && lbl ? `${lbl}:${v}` : "";
                 })
                 .filter(Boolean)
-                .slice(0, 6);
-            farmerProfile = vals.join(", ");
+                .slice(0, 5);
+            safeInputs = vals.join(", ");
         } catch (e) {}
 
         const thread = readPersistentThread();
         const threadSummary = thread
-            .slice(-12)
-            .map((m) => `${m.role === "user" ? "शेतकरी" : "उत्तर"}: ${m.text}`)
+            .slice(-10)
+            .map((m) => `${m.role === "user" ? "वापरकर्ता" : "उत्तर"}: ${m.text}`)
             .join(" || ");
 
         const activeCrop = getCurrentCrop();
-        const loc = getCurrentLocation();
+        const savedLoc = getSavedLocation();
         const st = readJson(MARKET_STATE_KEY, {});
         const chosenMarketCrop = st.selectedCropName || st.searchQuery || activeCrop || "अनिश्चित";
 
+        const gpsText = gps && gps.ok
+            ? `GPS_ठिकाण=${gps.place} | तापमान=${gps.temp}°C (कमाल ${gps.maxTemp}°/किमान ${gps.minTemp}°C) | आर्द्रता=${gps.humidity}% | पाऊस_शक्यता=${gps.rainProb}% | वारा=${gps.wind}km/h`
+            : "";
+
         return [
-            `लोकेशन=${loc}`,
-            `निवडलेले_पीक=${activeCrop || "निवडलेले नाही"}`,
+            `ठिकाण=${savedLoc}`,
+            gpsText,
+            `पीक=${activeCrop || "निवडलेले नाही"}`,
             `बाजारभाव_पीक=${chosenMarketCrop}`,
-            farmerProfile ? `शेतकरी_नोंदी=[${farmerProfile}]` : "",
+            safeInputs ? `सार्वजनिक_नोंदी=[${safeInputs}]` : "",
             ctx.acres ? `क्षेत्र=${ctx.acres}` : "",
-            threadSummary ? `एकच_कायमस्वरूपी_चॅट=[${threadSummary}]` : (recentQs ? `मागील_प्रश्न=${recentQs}` : "")
+            threadSummary ? `चॅट_धागा=[${threadSummary}]` : (recentQs ? `मागील_प्रश्न=${recentQs}` : "")
         ].filter(Boolean).join(" | ");
     }
 
     function cleanBoilerplateIntro(text) {
         if (typeof text !== "string") return text;
         let out = text
+            .replace(/^[^\n]*?(?:सहाय्यक|निर्माते|ओनर|मालक|संपादक)[^\n]*\n+/i, "")
             .replace(/नमस्कार[! ]*\s*मी\s*['"]?किसान\s+साथी['"]?[\s\S]*?(?=\n\n|\*\*|$)/i, "")
             .replace(/नमस्कार\s+शेतकरी\s+बंधू[,!]?\s*मी\s*['"]?किसान\s+साथी['"]?[\s\S]*?(?=\n\n|\*\*|$)/i, "")
-            .replace(/आमचे\s+निर्माते\s+आणि\s+ओनर[\s\S]*?(?=\n\n|\*\*|$)/i, "")
-            .replace(/या\s+ॲपचे\s*\*?\*?\s*निर्माते\s+आणि\s+मालक[\s\S]*?(?=\n\n|\*\*|$)/i, "")
+            .replace(/(?:आमचे|या\s+ॲपचे)\s*\*?\*?\s*(?:निर्माते|ओनर|मालक|संपादक)[\s\S]*?(?=\n\n|\*\*|$)/i, "")
             .trim();
         return out || text.trim();
+    }
+
+    function scrubDefaultIntroInDom() {
+        const nodes = Array.from(document.querySelectorAll("div, p, span"));
+        nodes.forEach((el) => {
+            if (el.children.length > 1) return;
+            const txt = (el.innerText || "").trim();
+            if (/^नमस्कार[! ]*मी\s+किसान\s+साथी\s+सहाय्यक\s+आहे/i.test(txt)) {
+                el.innerText = "तुमचा प्रश्न बोला किंवा लिहा; मी थेट उत्तर देईन.";
+            }
+        });
     }
 
     function showGuideToast(msg) {
@@ -2388,26 +2550,26 @@ loadSurveys();
             box.id = "kisanGuidedNavToast";
             box.style.cssText = [
                 "position:fixed",
-                "bottom:72px",
+                "bottom:88px",
                 "left:50%",
                 "transform:translateX(-50%)",
                 "max-width:92vw",
-                "width:540px",
+                "width:560px",
                 "padding:12px 15px",
-                "border-radius:14px",
-                "background:#0f172a",
+                "border-radius:16px",
+                "background:rgba(15,23,42,0.96)",
                 "border:1px solid #34d399",
                 "color:#f8fafc",
                 "font-size:12px",
                 "line-height:1.5",
-                "box-shadow:0 12px 32px rgba(0,0,0,0.6)",
+                "box-shadow:0 12px 32px rgba(0,0,0,0.65)",
                 "z-index:9999",
                 "display:none"
             ].join(";");
             document.body.appendChild(box);
         }
         box.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
-            <div><b style="color:#6ee7b7;">🧭 ॲप मार्गदर्शन:</b> ${msg}</div>
+            <div><b style="color:#6ee7b7;">🧭 मार्गदर्शन:</b> ${msg}</div>
             <button type="button" id="kisanCloseNavToast" style="background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:2px 7px;cursor:pointer;font-size:11px;">✕</button>
         </div>`;
         box.style.display = "block";
@@ -2429,10 +2591,18 @@ loadSurveys();
         return null;
     }
 
-    function navigateAppByCommand(text) {
+    async function navigateAppByCommand(text) {
         const q = (text || "").toLowerCase();
+        if (/हवामान|पाऊस|तापमान|weather/i.test(q)) {
+            const liveW = await fetchRealLiveGPSWeather();
+            renderLiveWeatherCard(liveW);
+            const card = document.getElementById("kisanRealGpsWeatherCard");
+            if (card) card.scrollIntoView({ behavior: "smooth", block: "center" });
+            return liveW;
+        }
+
         const wantsMove = /घेऊन\s*चल|ने\s*ना|दाखव|उघड|कुठे\s*आहे|जायचे\s*आहे|जाऊया|स्थिती\s*नोंद|माहिती\s*नोंद/i.test(q);
-        if (!wantsMove) return;
+        if (!wantsMove) return null;
 
         if (/बाजार\s*भाव|मार्केट|दर/i.test(q)) {
             ensureMarketHub();
@@ -2450,39 +2620,267 @@ loadSurveys();
                 }
                 renderMarketHub();
                 hub.scrollIntoView({ behavior: "smooth", block: "start" });
-                showGuideToast("तुम्हाला <b>बाजार भाव केंद्रात</b> आणले आहे. येथे पीक निवडा/शोधा, मार्केट व प्रतवारी पाहा, खालच्या <b>🔊 ऐका</b> स्पीकरने ऐकता येईल किंवा खालील बॉक्समध्ये पुढचा प्रश्न विचारा.");
+                showGuideToast("बाजार भाव केंद्र उघडले आहे. येथे पीक निवडा/शोधा, मार्केट व प्रतवारी पाहा किंवा खालच्या स्पीकरने ऐका.");
             }
-            return;
-        }
-
-        if (/द्राक्ष|पीक\s*निवड|स्थिती\s*नोंद|लागवड|छाटणी/i.test(q)) {
-            const hit = clickElementByText(/पीक\s*निवडा|पीक/i);
-            showGuideToast("तुम्हाला <b>पीक निवडा / पिकाच्या माहितीच्या</b> विभागात नेले आहे. येथे पीक (उदा. द्राक्ष) व पिकाची स्थिती/नोंद निवडून तुम्ही खालील बॉक्समध्ये पुढील मार्गदर्शन विचारू शकता.");
-            if (!hit) {
-                const mem = document.getElementById("kisanLandMemoryPanel");
-                if (mem) mem.scrollIntoView({ behavior: "smooth", block: "center" });
-            }
-            return;
-        }
-
-        if (/जमीन\s*मोजणी|मोजणी|एकरा/i.test(q)) {
+        } else if (/द्राक्ष|पीक\s*निवड|स्थिती\s*नोंद|लागवड|छाटणी/i.test(q)) {
+            clickElementByText(/पीक\s*निवडा|पीक/i);
+            showGuideToast("पीक निवडा विभागात नेले आहे. येथे पीक व माहिती निवडून खालील बॉक्समध्ये पुढील प्रश्न विचारता येईल.");
+        } else if (/जमीन\s*मोजणी|मोजणी|एकरा/i.test(q)) {
             clickElementByText(/जमीन\s*मोजणी/i);
-            showGuideToast("तुम्हाला <b>जमीन मोजणी</b> विभागात नेले आहे. येथे क्षेत्र व तपशील भरून खालील प्रश्न बॉक्समध्ये शंका विचारू शकता.");
-            return;
-        }
-
-        if (/हवामान|पाऊस/i.test(q)) {
-            clickElementByText(/हवामान/i);
-            showGuideToast("तुम्हाला <b>हवामान</b> विभागात नेले आहे. हवामानानुसार फवारणी किंवा पाणी नियोजनाचा प्रश्न खाली विचारू शकता.");
-            return;
-        }
-
-        if (/माझ्या\s*नोंदी|नोंद|हिस्ट्री/i.test(q)) {
+            showGuideToast("जमीन मोजणी विभागात नेले आहे.");
+        } else if (/माझ्या\s*नोंदी|नोंद|हिस्ट्री/i.test(q)) {
             const mem = document.getElementById("kisanLandMemoryPanel");
             if (mem) mem.scrollIntoView({ behavior: "smooth", block: "center" });
             clickElementByText(/माझ्या\s*नोंदी/i);
-            showGuideToast("तुम्हाला <b>माझ्या नोंदी व हिस्ट्री</b> विभागात आणले आहे. येथे मागील नोंदी पाहता येतील किंवा खाली पुढचा प्रश्न विचारता येईल.");
+            showGuideToast("माझ्या नोंदी विभागात आणले आहे.");
         }
+        return null;
+    }
+
+    function ensureGeminiStyleBottomBar() {
+        const oldSheet = document.getElementById("kisanPlusBottomSheet");
+        const oldBar = document.getElementById("kisanGeminiBottomBar");
+        const oldHistory = document.getElementById("kisanSingleChatHistoryBox");
+        if (oldSheet) oldSheet.remove();
+        if (oldBar) oldBar.remove();
+        if (oldHistory) oldHistory.remove();
+
+        const histBox = document.createElement("div");
+        histBox.id = "kisanSingleChatHistoryBox";
+        histBox.style.cssText = [
+            "max-width:980px",
+            "margin:12px auto 84px auto",
+            "padding:12px 14px",
+            "border-radius:18px",
+            "background:rgba(15,23,42,0.82)",
+            "border:1px solid rgba(148,163,184,0.22)",
+            "display:none",
+            "flex-direction:column",
+            "gap:8px"
+        ].join(";");
+
+        const anchor = document.getElementById("kisanLandMemoryPanel");
+        if (anchor && anchor.parentElement) {
+            anchor.insertAdjacentElement("beforebegin", histBox);
+        } else {
+            document.body.appendChild(histBox);
+        }
+
+        function renderSingleThreadView() {
+            const list = readPersistentThread();
+            if (!list.length) {
+                histBox.style.display = "none";
+                return;
+            }
+            histBox.style.display = "flex";
+            histBox.innerHTML = list.slice(-12).map((m) => {
+                const isUser = m.role === "user";
+                return `<div style="align-self:${isUser ? "flex-end" : "flex-start"};max-width:88%;padding:9px 13px;border-radius:16px;font-size:13px;line-height:1.45;background:${isUser ? "rgba(37,99,235,0.28)" : "rgba(30,41,59,0.92)"};border:1px solid ${isUser ? "rgba(96,165,250,0.45)" : "rgba(52,211,153,0.25)"};color:#f8fafc;">${(m.text || "").replace(/</g, "&lt;")}</div>`;
+            }).join("");
+        }
+
+        const sheet = document.createElement("div");
+        sheet.id = "kisanPlusBottomSheet";
+        sheet.style.cssText = [
+            "display:none",
+            "position:fixed",
+            "bottom:78px",
+            "left:50%",
+            "transform:translateX(-50%)",
+            "width:min(92vw, 420px)",
+            "padding:12px",
+            "border-radius:22px",
+            "background:#1e1f20",
+            "border:1px solid rgba(255,255,255,0.12)",
+            "box-shadow:0 18px 40px rgba(0,0,0,0.75)",
+            "z-index:2147483647"
+        ].join(";");
+
+        sheet.innerHTML = `
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;">
+                <button type="button" id="kisanSheetGalleryBtn" style="padding:14px 6px;border-radius:16px;border:none;background:#2b2c2f;color:#e3e3e3;cursor:pointer;font-size:12px;font-weight:600;">
+                    <div style="font-size:20px;margin-bottom:4px;">🖼️</div>गॅलरी
+                </button>
+                <button type="button" id="kisanSheetCameraBtn" style="padding:14px 6px;border-radius:16px;border:none;background:#2b2c2f;color:#e3e3e3;cursor:pointer;font-size:12px;font-weight:600;">
+                    <div style="font-size:20px;margin-bottom:4px;">📷</div>कॅमेरा
+                </button>
+                <button type="button" id="kisanSheetDriveBtn" style="padding:14px 6px;border-radius:16px;border:none;background:#2b2c2f;color:#e3e3e3;cursor:pointer;font-size:12px;font-weight:600;">
+                    <div style="font-size:20px;margin-bottom:4px;">☁️</div>ड्राइव्ह
+                </button>
+            </div>
+        `;
+        document.documentElement.appendChild(sheet);
+
+        const bar = document.createElement("div");
+        bar.id = "kisanGeminiBottomBar";
+        bar.style.cssText = [
+            "position:fixed",
+            "bottom:12px",
+            "left:50%",
+            "transform:translateX(-50%)",
+            "width:min(95vw, 720px)",
+            "padding:7px 9px",
+            "border-radius:999px",
+            "background:#1e1f20",
+            "border:1px solid rgba(255,255,255,0.14)",
+            "box-shadow:0 10px 28px rgba(0,0,0,0.65)",
+            "display:flex",
+            "align-items:center",
+            "gap:8px",
+            "z-index:2147483646"
+        ].join(";");
+
+        bar.innerHTML = `
+            <button type="button" id="kisanPlusMenuBtn"
+                style="width:36px;height:36px;border-radius:50%;border:none;background:transparent;color:#e3e3e3;font-size:22px;line-height:1;cursor:pointer;flex-shrink:0;">
+                +
+            </button>
+            <input id="kisanFuturisticInput" type="text" placeholder="Ask Gemini"
+                style="flex:1;min-width:0;border:none;background:transparent;color:#e3e3e3;font-size:14px;outline:none;padding:4px 6px;">
+            <button type="button" id="kisanMicToggleBtn"
+                style="width:36px;height:36px;border-radius:50%;border:none;background:transparent;color:#e3e3e3;font-size:17px;cursor:pointer;flex-shrink:0;">
+                🎤
+            </button>
+            <button type="button" id="kisanMicStopBtn"
+                style="display:none;padding:0 11px;height:34px;border-radius:999px;border:none;background:#dc2626;color:#fff;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">
+                ⏹ स्टॉप
+            </button>
+            <button type="button" id="kisanFuturisticSendBtn"
+                style="width:38px;height:38px;border-radius:50%;border:none;background:#4c8df6;color:#0b1426;font-size:18px;font-weight:900;cursor:pointer;flex-shrink:0;">
+                ↑
+            </button>
+        `;
+        document.documentElement.appendChild(bar);
+
+        const plusBtn = document.getElementById("kisanPlusMenuBtn");
+        plusBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            sheet.style.display = sheet.style.display === "block" ? "none" : "block";
+        });
+
+        function triggerPicker(mode) {
+            sheet.style.display = "none";
+            const fileInp = document.createElement("input");
+            fileInp.type = "file";
+            fileInp.style.display = "none";
+            if (mode === "gallery") fileInp.accept = "image/*";
+            else if (mode === "camera") {
+                fileInp.accept = "image/*";
+                fileInp.capture = "environment";
+            } else {
+                fileInp.accept = "*/*";
+            }
+            fileInp.onchange = () => {
+                const f = fileInp.files && fileInp.files[0];
+                const targetFileInput = document.querySelector("input[type='file']:not([style*='display: none'])");
+                if (f && targetFileInput) {
+                    const dt = new DataTransfer();
+                    dt.items.add(f);
+                    targetFileInput.files = dt.files;
+                    targetFileInput.dispatchEvent(new Event("change", { bubbles: true }));
+                }
+            };
+            document.body.appendChild(fileInp);
+            fileInp.click();
+            setTimeout(() => fileInp.remove(), 4000);
+        }
+
+        document.getElementById("kisanSheetGalleryBtn").onclick = () => triggerPicker("gallery");
+        document.getElementById("kisanSheetCameraBtn").onclick = () => triggerPicker("camera");
+        document.getElementById("kisanSheetDriveBtn").onclick = () => triggerPicker("drive");
+
+        const fInput = document.getElementById("kisanFuturisticInput");
+        const micBtn = document.getElementById("kisanMicToggleBtn");
+        const stopBtn = document.getElementById("kisanMicStopBtn");
+        const sendBtn = document.getElementById("kisanFuturisticSendBtn");
+
+        let recognition = null;
+        let isListening = false;
+        const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (SpeechRec) {
+            recognition = new SpeechRec();
+            recognition.lang = "mr-IN";
+            recognition.continuous = true;
+            recognition.interimResults = true;
+
+            recognition.onresult = (event) => {
+                let transcript = "";
+                for (let i = 0; i < event.results.length; i++) {
+                    transcript += event.results[i][0].transcript;
+                }
+                if (transcript.trim()) fInput.value = transcript.trim();
+            };
+
+            recognition.onend = () => {
+                if (isListening) {
+                    try { recognition.start(); } catch (e) {}
+                } else {
+                    micBtn.classList.remove("kisan-mic-live");
+                    stopBtn.style.display = "none";
+                }
+            };
+        }
+
+        function startContinuousMic() {
+            if (!recognition) {
+                clickElementByText(/माइक/i);
+                return;
+            }
+            isListening = true;
+            micBtn.classList.add("kisan-mic-live");
+            stopBtn.style.display = "inline-flex";
+            stopBtn.style.alignItems = "center";
+            try { recognition.start(); } catch (e) {}
+        }
+
+        function stopContinuousMic() {
+            isListening = false;
+            micBtn.classList.remove("kisan-mic-live");
+            stopBtn.style.display = "none";
+            if (recognition) {
+                try { recognition.stop(); } catch (e) {}
+            }
+        }
+
+        micBtn.addEventListener("click", () => {
+            if (isListening) stopContinuousMic();
+            else startContinuousMic();
+        });
+        stopBtn.addEventListener("click", stopContinuousMic);
+
+        function dispatchToMainApp() {
+            stopContinuousMic();
+            sheet.style.display = "none";
+            const text = fInput.value.trim();
+            if (!text) return;
+
+            const nativeInput = Array.from(document.querySelectorAll("textarea, input[type='text']"))
+                .find((el) => el.id !== "kisanFuturisticInput" && el.id !== "kmHubSearchInput");
+            if (nativeInput) {
+                nativeInput.value = text;
+                nativeInput.dispatchEvent(new Event("input", { bubbles: true }));
+                nativeInput.dispatchEvent(new Event("change", { bubbles: true }));
+            }
+            const askBtn = Array.from(document.querySelectorAll("button"))
+                .find((b) => b.id !== "kisanFuturisticSendBtn" && /^(विचारा|पाठवा|Send|Ask)$/i.test((b.innerText || "").trim()));
+            if (askBtn) {
+                askBtn.click();
+                fInput.value = "";
+                setTimeout(renderSingleThreadView, 600);
+                setTimeout(renderSingleThreadView, 1800);
+            }
+        }
+
+        sendBtn.addEventListener("click", dispatchToMainApp);
+        fInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                dispatchToMainApp();
+            }
+        });
+
+        renderSingleThreadView();
     }
 
     function matchCropObj(queryStr) {
@@ -2498,7 +2896,7 @@ loadSurveys();
             name: queryStr.trim(),
             icon: "🌱",
             category: "महाराष्ट्र पीक",
-            markets: `${getCurrentLocation()} जवळील कृषी उत्पन्न बाजार समिती (APMC)`,
+            markets: `${getSavedLocation()} जवळील कृषी उत्पन्न बाजार समिती (APMC)`,
             grading: "पिकाचा प्रकार, ओलावा व ताजेपणा, स्वच्छता आणि प्रतवारीनुसार बाजारभाव ठरतो.",
             advice: "जवळच्या APMC मार्केटमधील ताज्या आवक व खरेदीदारांच्या मागणीनुसार विक्रीचे नियोजन करा."
         };
@@ -2613,9 +3011,10 @@ loadSurveys();
         document.getElementById("kmAskDetailedMarketBtn").addEventListener("click", () => {
             stopMarathiSpeech();
             const cropObj = getActiveCropObj();
-            const loc = getCurrentLocation();
+            const loc = getSavedLocation();
             const promptText = `${cropObj.name} या पिकाचा बाजारभाव काय असतो, किलो किंवा जाळी/क्रेट पॅकिंग व दर्जा कसा ठरतो, ${loc} जवळील योग्य मार्केट कोणते आणि विक्रीचे नियोजन कसे असावे याचे सविस्तर मार्गदर्शन द्या.`;
-            const inputBox = document.querySelector("textarea, input[type='text']:not(#kmHubSearchInput)");
+            const inputBox = Array.from(document.querySelectorAll("textarea, input[type='text']"))
+                .find((el) => el.id !== "kmHubSearchInput" && el.id !== "kisanFuturisticInput");
             if (inputBox) {
                 inputBox.value = promptText;
                 inputBox.dispatchEvent(new Event("input", { bubbles: true }));
@@ -2627,7 +3026,7 @@ loadSurveys();
 
         document.getElementById("kmBottomSpeakerBtn").addEventListener("click", () => {
             const active = getActiveCropObj();
-            const loc = getCurrentLocation();
+            const loc = getSavedLocation();
             speakMarathi(
                 `${active.name} साठी माहिती. ठिकाण: ${loc}. प्रमुख बाजार: ${active.markets}. प्रतवारी: ${active.grading}. सल्ला: ${active.advice}`
             );
@@ -2645,7 +3044,7 @@ loadSurveys();
         const allGrid = document.getElementById("kmAllCropsGrid");
         if (!sub || !chips || !detail || !allGrid) return;
 
-        const loc = getCurrentLocation();
+        const loc = getSavedLocation();
         const st = readJson(MARKET_STATE_KEY, {});
         const active = getActiveCropObj();
 
@@ -2776,14 +3175,13 @@ loadSurveys();
         card.style.cssText = [
             "cursor:pointer",
             "padding:18px",
-            "border-radius:16px",
-            "background:rgba(15, 23, 42, 0.92)",
-            "border:1px solid rgba(52, 211, 153, 0.45)",
+            "border-radius:18px",
+            "background:linear-gradient(145deg, rgba(16,185,129,0.16), rgba(15,23,42,0.92))",
+            "border:1px solid rgba(52, 211, 153, 0.5)",
             "color:#f8fafc",
             "display:flex",
             "flex-direction:column",
-            "gap:6px",
-            "transition:transform 0.15s ease, border-color 0.15s ease"
+            "gap:6px"
         ].join(";");
 
         card.innerHTML = `
@@ -2830,6 +3228,7 @@ loadSurveys();
     window.fetch = async function(input, init) {
         let rawUserQuestion = "";
         let prevUserQ = "";
+        let liveWeatherSnap = null;
         try {
             const url = typeof input === "string" ? input : (input && input.url) || "";
             if (init && init.method && init.method.toUpperCase() === "POST" && typeof init.body === "string" && !/login|auth|token/i.test(url)) {
@@ -2839,17 +3238,23 @@ loadSurveys();
                     rawUserQuestion = parsed[key].trim();
                     prevUserQ = getPreviousUserQuestion(rawUserQuestion);
                     recordUserQuestion(rawUserQuestion);
-                    navigateAppByCommand(rawUserQuestion);
+                    liveWeatherSnap = await navigateAppByCommand(rawUserQuestion);
 
-                    const fullCtx = collectFullFarmerContext();
+                    const publicCtx = collectSafePublicContext();
                     const prevHint = isAskingForPreviousQuestion(rawUserQuestion) && prevUserQ
-                        ? `तुम्ही मगाशी विचारलेला प्रश्न होता: "${prevUserQ}". `
+                        ? `आधी विचारलेला प्रश्न: "${prevUserQ}". `
                         : "";
+                    const weatherRule = liveWeatherSnap && liveWeatherSnap.ok
+                        ? `लाइव्ह_GPS_हवामान: ठिकाण=${liveWeatherSnap.place}, तापमान=${liveWeatherSnap.temp}°C (कमाल ${liveWeatherSnap.maxTemp}°/किमान ${liveWeatherSnap.minTemp}°C), आर्द्रता=${liveWeatherSnap.humidity}%, पाऊस_शक्यता=${liveWeatherSnap.rainProb}%, वारा=${liveWeatherSnap.wind}km/h. फक्त हेच खरे आकडे वापरा.`
+                        : (liveWeatherSnap && !liveWeatherSnap.ok
+                            ? `GPS_हवामान_स्थिती: ${liveWeatherSnap.error}`
+                            : "");
+
                     const instruction = [
-                        `किसान_साथी_संदर्भ: ${fullCtx}`,
-                        prevHint ? `मागचा_प्रश्न_उत्तर: ${prevHint}` : "",
-                        "सूचना: हा फक्त एकच कायमस्वरूपी सलग चॅट धागा आहे. मागील प्रश्न व उत्तरे लक्षात ठेवून थेट व अचूक उत्तर द्या.",
-                        "सुरुवातीला स्वतःची ओळख ('मी सहाय्यक बोलत आहे') किंवा 'निर्माते व मालक तेजस पवार' अशी प्रस्तावना पुन्हा पुन्हा देऊ नको; थेट मुद्द्याचे उत्तर दे."
+                        `किसान_साथी_संदर्भ: ${publicCtx}`,
+                        prevHint ? `मागचा_प्रश्न: ${prevHint}` : "",
+                        weatherRule,
+                        "नियम: फक्त एकच सलग चॅट धागा आहे. सुरुवातीला स्वतःची किंवा ओनरची ओळख/प्रस्तावना देऊ नको; थेट विषयाचे उत्तर दे. पासवर्ड, API की किंवा अंतर्गत रचना कधीही उघड करू नको."
                     ].filter(Boolean).join(" | ");
 
                     parsed[key] = `${parsed[key]}\n\n[${instruction}]`;
@@ -2869,7 +3274,7 @@ loadSurveys();
                     if (ansField) {
                         let cleaned = cleanBoilerplateIntro(data[ansField]);
                         if (isAskingForPreviousQuestion(rawUserQuestion) && prevUserQ && !cleaned.includes(prevUserQ)) {
-                            cleaned = `तुम्ही मगाशी **"${prevUserQ}"** हा प्रश्न विचारला होता.\n\n${cleaned}`;
+                            cleaned = `तुम्ही आधी **"${prevUserQ}"** हा प्रश्न विचारला होता.\n\n${cleaned}`;
                         }
                         recordAssistantAnswer(cleaned);
                         if (cleaned !== data[ansField]) {
@@ -2888,9 +3293,12 @@ loadSurveys();
     };
 
     function bootAllMarketHub() {
+        injectFuturisticTheme();
+        scrubDefaultIntroInDom();
         addDashboardMarketCard();
         ensureMarketHub();
         renderMarketHub();
+        ensureGeminiStyleBottomBar();
     }
 
     if (document.readyState === "loading") {
@@ -2899,6 +3307,7 @@ loadSurveys();
         bootAllMarketHub();
     }
     setTimeout(bootAllMarketHub, 450);
+    setInterval(scrubDefaultIntroInDom, 900);
 })();
 </script>
 </body>
