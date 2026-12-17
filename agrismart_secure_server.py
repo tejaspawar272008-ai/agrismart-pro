@@ -12,14 +12,14 @@ app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(32).hex()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
-DB_PATH = os.environ.get("KISAN_DB_PATH", "kisan_futuristic.db")
+DB_PATH = os.environ.get("KISAN_DB_PATH", "kisan_robotic_future.db")
 
 
 def init_db():
     with sqlite3.connect(DB_PATH, timeout=10) as conn:
         conn.execute(
             """
-            CREATE TABLE IF NOT EXISTS chat_history (
+            CREATE TABLE IF NOT EXISTS robot_agri_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 role TEXT NOT NULL,
                 message TEXT NOT NULL,
@@ -40,11 +40,16 @@ def ask_gemini_or_fallback(prompt: str) -> str:
             payload = {
                 "system_instruction": {
                     "parts": [{
-                        "text": "तुम्ही 'किसान साथी' ॲपचे सहाय्यक आहात. सुरुवातीला स्वतःचा किंवा कोणाचाही परिचय देऊ नका; थेट, स्पष्ट आणि उपयुक्त मराठीत उत्तर द्या. औषध/खत/फवारणी असल्यास लेबल व कृषी तज्ज्ञांचा सल्ला घ्या असे सांगा."
+                        "text": (
+                            "तुम्ही 'किसान साथी' या भविष्यकाळातील रोबोटिक शेती ॲपचे सहाय्यक आहात. "
+                            "सुरुवातीला स्वतःचा किंवा कोणाचाही परिचय पुन्हा पुन्हा देऊ नका; थेट, स्पष्ट, ठाम आणि उपयुक्त मराठीत उत्तर द्या. "
+                            "कोणताही खोटा आकडा किंवा काल्पनिक बाजारभाव देऊ नका. "
+                            "औषध, खत किंवा फवारणीचा उल्लेख आल्यास नेहमी लेबलवरील सूचना आणि कृषी तज्ज्ञांचा सल्ला घ्या असे स्पष्ट सांगा."
+                        )
                     }]
                 },
                 "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 900},
+                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 950},
             }
             req = Request(
                 url,
@@ -64,19 +69,19 @@ def ask_gemini_or_fallback(prompt: str) -> str:
             pass
 
     return (
-        "तुमचा प्रश्न नोंदवला गेला आहे:\n"
-        f"“{prompt}”\n\n"
-        "• पिकाची अवस्था, मागील खत/पाणी/फवारणी आणि स्थानिक हवामान तपासून पुढील नियोजन करा.\n"
+        "रोबोटिक फील्ड सिस्टिम — सल्ला नोंद:\n"
+        f"विनंती: “{prompt}”\n\n"
+        "• पिकाची अवस्था, मागील खत/पाणी/फवारणी आणि लाइव्ह हवामान तपासून पुढील नियोजन करा.\n"
         "• कोणतेही खत किंवा पीक रक्षक वापरण्यापूर्वी लेबलवरील सूचना वाचा आणि कृषी तज्ज्ञांचा सल्ला घ्या."
     )
 
 
-FUTURISTIC_HTML = """<!DOCTYPE html>
+ROBOTIC_FUTURE_HTML = """<!DOCTYPE html>
 <html lang="mr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>किसान साथी — Futuristic</title>
+  <title>किसान साथी — ROBOTIC FUTURE</title>
   <style>
     * {
       box-sizing: border-box;
@@ -84,14 +89,13 @@ FUTURISTIC_HTML = """<!DOCTYPE html>
     }
 
     :root {
-      --bg-dark: #050811;
-      --surface: rgba(15, 23, 42, 0.78);
-      --surface-strong: #0f172a;
-      --border: rgba(52, 211, 153, 0.25);
-      --accent: #10b981;
-      --accent-glow: rgba(16, 185, 129, 0.35);
-      --neon-cyan: #22d3ee;
-      --text: #f8fafc;
+      --void: #03060c;
+      --panel: rgba(9, 17, 32, 0.86);
+      --line: rgba(34, 211, 238, 0.28);
+      --cyan: #22d3ee;
+      --emerald: #10b981;
+      --amber: #f59e0b;
+      --text: #f1f5f9;
       --muted: #94a3b8;
     }
 
@@ -99,98 +103,110 @@ FUTURISTIC_HTML = """<!DOCTYPE html>
       margin: 0;
       padding: 0;
       min-height: 100vh;
-      background:
-        radial-gradient(circle at 15% 10%, rgba(16, 185, 129, 0.22), transparent 42%),
-        radial-gradient(circle at 85% 20%, rgba(34, 211, 238, 0.16), transparent 45%),
-        var(--bg-dark);
+      background-color: var(--void);
+      background-image:
+        linear-gradient(rgba(34, 211, 238, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(34, 211, 238, 0.04) 1px, transparent 1px),
+        radial-gradient(circle at 20% 0%, rgba(16, 185, 129, 0.2), transparent 45%),
+        radial-gradient(circle at 85% 15%, rgba(34, 211, 238, 0.18), transparent 45%);
+      background-size: 28px 28px, 28px 28px, 100% 100%, 100% 100%;
       color: var(--text);
       font-family: "Noto Sans Devanagari", "Segoe UI", system-ui, sans-serif;
       overflow-x: hidden;
     }
 
-    @keyframes fadeSlideUp {
-      from { opacity: 0; transform: translateY(10px); }
-      to { opacity: 1; transform: translateY(0); }
+    @keyframes scanGlow {
+      0%, 100% { box-shadow: 0 0 18px rgba(34, 211, 238, 0.2), inset 0 0 12px rgba(16, 185, 129, 0.08); }
+      50% { box-shadow: 0 0 28px rgba(16, 185, 129, 0.34), inset 0 0 16px rgba(34, 211, 238, 0.14); }
     }
 
-    @keyframes pulseRing {
-      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
-      70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+    @keyframes riseIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes micPulse {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
+      70% { box-shadow: 0 0 0 13px rgba(239, 68, 68, 0); }
       100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
     }
 
-    .shell {
-      max-width: 720px;
+    .hud-wrap {
+      max-width: 740px;
       margin: 0 auto;
-      padding: 14px 14px 96px 14px;
-      animation: fadeSlideUp 0.35s ease;
+      padding: 14px 14px 98px 14px;
+      animation: riseIn 0.35s ease;
     }
 
-    .top-bar {
+    .hud-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
       padding: 14px 16px;
       border-radius: 20px;
-      background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(15, 23, 42, 0.88));
-      border: 1px solid var(--border);
+      background: linear-gradient(125deg, rgba(16, 185, 129, 0.16), rgba(9, 17, 32, 0.94));
+      border: 1px solid var(--line);
       backdrop-filter: blur(16px);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+      animation: scanGlow 4s infinite ease-in-out;
       margin-bottom: 14px;
     }
 
-    .brand {
+    .hud-brand {
       display: flex;
       align-items: center;
       gap: 12px;
     }
 
-    .orb {
-      width: 44px;
-      height: 44px;
+    .bot-core {
+      width: 46px;
+      height: 46px;
       border-radius: 14px;
-      background: linear-gradient(135deg, #10b981, #06b6d4);
+      background: linear-gradient(135deg, var(--cyan), var(--emerald));
+      color: #031018;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 22px;
-      box-shadow: 0 0 18px var(--accent-glow);
+      font-weight: 900;
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.4);
     }
 
-    .app-name {
+    .hud-title {
       margin: 0;
       font-size: 18px;
       font-weight: 800;
-      letter-spacing: 0.2px;
+      letter-spacing: 0.3px;
     }
 
-    .app-tag {
+    .hud-sub {
       margin: 2px 0 0 0;
       font-size: 11px;
-      color: var(--neon-cyan);
+      color: var(--cyan);
+      letter-spacing: 0.5px;
     }
 
-    .pill-badge {
-      padding: 6px 11px;
+    .hud-chip {
+      padding: 6px 12px;
       border-radius: 999px;
       font-size: 11px;
-      font-weight: 700;
-      background: rgba(16, 185, 129, 0.14);
-      color: #6ee7b7;
-      border: 1px solid rgba(52, 211, 153, 0.35);
+      font-weight: 800;
+      background: rgba(34, 211, 238, 0.12);
+      color: var(--cyan);
+      border: 1px solid rgba(34, 211, 238, 0.4);
     }
 
-    .hero-cards {
+    .matrix-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 10px;
       margin-bottom: 14px;
     }
 
-    .fx-card-btn {
-      border: 1px solid rgba(148, 163, 184, 0.18);
+    .node-btn {
+      border: 1px solid rgba(148, 163, 184, 0.2);
       border-radius: 18px;
-      background: var(--surface);
+      background: var(--panel);
       backdrop-filter: blur(14px);
       padding: 13px;
       color: var(--text);
@@ -200,58 +216,57 @@ FUTURISTIC_HTML = """<!DOCTYPE html>
       transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
     }
 
-    .fx-card-btn:hover {
+    .node-btn:hover {
       transform: translateY(-2px);
-      border-color: rgba(52, 211, 153, 0.55);
-      box-shadow: 0 8px 22px rgba(16, 185, 129, 0.16);
+      border-color: var(--cyan);
     }
 
-    .fx-card-btn.active {
-      border-color: var(--accent);
-      background: linear-gradient(145deg, rgba(16, 185, 129, 0.2), rgba(15, 23, 42, 0.92));
-      box-shadow: 0 0 20px rgba(16, 185, 129, 0.2);
+    .node-btn.active {
+      border-color: var(--emerald);
+      background: linear-gradient(145deg, rgba(16, 185, 129, 0.2), rgba(9, 17, 32, 0.95));
+      box-shadow: 0 0 22px rgba(16, 185, 129, 0.22);
     }
 
-    .fx-card-title {
+    .node-title {
       font-size: 14px;
       font-weight: 700;
       color: #ecfdf5;
     }
 
-    .fx-card-desc {
+    .node-desc {
       font-size: 11px;
       color: var(--muted);
       margin-top: 3px;
     }
 
-    .panel {
-      background: var(--surface);
-      border: 1px solid var(--border);
+    .console-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
       border-radius: 22px;
       padding: 16px;
       backdrop-filter: blur(16px);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
-      animation: fadeSlideUp 0.25s ease;
+      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
+      animation: riseIn 0.25s ease;
     }
 
-    .panel-title {
+    .console-title {
       margin: 0 0 4px 0;
       font-size: 16px;
       font-weight: 800;
     }
 
-    .panel-sub {
+    .console-sub {
       margin: 0 0 12px 0;
       font-size: 12px;
       color: var(--muted);
     }
 
-    .prompt-box {
+    .cmd-input {
       width: 100%;
-      min-height: 84px;
+      min-height: 86px;
       border-radius: 16px;
-      border: 1px solid rgba(148, 163, 184, 0.24);
-      background: rgba(2, 6, 23, 0.85);
+      border: 1px solid rgba(34, 211, 238, 0.26);
+      background: rgba(2, 6, 15, 0.9);
       color: var(--text);
       padding: 12px;
       font-size: 14px;
@@ -261,19 +276,19 @@ FUTURISTIC_HTML = """<!DOCTYPE html>
       margin-bottom: 10px;
     }
 
-    .prompt-box:focus {
-      border-color: var(--neon-cyan);
-      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14);
+    .cmd-input:focus {
+      border-color: var(--emerald);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
     }
 
-    .action-row {
+    .btn-strip {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
       margin-bottom: 10px;
     }
 
-    .btn {
+    .fx-btn {
       border: none;
       border-radius: 14px;
       padding: 10px 14px;
@@ -285,76 +300,76 @@ FUTURISTIC_HTML = """<!DOCTYPE html>
       align-items: center;
       justify-content: center;
       gap: 6px;
-      transition: transform 0.14s ease, opacity 0.14s ease;
+      transition: transform 0.14s ease;
     }
 
-    .btn:active {
+    .fx-btn:active {
       transform: scale(0.97);
     }
 
-    .btn-send {
+    .fx-primary {
       flex: 1 1 130px;
-      background: linear-gradient(135deg, #10b981, #059669);
+      background: linear-gradient(135deg, var(--emerald), #059669);
       color: #03130c;
-      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.35);
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
     }
 
-    .btn-mic {
+    .fx-mic {
       flex: 1 1 120px;
-      background: linear-gradient(135deg, #f59e0b, #d97706);
+      background: linear-gradient(135deg, var(--amber), #d97706);
       color: #1c1003;
     }
 
-    .btn-mic.live {
+    .fx-mic.live {
       background: #ef4444;
       color: #ffffff;
-      animation: pulseRing 1.4s infinite;
+      animation: micPulse 1.3s infinite;
     }
 
-    .btn-ghost {
+    .fx-sec {
       flex: 1 1 120px;
-      background: rgba(30, 41, 59, 0.85);
+      background: rgba(15, 23, 42, 0.92);
       color: #e2e8f0;
-      border: 1px solid rgba(148, 163, 184, 0.24);
+      border: 1px solid rgba(148, 163, 184, 0.25);
     }
 
-    .output-box {
+    .telemetry-box {
       margin-top: 10px;
       padding: 14px;
       border-radius: 16px;
-      background: rgba(2, 6, 23, 0.9);
-      border-left: 4px solid var(--neon-cyan);
+      background: rgba(2, 6, 15, 0.94);
+      border-left: 4px solid var(--cyan);
       font-size: 14px;
       line-height: 1.65;
       white-space: pre-wrap;
-      min-height: 76px;
+      min-height: 78px;
     }
 
-    .status-line {
+    .hud-status {
       font-size: 12px;
-      color: var(--neon-cyan);
+      color: var(--emerald);
       margin-bottom: 6px;
     }
 
-    .dock {
+    .bot-dock {
       position: fixed;
       left: 50%;
       bottom: 10px;
       transform: translateX(-50%);
-      width: min(95vw, 680px);
-      background: rgba(15, 23, 42, 0.92);
-      border: 1px solid rgba(52, 211, 153, 0.32);
+      width: min(95vw, 700px);
+      background: rgba(9, 17, 32, 0.94);
+      border: 1px solid var(--line);
       backdrop-filter: blur(18px);
       border-radius: 999px;
       padding: 6px 8px;
       display: grid;
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 4px;
-      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.65);
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.7);
       z-index: 50;
     }
 
-    .dock-btn {
+    .dock-item {
       background: transparent;
       border: none;
       border-radius: 999px;
@@ -366,105 +381,105 @@ FUTURISTIC_HTML = """<!DOCTYPE html>
       cursor: pointer;
     }
 
-    .dock-btn.active {
-      background: rgba(16, 185, 129, 0.22);
-      color: #6ee7b7;
+    .dock-item.active {
+      background: rgba(34, 211, 238, 0.16);
+      color: var(--cyan);
     }
   </style>
 </head>
 <body>
-  <div class="shell">
-    <header class="top-bar">
-      <div class="brand">
-        <div class="orb">🌾</div>
+  <div class="hud-wrap">
+    <header class="hud-header">
+      <div class="hud-brand">
+        <div class="bot-core">🤖</div>
         <div>
-          <h1 class="app-name">किसान साथी</h1>
-          <p class="app-tag">FUTURISTIC AGRI STUDIO • LIVE</p>
+          <h1 class="hud-title">किसान साथी</h1>
+          <p class="hud-sub">ROBOTIC AGRI CORE • FUTURE OS</p>
         </div>
       </div>
-      <span id="activeTabBadge" class="pill-badge">सल्ला</span>
+      <span id="hudBadge" class="hud-chip">कमांड</span>
     </header>
 
-    <div class="hero-cards">
-      <button type="button" class="fx-card-btn active" data-go="ask">
-        <div class="fx-card-title">⚡ पीक डॉक्टर व सल्ला</div>
-        <div class="fx-card-desc">रोग/कीड, खत-पाणी व प्रश्न</div>
+    <div class="matrix-grid">
+      <button type="button" class="node-btn active" data-go="ask">
+        <div class="node-title">⚡ पीक डॉक्टर कोर</div>
+        <div class="node-desc">रोग/कीड, खत-पाणी व प्रश्न</div>
       </button>
-      <button type="button" class="fx-card-btn" data-go="market">
-        <div class="fx-card-title">📊 पिके व बाजारभाव</div>
-        <div class="fx-card-desc">प्रतवारी, पॅकिंग व मार्केट</div>
+      <button type="button" class="node-btn" data-go="market">
+        <div class="node-title">📡 पिके व बाजार नियोजन</div>
+        <div class="node-desc">प्रतवारी, पॅकिंग व विक्री</div>
       </button>
-      <button type="button" class="fx-card-btn" data-go="weather">
-        <div class="fx-card-title">🌤️ लाइव्ह GPS हवामान</div>
-        <div class="fx-card-desc">Open-Meteo हवामान अंदाज</div>
+      <button type="button" class="node-btn" data-go="weather">
+        <div class="node-title">🌐 लाइव्ह GPS हवामान</div>
+        <div class="node-desc">Open-Meteo सेन्सर अंदाज</div>
       </button>
-      <button type="button" class="fx-card-btn" data-go="history">
-        <div class="fx-card-title">💾 सेव्ह संवाद</div>
-        <div class="fx-card-desc">SQLite मध्ये जतन नोंदी</div>
+      <button type="button" class="node-btn" data-go="history">
+        <div class="node-title">💾 मेमरी लॉग्स</div>
+        <div class="node-desc">SQLite मध्ये सेव्ह नोंदी</div>
       </button>
     </div>
 
-    <section id="view-ask" class="panel">
-      <h2 class="panel-title">स्मार्ट शेती सल्ला</h2>
-      <p class="panel-sub">प्रश्न लिहा किंवा माइकवरून बोला; प्रत्येक बटण लगेच प्रतिसाद देईल.</p>
+    <section id="view-ask" class="console-card">
+      <h2 class="console-title">रोबोटिक शेती कमांड कन्सोल</h2>
+      <p class="console-sub">प्रश्न लिहा किंवा माइकवरून बोला; थेट आणि स्पष्ट उत्तर मिळेल.</p>
 
-      <div id="liveStatus" class="status-line">तयार आहे.</div>
-      <textarea id="qInput" class="prompt-box" placeholder="उदा. द्राक्ष किंवा टोमॅटोवर डाग दिसल्यास काय काळजी घ्यावी?"></textarea>
+      <div id="hudStatus" class="hud-status">सिस्टिम तयार आहे.</div>
+      <textarea id="qInput" class="cmd-input" placeholder="उदा. द्राक्ष किंवा कांदा पिकासाठी खत, पाणी व रोग नियोजन कसे असावे?"></textarea>
 
-      <div class="action-row">
-        <button type="button" id="sendBtn" class="btn btn-send">↑ विचारा</button>
-        <button type="button" id="micBtn" class="btn btn-mic">🎤 माइक</button>
-        <button type="button" id="speakBtn" class="btn btn-ghost">🔊 ऐका</button>
+      <div class="btn-strip">
+        <button type="button" id="sendBtn" class="fx-btn fx-primary">↑ पाठवा</button>
+        <button type="button" id="micBtn" class="fx-btn fx-mic">🎤 माइक</button>
+        <button type="button" id="speakBtn" class="fx-btn fx-sec">🔊 ऐका</button>
       </div>
 
-      <div id="ansBox" class="output-box">येथे तुमचे उत्तर दिसेल. (औषध/खत वापरण्यापूर्वी लेबल व कृषी तज्ज्ञांचा सल्ला घ्या.)</div>
+      <div id="ansBox" class="telemetry-box">येथे उत्तर दिसेल. (औषध/खत वापरण्यापूर्वी लेबल व कृषी तज्ज्ञांचा सल्ला घ्या.)</div>
     </section>
 
-    <section id="view-market" class="panel" style="display:none;">
-      <h2 class="panel-title">पिके व बाजारभाव नियोजन</h2>
-      <p class="panel-sub">प्रत्यक्ष दर रोज बदलतात; दर्जा, ओलावा, प्रतवारी व पॅकिंग तपासून विक्री करा.</p>
-      <div class="action-row">
-        <button type="button" class="btn btn-ghost quick-crop" data-q="द्राक्ष पिकाची प्रतवारी, पॅकिंग आणि विक्री नियोजन सांगा.">🍇 द्राक्ष</button>
-        <button type="button" class="btn btn-ghost quick-crop" data-q="कांदा व सोयाबीन साठवणूक आणि बाजारभाव नियोजन सांगा.">🧅 कांदा / सोयाबीन</button>
-        <button type="button" class="btn btn-ghost quick-crop" data-q="कापूस, हरभरा व तूर प्रतवारी आणि विक्री मार्गदर्शन सांगा.">☁️ कापूस / कडधान्य</button>
+    <section id="view-market" class="console-card" style="display:none;">
+      <h2 class="console-title">पिके, प्रतवारी व विक्री नियोजन</h2>
+      <p class="console-sub">प्रत्यक्ष दर रोज बदलतात; दर्जा, ओलावा, प्रतवारी व पॅकिंग तपासून विक्री करा.</p>
+      <div class="btn-strip">
+        <button type="button" class="fx-btn fx-sec quick-crop" data-q="द्राक्ष पिकाची प्रतवारी, पॅकिंग आणि विक्री नियोजन सांगा.">🍇 द्राक्ष</button>
+        <button type="button" class="fx-btn fx-sec quick-crop" data-q="कांदा व सोयाबीन साठवणूक आणि विक्री नियोजन सांगा.">🧅 कांदा / सोयाबीन</button>
+        <button type="button" class="fx-btn fx-sec quick-crop" data-q="कापूस, हरभरा व तूर प्रतवारी आणि विक्री मार्गदर्शन सांगा.">☁️ कापूस / कडधान्य</button>
       </div>
-      <div id="marketBox" class="output-box">वरीलपैकी कोणत्याही पिकावर क्लिक करा — थेट मार्गदर्शन येथे दिसेल.</div>
+      <div id="marketBox" class="telemetry-box">वरीलपैकी कोणत्याही पिकावर क्लिक करा.</div>
     </section>
 
-    <section id="view-weather" class="panel" style="display:none;">
-      <h2 class="panel-title">लाइव्ह GPS हवामान</h2>
-      <p class="panel-sub">तुमच्या लोकेशननुसार Open-Meteo वरून हवामान तपासा.</p>
-      <div class="action-row">
-        <button type="button" id="gpsBtn" class="btn btn-send">📍 लाइव्ह हवामान तपासा</button>
+    <section id="view-weather" class="console-card" style="display:none;">
+      <h2 class="console-title">लाइव्ह GPS हवामान</h2>
+      <p class="console-sub">तुमच्या लोकेशननुसार Open-Meteo वरून हवामान तपासा.</p>
+      <div class="btn-strip">
+        <button type="button" id="gpsBtn" class="fx-btn fx-primary">📍 लाइव्ह हवामान तपासा</button>
       </div>
-      <div id="weatherBox" class="output-box">लाइव्ह हवामान तपासण्यासाठी बटण दाबा.</div>
+      <div id="weatherBox" class="telemetry-box">लाइव्ह हवामान तपासण्यासाठी बटण दाबा.</div>
     </section>
 
-    <section id="view-history" class="panel" style="display:none;">
-      <h2 class="panel-title">सेव्ह झालेला चॅट डेटा (SQLite)</h2>
-      <p class="panel-sub">तुमचे मागील प्रश्न आणि उत्तरे येथे दिसतील.</p>
-      <div class="action-row">
-        <button type="button" id="reloadHistBtn" class="btn btn-ghost">🔄 रिफ्रेश करा</button>
+    <section id="view-history" class="console-card" style="display:none;">
+      <h2 class="console-title">सेव्ह लॉग्स (SQLite)</h2>
+      <p class="console-sub">मागील प्रश्न आणि उत्तरे येथे दिसतील.</p>
+      <div class="btn-strip">
+        <button type="button" id="reloadHistBtn" class="fx-btn fx-sec">🔄 रिफ्रेश करा</button>
       </div>
-      <div id="historyBox" class="output-box">नोंदी लोड होत आहेत...</div>
+      <div id="historyBox" class="telemetry-box">नोंदी लोड होत आहेत...</div>
     </section>
   </div>
 
-  <nav class="dock">
-    <button type="button" class="dock-btn active" data-go="ask">⚡ सल्ला</button>
-    <button type="button" class="dock-btn" data-go="market">📊 बाजार</button>
-    <button type="button" class="dock-btn" data-go="weather">🌤️ हवामान</button>
-    <button type="button" class="dock-btn" data-go="history">💾 नोंदी</button>
+  <nav class="bot-dock">
+    <button type="button" class="dock-item active" data-go="ask">⚡ कमांड</button>
+    <button type="button" class="dock-item" data-go="market">📡 पिके</button>
+    <button type="button" class="dock-item" data-go="weather">🌐 हवामान</button>
+    <button type="button" class="dock-item" data-go="history">💾 लॉग्स</button>
   </nav>
 
   <script>
     (function() {
-      const labels = { ask: "सल्ला", market: "बाजार", weather: "हवामान", history: "नोंदी" };
+      const chips = { ask: "कमांड", market: "पिके", weather: "हवामान", history: "लॉग्स" };
       let rec = null;
       let listening = false;
 
       function setStatus(msg) {
-        const el = document.getElementById("liveStatus");
+        const el = document.getElementById("hudStatus");
         if (el) el.textContent = msg;
       }
 
@@ -476,8 +491,8 @@ FUTURISTIC_HTML = """<!DOCTYPE html>
         document.querySelectorAll("[data-go]").forEach((btn) => {
           btn.classList.toggle("active", btn.getAttribute("data-go") === viewName);
         });
-        const badge = document.getElementById("activeTabBadge");
-        if (badge) badge.textContent = labels[viewName] || "सल्ला";
+        const badge = document.getElementById("hudBadge");
+        if (badge) badge.textContent = chips[viewName] || "कमांड";
         if (viewName === "history") loadHistory();
       }
 
@@ -496,8 +511,8 @@ FUTURISTIC_HTML = """<!DOCTYPE html>
           setStatus("कृपया प्रश्न लिहा किंवा बोला.");
           return;
         }
-        setStatus("उत्तर येत आहे...");
-        if (boxEl) boxEl.textContent = "प्रक्रिया सुरू आहे...";
+        setStatus("प्रक्रिया सुरू आहे...");
+        if (boxEl) boxEl.textContent = "उत्तर तयार होत आहे...";
         try {
           const r = await fetch("/api/ask", {
             method: "POST",
@@ -510,8 +525,8 @@ FUTURISTIC_HTML = """<!DOCTYPE html>
           if (!customText && inputEl) inputEl.value = "";
           setStatus("उत्तर तयार आहे.");
         } catch (err) {
-          if (boxEl) boxEl.textContent = "नेटवर्क किंवा सर्व्हर प्रतिसादात अडचण आली; कृपया पुन्हा प्रयत्न करा.";
-          setStatus("ऑफलाइन/एरर स्थिती.");
+          if (boxEl) boxEl.textContent = "सर्व्हर किंवा नेटवर्क प्रतिसादात अडचण आली; कृपया पुन्हा प्रयत्न करा.";
+          setStatus("एरर स्थिती.");
         }
       }
 
@@ -619,12 +634,12 @@ FUTURISTIC_HTML = """<!DOCTYPE html>
           const d = await r.json();
           const items = d.items || [];
           if (!items.length) {
-            hBox.textContent = "अद्याप कोणताही संवाद सेव्ह नाही.";
+            hBox.textContent = "अद्याप कोणताही लॉग सेव्ह नाही.";
             return;
           }
           hBox.textContent = items.map((x) => `[${x.created_at}] ${x.role === "user" ? "प्रश्न" : "उत्तर"}: ${x.message}`).join("\n\n");
         } catch (e) {
-          hBox.textContent = "नोंदी लोड करता आल्या नाहीत.";
+          hBox.textContent = "लॉग्स लोड करता आले नाहीत.";
         }
       }
 
@@ -639,12 +654,12 @@ FUTURISTIC_HTML = """<!DOCTYPE html>
 
 @app.route("/", methods=["GET"])
 def home():
-    return render_template_string(FUTURISTIC_HTML)
+    return render_template_string(ROBOTIC_FUTURE_HTML)
 
 
 @app.route("/api/health", methods=["GET"])
 def health():
-    return jsonify({"ok": True, "app": "kisan-sathi-futuristic"})
+    return jsonify({"ok": True, "app": "kisan-sathi-robotic-future"})
 
 
 @app.route("/api/ask", methods=["POST"])
@@ -659,8 +674,8 @@ def api_ask():
 
     try:
         with sqlite3.connect(DB_PATH, timeout=10) as conn:
-            conn.execute("INSERT INTO chat_history (role, message, created_at) VALUES (?, ?, ?)", ("user", question, now))
-            conn.execute("INSERT INTO chat_history (role, message, created_at) VALUES (?, ?, ?)", ("assistant", answer, now))
+            conn.execute("INSERT INTO robot_agri_logs (role, message, created_at) VALUES (?, ?, ?)", ("user", question, now))
+            conn.execute("INSERT INTO robot_agri_logs (role, message, created_at) VALUES (?, ?, ?)", ("assistant", answer, now))
             conn.commit()
     except Exception:
         pass
@@ -673,7 +688,7 @@ def api_history():
     try:
         with sqlite3.connect(DB_PATH, timeout=10) as conn:
             conn.row_factory = sqlite3.Row
-            rows = conn.execute("SELECT role, message, created_at FROM chat_history ORDER BY id DESC LIMIT 20").fetchall()
+            rows = conn.execute("SELECT role, message, created_at FROM robot_agri_logs ORDER BY id DESC LIMIT 20").fetchall()
             return jsonify({"ok": True, "items": [dict(r) for r in rows]})
     except Exception:
         return jsonify({"ok": True, "items": []})
