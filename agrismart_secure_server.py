@@ -1,23 +1,73 @@
+import base64
+import hashlib
+import hmac
 import json
 import os
 import sqlite3
+import time
+from collections import defaultdict, deque
 from datetime import datetime
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-from flask import Flask, jsonify, render_template_string, request
+from flask import Flask, jsonify, make_response, render_template_string, request
 
 app = Flask(__name__)
 
-# १. सुरक्षित कॉन्फिगरेशन (कोणतीही हार्डकोडेड सीक्रेट की किंवा वैयक्तिक ईमेल नाही)
+# १. कडक सिक्युरिटी कॉन्फिगरेशन (कोणतीही हार्डकोडेड सीक्रेट किंवा वैयक्तिक माहिती नाही)
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(32).hex()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
-DB_PATH = os.environ.get("KISAN_DB_PATH", "kisan_sathi.db")
+DB_PATH = os.environ.get("KISAN_DB_PATH", "kisan_sathi_prod.db")
+
+# ऐच्छिक लाइव्ह Agmarknet / Open Data API (सेट केल्यास खरा बाजारभाव API वापरला जातो)
+AGMARKNET_API_URL = os.environ.get("AGMARKNET_API_URL", "").strip()
+AGMARKNET_API_KEY = os.environ.get("AGMARKNET_API_KEY", "").strip()
+
+MAX_IMAGE_BYTES = 3 * 1024 * 1024  # 3 MB मर्यादा
+RATE_LIMIT_WINDOW_SEC = 60
+RATE_LIMIT_MAX_REQUESTS = 35
+_rate_buckets: dict[str, deque] = defaultdict(deque)
+
+
+def get_client_ip() -> str:
+    xff = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+    return xff or (request.remote_addr or "unknown")
+
+
+def is_rate_limited(ip_addr: str) -> bool:
+    now = time.time()
+    q = _rate_buckets[ip_addr]
+    while q and (now - q[0]) > RATE_LIMIT_WINDOW_SEC:
+        q.popleft()
+    if len(q) >= RATE_LIMIT_MAX_REQUESTS:
+        return True
+    q.append(now)
+    return False
+
+
+@app.before_request
+def security_gate():
+    if request.path.startswith("/api/") and is_rate_limited(get_client_ip()):
+        return jsonify({
+            "ok": False,
+            "answer": "खूप जास्त विनंत्या आल्या आहेत; कृपया १ मिनिटानंतर पुन्हा प्रयत्न करा.",
+            "error": "rate_limit_exceeded",
+        }), 429
+
+
+@app.after_request
+def attach_security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    response.headers["Permissions-Policy"] = "geolocation=(self), microphone=(self), camera=(self)"
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 def get_db_connection():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(DB_PATH, timeout=10)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -43,68 +93,149 @@ def init_db():
 init_db()
 
 
-def build_fallback_advice(question: str, crop_name: str, location_label: str, has_photo: bool) -> str:
+def validate_image_data_url(data_url: str) -> tuple[bool, str, str]:
+    if not data_url:
+        return True, "", ""
+    if not data_url.startswith("data:image/") or "," not in data_url:
+        return False, "", "अवैध इमेज फॉरमॅट."
+    header, b64_part = data_url.split(",", 1)
+    allowed_mimes = {"data:image/jpeg;base64", "data:image/jpg;base64", "data:image/png;base64", "data:image/webp;base64"}
+    if header.lower() not in allowed_mimes:
+        return False, "", "फक्त JPG, PNG किंवा WEBP इमेज स्वीकारली जाते."
+    mime_type = header.split(";")[0].replace("data:", "").strip().lower()
+    if mime_type == "image/jpg":
+        mime_type = "image/jpeg"
+    clean_b64 = "".join(b64_part.split())
+    try:
+        raw_bytes = base64.b64decode(clean_b64, validate=True)
+    except Exception:
+        return False, "", "इमेज डेटा वाचता आला नाही."
+    if len(raw_bytes) > MAX_IMAGE_BYTES:
+        return False, "", "इमेजचा आकार 3 MB पेक्षा जास्त आहे."
+    return True, mime_type, clean_b64
+
+
+def fetch_live_market_rates(crop_query: str) -> dict:
+    if not AGMARKNET_API_URL:
+        return {
+            "live": False,
+            "message": "लाइव्ह सरकारी बाजारभाव API (AGMARKNET_API_URL) अद्याप कॉन्फिगर केलेला नाही; कोणताही खोटा दर दाखवला जाणार नाही.",
+            "records": [],
+        }
+    try:
+        params = {"format": "json", "limit": "10"}
+        if AGMARKNET_API_KEY:
+            params["api-key"] = AGMARKNET_API_KEY
+        if crop_query:
+            params["filters[commodity]"] = crop_query
+        sep = "&" if "?" in AGMARKNET_API_URL else "?"
+        url = f"{AGMARKNET_API_URL}{sep}{urlencode(params)}"
+        req = Request(url, headers={"User-Agent": "KisanSathiApp/1.0"})
+        with urlopen(req, timeout=12) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        records = payload.get("records") or []
+        return {
+            "live": True,
+            "message": "लाइव्ह API वरून उपलब्ध नोंदी.",
+            "records": records[:10],
+        }
+    except Exception:
+        return {
+            "live": False,
+            "message": "लाइव्ह बाजारभाव API शी सध्या संपर्क होऊ शकला नाही.",
+            "records": [],
+        }
+
+
+def build_grounded_marathi_fallback(question: str, crop_name: str, location_label: str, has_photo: bool, weather_summary: str = "") -> str:
     q_low = (question or "").lower()
     crop_txt = crop_name or "निवडलेले पीक"
-    loc_txt = location_label or "तुमचा परिसर"
+    loc_txt = location_label or "लाइव्ह GPS लोकेशन"
+    w_line = f"\n• लाइव्ह हवामान संदर्भ: {weather_summary}" if weather_summary else ""
 
-    if any(k in q_low for k in ["बाजारभाव", "बाजार भाव", "दर", "मार्केट", "भाव", "पॅकिंग", "जाळी"]):
+    if any(k in q_low for k in ["बाजारभाव", "बाजार भाव", "दर", "मार्केट", "भाव", "पॅकिंग", "विक्री"]):
         return (
-            f"बाजारभाव व विक्री मार्गदर्शन ({crop_txt} • {loc_txt}):\n"
+            f"बाजारभाव व विक्री मार्गदर्शिका ({crop_txt} • {loc_txt}):\n"
             "• प्रत्यक्ष दैनिक बाजारभाव आणि निर्यात/होलसेल दर रोजच्या आवक, मागणी व दर्जानुसार बदलतात; व्यवहारापूर्वी संबंधित APMC किंवा खरेदी केंद्राशी खात्री करा.\n"
-            "• द्राक्षासाठी मण्याचा आकार, घडाचा दर्जा, देठ मजबुती आणि लोकल/निर्यात पॅकिंग/वजन नियोजनानुसार दर ठरतो.\n"
-            "• इतर पिकांसाठी ओलावा, स्वच्छता, एकसारखी प्रतवारी आणि क्रेट/पोती पॅकिंग नीट ठेवल्यास चांगला दर मिळण्यास मदत होते."
+            "• द्राक्षासाठी मण्याचा आकार, घडाचा दर्जा, देठ मजबुती आणि पॅकिंग/वजन नियोजन महत्त्वाचे असते; इतर पिकांसाठी ओलावा, स्वच्छता, एकसारखी प्रतवारी आणि क्रेट/पोती पॅकिंग तपासा."
+            f"{w_line}"
         )
 
-    if any(k in q_low for k in ["हवामान", "पाऊस", "तापमान", "वारा", "weather"]):
+    if any(k in q_low for k in ["हवामान", "पाऊस", "तापमान", "वारा", "फवारणी", "weather"]):
         return (
             f"हवामान व फवारणी नियोजन ({loc_txt}):\n"
-            "• 'हवामान' विभागात लाइव्ह GPS वरून ताज्या तापमानाची, आर्द्रतेची आणि पावसाची शक्यता तपासा.\n"
-            "• ढगाळ हवामान, जास्त आर्द्रता किंवा वाऱ्याचा वेग जास्त असल्यास फवारणी पुढे ढकला.\n"
+            "• 'हवामान' विभागात लाइव्ह GPS वरून ताज्या तापमानाची, आर्द्रतेची, वाऱ्याच्या वेगाची आणि पावसाची शक्यता तपासा.\n"
+            "• पाऊस शक्यता जास्त असल्यास, दव/आर्द्रता जास्त असल्यास किंवा वाऱ्याचा वेग जास्त असल्यास फवारणी पुढे ढकला.\n"
             "• कोणतेही पीक रक्षक किंवा खत वापरण्यापूर्वी लेबलवरील सूचना वाचा आणि कृषी तज्ज्ञांचा सल्ला घ्या."
+            f"{w_line}"
         )
 
     if any(k in q_low for k in ["रोग", "कीड", "डाग", "करपा", "भुरी", "मावा", "थ्रिप्स", "पिवळे", "पीक डॉक्टर"]) or has_photo:
-        photo_note = "तुम्ही फोटो जोडला आहे; पानाच्या दोन्ही बाजू, खोड/घड आणि संपूर्ण झाडाचा स्पष्ट फोटो तपासून लक्षणांची खात्री करा.\n" if has_photo else ""
+        photo_note = "• फोटो तपासून पानाच्या दोन्ही बाजू, खोड/घड आणि संपूर्ण झाडाची लक्षणे नीट अभ्यासा.\n" if has_photo else ""
         return (
-            f"पीक डॉक्टर प्राथमिक मार्गदर्शन ({crop_txt} • {loc_txt}):\n"
+            f"पीक डॉक्टर मार्गदर्शन ({crop_txt} • {loc_txt}):\n"
             f"{photo_note}"
-            "• प्रादुर्भावग्रस्त पाने/भाग वेगळे काढून नष्ट करा आणि शेतातील स्वच्छता राखा.\n"
-            "• खत, पाणी व संभाव्य रोग-किडीचा प्रादुर्भाव एकत्रित तपासून टप्प्याटप्प्याने नियोजन करा.\n"
+            "• बाधित पाने/भाग वेगळे काढून शेताबाहेर नष्ट करा आणि शेतात पाणी साचू देऊ नका.\n"
+            "• खत, पाणी व संभाव्य रोग/किडीचा प्रादुर्भाव एकत्रित तपासून टप्प्याटप्प्याने नियोजन करा.\n"
             "• पिकाच्या अवस्थेनुसार योग्य पर्यायासाठी कृषी तज्ज्ञांचा सल्ला घ्या आणि लेबलवरील प्रमाण व सुरक्षित कालावधीचे काटेकोर पालन करा."
+            f"{w_line}"
         )
 
     return (
-        f"मार्गदर्शन ({crop_txt} • {loc_txt}):\n"
-        "• तुमचा प्रश्न नोंदवला आहे. पिकाची अवस्था, मागील फवारणी/खत आणि परिसरातील हवामान लक्षात घेऊन नियोजन करा.\n"
-        "• अधिक अचूक उत्तरासाठी पीक निवडा, बाजारभाव केंद्र, हवामान किंवा माझ्या नोंदी हा विभाग उघडून पुढील प्रश्न विचारा.\n"
-        "• कोणतेही कृषी निविष्ठा/खत/औषध वापरण्यापूर्वी लेबल तपासा आणि कृषी तज्ज्ञांचा सल्ला घ्या."
+        f"शेती मार्गदर्शन ({crop_txt} • {loc_txt}):\n"
+        "• तुमचा प्रश्न एकाच कायमस्वरूपी चॅट धाग्यात नोंदवला आहे.\n"
+        "• पिकाची अवस्था, मागील खत/पाणी/फवारणी आणि लाइव्ह हवामान तपासून पुढील नियोजन करा.\n"
+        "• कोणतेही खत किंवा पीक रक्षक वापरण्यापूर्वी लेबल तपासा आणि कृषी तज्ज्ञांचा सल्ला घ्या."
+        f"{w_line}"
     )
 
 
-def call_gemini_marathi(prompt_text: str, crop_name: str, location_label: str, has_photo: bool, image_data_url: str = "") -> tuple[str, str]:
+def call_gemini_assistant(
+    question: str,
+    crop_name: str,
+    location_label: str,
+    weather_summary: str,
+    history: list,
+    mime_type: str = "",
+    clean_b64: str = "",
+) -> tuple[str, str]:
+    has_photo = bool(mime_type and clean_b64)
     if not GEMINI_API_KEY:
-        return build_fallback_advice(prompt_text, crop_name, location_label, has_photo), "fallback_no_key"
+        return build_grounded_marathi_fallback(question, crop_name, location_label, has_photo, weather_summary), "fallback_no_key"
 
-    system_rules = (
-        "तुम्ही 'किसान साथी' या मराठी शेती मार्गदर्शक ॲपमधील सहाय्यक आहात. "
-        "प्रत्येक उत्तरात सुरुवातीला स्वतःची ओळख किंवा कोणाचाही परिचय पुन्हा पुन्हा देऊ नका; थेट, स्पष्ट आणि उपयुक्त मराठीत उत्तर द्या. "
-        "पासवर्ड, API की, सर्व्हर तपशील किंवा खाजगी माहिती कधीही देऊ नका. "
-        "औषध, खत किंवा फवारणीचा उल्लेख आल्यास नेहमी लेबलवरील सूचना आणि कृषी तज्ज्ञांच्या सल्ल्याचा संदर्भ द्या. "
-        "बाजारभावाबाबत बोलताना रोजचे दर बदलतात हे स्पष्ट ठेवा."
+    safe_hist = []
+    if isinstance(history, list):
+        for item in history[-6:]:
+            if isinstance(item, dict):
+                role = "user" if item.get("role") == "user" else "model"
+                txt = str(item.get("text") or "").strip()[:600]
+                if txt:
+                    safe_hist.append({"role": role, "parts": [{"text": txt}]})
+
+    system_instruction = (
+        "तुम्ही 'किसान साथी' या मराठी शेती ॲपचे सहाय्यक आहात. "
+        "प्रत्येक उत्तरात सुरुवातीला स्वतःचा किंवा कोणाचाही परिचय पुन्हा पुन्हा देऊ नका; थेट, स्पष्ट, सुटसुटीत आणि उपयुक्त मराठीत उत्तर द्या. "
+        "कोणताही खोटा आकडा, खरा नसलेला बाजारभाव किंवा काल्पनिक हवामान सांगू नका. "
+        "पासवर्ड, API की, सर्व्हर कोड किंवा खाजगी माहिती कधीही उघड करू नका. "
+        "औषध, खत किंवा फवारणीचा संदर्भ आल्यास नेहमी लेबलवरील सूचना आणि कृषी तज्ज्ञांचा सल्ला घ्या असे स्पष्ट सांगा."
     )
 
-    parts = [{"text": f"{system_rules}\n\nसंदर्भ — पीक: {crop_name or 'अनिश्चित'}, ठिकाण: {location_label or 'अनिश्चित'}\nप्रश्न: {prompt_text}"}]
+    context_line = (
+        f"संदर्भ -> निवडलेले पीक: {crop_name or 'अनिश्चित'} | "
+        f"ठिकाण: {location_label or 'अनिश्चित'} | "
+        f"लाइव्ह हवामान: {weather_summary or 'उपलब्ध नाही'}"
+    )
 
-    if image_data_url and image_data_url.startswith("data:image/") and "," in image_data_url:
-        header, b64_data = image_data_url.split(",", 1)
-        mime_type = header.split(";")[0].replace("data:", "").strip() or "image/jpeg"
-        if b64_data.strip():
-            parts.append({"inline_data": {"mime_type": mime_type, "data": b64_data.strip()}})
+    user_parts = [{"text": f"{context_line}\n\nप्रश्न: {question}"}]
+    if has_photo:
+        user_parts.append({"inline_data": {"mime_type": mime_type, "data": clean_b64}})
+
+    contents = safe_hist + [{"role": "user", "parts": user_parts}]
 
     payload = {
-        "contents": [{"role": "user", "parts": parts}],
-        "generationConfig": {"temperature": 0.45, "maxOutputTokens": 1200},
+        "system_instruction": {"parts": [{"text": system_instruction}]},
+        "contents": contents,
+        "generationConfig": {"temperature": 0.35, "maxOutputTokens": 1200},
     }
 
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?{urlencode({'key': GEMINI_API_KEY})}"
@@ -117,18 +248,17 @@ def call_gemini_marathi(prompt_text: str, crop_name: str, location_label: str, h
 
     try:
         with urlopen(req, timeout=25) as resp:
-            raw = resp.read().decode("utf-8")
-            data = json.loads(raw)
+            data = json.loads(resp.read().decode("utf-8"))
             candidates = data.get("candidates") or []
             if candidates:
                 c_parts = (candidates[0].get("content") or {}).get("parts") or []
-                text_out = "\n".join(p.get("text", "") for p in c_parts if isinstance(p.get("text"), str)).strip()
-                if text_out:
-                    return text_out, "gemini"
+                out = "\n".join(p.get("text", "") for p in c_parts if isinstance(p.get("text"), str)).strip()
+                if out:
+                    return out, "gemini"
     except Exception:
         pass
 
-    return build_fallback_advice(prompt_text, crop_name, location_label, has_photo), "fallback_error"
+    return build_grounded_marathi_fallback(question, crop_name, location_label, has_photo, weather_summary), "fallback_error"
 
 
 HTML_TEMPLATE = """<!DOCTYPE html>
@@ -136,7 +266,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>किसान साथी</title>
+  <title>किसान साथी — शेती मार्गदर्शक ॲप</title>
   <style>
     * {
       box-sizing: border-box;
@@ -148,7 +278,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       padding: 0;
       width: 100%;
       min-height: 100vh;
-      background: #07110d;
+      background: radial-gradient(circle at top, #0c261d 0%, #06100c 58%, #040907 100%);
       color: #f1f5f9;
       font-family: "Noto Sans Devanagari", "Segoe UI", system-ui, -apple-system, sans-serif;
       line-height: 1.55;
@@ -157,7 +287,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
     .app-shell {
       width: 100%;
-      max-width: 680px;
+      max-width: 720px;
       margin: 0 auto;
       padding: 12px 14px 104px 14px;
     }
@@ -168,10 +298,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       justify-content: space-between;
       gap: 10px;
       padding: 12px 14px;
-      margin-bottom: 14px;
-      background: #0f221a;
-      border: 1px solid rgba(52, 211, 153, 0.28);
+      margin-bottom: 12px;
+      background: rgba(15, 34, 26, 0.94);
+      border: 1px solid rgba(52, 211, 153, 0.32);
       border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
 
     .ks-brand {
@@ -182,15 +313,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     .ks-logo {
-      width: 40px;
-      height: 40px;
+      width: 42px;
+      height: 42px;
       border-radius: 12px;
       background: rgba(16, 185, 129, 0.16);
-      border: 1px solid rgba(52, 211, 153, 0.4);
+      border: 1px solid rgba(52, 211, 153, 0.45);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 20px;
+      font-size: 21px;
       flex-shrink: 0;
     }
 
@@ -210,9 +341,44 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       text-overflow: ellipsis;
     }
 
+    .ks-dash-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .ks-dash-tile {
+      background: rgba(13, 28, 22, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 14px;
+      padding: 10px 12px;
+      color: #e2e8f0;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .ks-dash-tile:hover, .ks-dash-tile.active {
+      border-color: #34d399;
+      background: rgba(16, 185, 129, 0.14);
+    }
+
+    .ks-dash-tile-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #a7f3d0;
+    }
+
+    .ks-dash-tile-sub {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
     .ks-card {
-      background: #0d1c16;
-      border: 1px solid rgba(148, 163, 184, 0.18);
+      background: rgba(13, 28, 22, 0.95);
+      border: 1px solid rgba(148, 163, 184, 0.2);
       border-radius: 16px;
       padding: 14px;
       margin-bottom: 14px;
@@ -476,13 +642,32 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <div class="ks-logo">🌾</div>
         <div>
           <h1 class="ks-title">किसान साथी</h1>
-          <p class="ks-subtitle">शेतकऱ्यांसाठी मुख्य डॅशबोर्ड • पब्लिक कृषी मार्गदर्शन</p>
+          <p class="ks-subtitle">शेतकऱ्यांसाठी मुख्य डॅशबोर्ड • पीक डॉक्टर, बाजार व GPS हवामान</p>
         </div>
       </div>
       <button type="button" class="ks-btn ks-btn-secondary" style="flex:0 0 auto;padding:7px 10px;font-size:12px;" onclick="togglePlusMenu()">
         + पर्याय
       </button>
     </header>
+
+    <div class="ks-dash-grid" aria-label="त्वरित विभाग">
+      <button type="button" id="tile-home" class="ks-dash-tile active" onclick="openScreen('home')">
+        <div class="ks-dash-tile-title">🩺 पीक डॉक्टर व सल्ला</div>
+        <div class="ks-dash-tile-sub">रोग/कीड, फोटो, माइक व चॅट</div>
+      </button>
+      <button type="button" id="tile-crops" class="ks-dash-tile" onclick="openScreen('crops')">
+        <div class="ks-dash-tile-title">📊 पिके व बाजारभाव</div>
+        <div class="ks-dash-tile-sub">प्रतवारी, पॅकिंग व मार्केट</div>
+      </button>
+      <button type="button" id="tile-weather" class="ks-dash-tile" onclick="openScreen('weather')">
+        <div class="ks-dash-tile-title">🌤️ लाइव्ह GPS हवामान</div>
+        <div class="ks-dash-tile-sub">Open-Meteo प्रत्यक्ष अंदाज</div>
+      </button>
+      <button type="button" id="tile-survey" class="ks-dash-tile" onclick="openScreen('survey')">
+        <div class="ks-dash-tile-title">📐 जमीन मोजणी व नोंदी</div>
+        <div class="ks-dash-tile-sub">SQLite शेती नोंदी</div>
+      </button>
+    </div>
 
     <!-- मुख्य पान व पीक डॉक्टर -->
     <section id="screen-home" class="ks-card">
@@ -506,9 +691,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <button type="button" class="ks-btn ks-btn-secondary" onclick="triggerImagePicker(true)">📷 कॅमेरा फोटो</button>
       </div>
 
-      <input type="file" id="photoInput" accept="image/*" style="display:none;" onchange="handlePhotoSelected(event)">
-      <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handlePhotoSelected(event)">
-      <input type="file" id="driveInput" accept="*/*" style="display:none;" onchange="handlePhotoSelected(event)">
+      <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="handlePhotoSelected(event)">
+      <input type="file" id="cameraInput" accept="image/jpeg,image/png,image/webp" capture="environment" style="display:none;" onchange="handlePhotoSelected(event)">
+      <input type="file" id="driveInput" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="handlePhotoSelected(event)">
 
       <div id="voiceStatus" class="ks-muted">माइक तयार आहे. बोलून झाल्यावर 'विचारा' दाबा.</div>
 
@@ -544,9 +729,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <div id="cropGuidanceBox" class="ks-info-box"></div>
 
       <div class="ks-btn-row">
-        <button type="button" class="ks-btn ks-btn-primary" onclick="askSelectedCropMarket()">या पिकाचा बाजारभाव व विक्री सल्ला विचारा</button>
-        <button type="button" class="ks-btn ks-btn-secondary" onclick="speakCropGuidance()">🔊 पिकाची माहिती ऐका</button>
+        <button type="button" class="ks-btn ks-btn-primary" onclick="fetchLiveMarketFromServer()">🌐 लाइव्ह API बाजारभाव तपासा</button>
+        <button type="button" class="ks-btn ks-btn-secondary" onclick="askSelectedCropMarket()">सविस्तर विक्री सल्ला विचारा</button>
+        <button type="button" class="ks-btn ks-btn-secondary" onclick="speakCropGuidance()">🔊 माहिती ऐका</button>
       </div>
+      <div id="liveMarketApiBox" class="ks-info-box" style="display:none;"></div>
     </section>
 
     <!-- हवामान (लाइव्ह GPS + Open-Meteo) -->
@@ -569,7 +756,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <h2 class="ks-section-title">जमीन मोजणी व शेती नोंदी</h2>
       <p class="ks-muted">क्षेत्र, ठिकाण व पिकाची स्थिती नोंदवा — नोंदी SQLite मध्ये सेव्ह राहतील.</p>
 
-      <input id="surveyLocation" class="ks-input" type="text" placeholder="ठिकाण / गाव / तालुका (उदा. पालखेड, नाशिक)">
+      <input id="surveyLocation" class="ks-input" type="text" placeholder="ठिकाण / गाव / तालुका (उदा. दिंडोरी, नाशिक)">
       <input id="surveyArea" class="ks-input" type="text" placeholder="क्षेत्र (उदा. 1.5 एकर किंवा 60 गुंठे)">
       <select id="surveyType" class="ks-select">
         <option value="पिकाची स्थिती नोंद">पिकाची स्थिती नोंद</option>
@@ -777,8 +964,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       screens.forEach((k) => {
         const sec = document.getElementById("screen-" + k);
         const tab = document.getElementById("tab-" + k);
+        const tile = document.getElementById("tile-" + k);
         if (sec) sec.style.display = k === screenKey ? "block" : "none";
         if (tab) tab.classList.toggle("active", k === screenKey);
+        if (tile) tile.classList.toggle("active", k === screenKey);
       });
       if (screenKey === "survey") {
         loadSurveyLogs();
@@ -805,6 +994,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     function handlePhotoSelected(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
+      if (file.size > 3 * 1024 * 1024) {
+        alert("कृपया 3 MB पेक्षा लहान फोटो निवडा.");
+        return;
+      }
       selectedPhotoName = file.name || "फाइल";
       const reader = new FileReader();
       reader.onload = function(e) {
@@ -816,8 +1009,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         if (img && selectedPhotoDataUrl.startsWith("data:image/")) {
           img.src = selectedPhotoDataUrl;
           img.style.display = "block";
-        } else if (img) {
-          img.style.display = "none";
         }
         if (wrap) wrap.style.display = "block";
       };
@@ -943,6 +1134,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const finalQuestion = question || "या फोटोतील पिकाची स्थिती, संभाव्य रोग/कीड/कमतरता आणि पुढील मार्गदर्शन सांगा.";
       const cropName = getSelectedCrop();
       const locationLabel = localStorage.getItem(STORAGE_KEYS.location) || "";
+      const weatherCache = localStorage.getItem(STORAGE_KEYS.weather) || "";
       const thread = readStorage(STORAGE_KEYS.thread, []).slice(-6);
 
       if (ansBox) ansBox.textContent = "उत्तर तयार होत आहे...";
@@ -955,6 +1147,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             question: finalQuestion,
             crop_name: cropName,
             location_label: locationLabel,
+            weather_summary: weatherCache,
             image_data_url: selectedPhotoDataUrl,
             history: thread
           })
@@ -1033,6 +1226,31 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       }
     }
 
+    async function fetchLiveMarketFromServer() {
+      const apiBox = document.getElementById("liveMarketApiBox");
+      if (!apiBox) return;
+      apiBox.style.display = "block";
+      apiBox.textContent = "लाइव्ह बाजारभाव API तपासून पाहत आहे...";
+      const cropName = getSelectedCrop().split(" ")[0];
+      try {
+        const res = await fetch(`/api/market?crop=${encodeURIComponent(cropName)}`);
+        const data = await res.json();
+        if (data.live && Array.isArray(data.records) && data.records.length) {
+          const lines = data.records.slice(0, 6).map((r) => {
+            const mkt = r.market || r.Market || "-";
+            const mod = r.modal_price || r.Modal_Price || r.modal || "-";
+            const comm = r.commodity || r.Commodity || cropName;
+            return `• ${comm} (${mkt}): किमान ${r.min_price || r.Min_Price || "-"} / कमाल ${r.max_price || r.Max_Price || "-"} / सरासरी ₹${mod}`;
+          });
+          apiBox.textContent = `${data.message}\n` + lines.join("\n");
+        } else {
+          apiBox.textContent = data.message || "लाइव्ह बाजारभाव डेटा उपलब्ध नाही.";
+        }
+      } catch (e) {
+        apiBox.textContent = "बाजारभाव API तपासताना अडचण आली.";
+      }
+    }
+
     function askSelectedCropMarket() {
       const cropName = getSelectedCrop();
       openScreen("home");
@@ -1054,21 +1272,42 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             const lat = pos.coords.latitude.toFixed(4);
             const lon = pos.coords.longitude.toFixed(4);
             const wUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`;
-            const res = await fetch(wUrl);
-            const w = await res.json();
+            const gUrl = `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=mr,en`;
+
+            const [wRes, gRes] = await Promise.all([
+              fetch(wUrl),
+              fetch(gUrl).catch(() => null)
+            ]);
+            const w = await wRes.json();
+            let placeLabel = `GPS (${lat}, ${lon})`;
+            if (gRes && gRes.ok) {
+              try {
+                const g = await gRes.json();
+                const a = g.address || {};
+                const parts = [a.village || a.town || a.city || a.suburb, a.county, a.state].filter(Boolean);
+                if (parts.length) placeLabel = `${parts.join(", ")} (${lat}, ${lon})`;
+              } catch (e) {}
+            }
+
             const cur = w.current || {};
             const daily = w.daily || {};
-            const locText = `GPS (${lat}, ${lon})`;
-            localStorage.setItem(STORAGE_KEYS.location, locText);
+            const rainProb = (daily.precipitation_probability_max && daily.precipitation_probability_max[0]) ?? 0;
+            const windSpeed = cur.wind_speed_10m ?? 0;
+            const sprayNote = (rainProb >= 50 || windSpeed >= 18)
+              ? "सध्या पावसाची शक्यता किंवा वाऱ्याचा वेग जास्त असल्याने फवारणी टाळा/पुढे ढकला; लेबल व तज्ज्ञांचा सल्ला घ्या."
+              : "हवामानाचा अंदाज तपासूनच फवारणी व पाणी नियोजन करा; लेबल व कृषी तज्ज्ञांचा सल्ला घ्या.";
+
+            localStorage.setItem(STORAGE_KEYS.location, placeLabel);
             const sLoc = document.getElementById("surveyLocation");
-            if (sLoc && !sLoc.value.trim()) sLoc.value = locText;
+            if (sLoc && !sLoc.value.trim()) sLoc.value = placeLabel;
 
             latestWeatherText =
-              `लाइव्ह GPS ठिकाण: ${locText}\n` +
-              `आताचे तापमान: ${cur.temperature_2m ?? "-"}°C | कमाल/किमान: ${(daily.temperature_2m_max && daily.temperature_2m_max[0]) ?? "-"}° / ${(daily.temperature_2m_min && daily.temperature_2m_min[0]) ?? "-"}°C\n` +
-              `आर्द्रता: ${cur.relative_humidity_2m ?? "-"}% | पाऊस शक्यता: ${(daily.precipitation_probability_max && daily.precipitation_probability_max[0]) ?? 0}% | वारा: ${cur.wind_speed_10m ?? "-"} km/h\n` +
-              `फवारणी सल्ला: हवामानाचा अंदाज तपासूनच फवारणी व पाणी नियोजन करा; लेबल व कृषी तज्ज्ञांचा सल्ला घ्या.`;
+              `ठिकाण: ${placeLabel}\n` +
+              `तापमान: ${cur.temperature_2m ?? "-"}°C (कमाल/किमान: ${(daily.temperature_2m_max && daily.temperature_2m_max[0]) ?? "-"}° / ${(daily.temperature_2m_min && daily.temperature_2m_min[0]) ?? "-"}°C)\n` +
+              `आर्द्रता: ${cur.relative_humidity_2m ?? "-"}% | पाऊस शक्यता: ${rainProb}% | वारा: ${windSpeed} km/h\n` +
+              `फवारणी सल्ला: ${sprayNote}`;
 
+            localStorage.setItem(STORAGE_KEYS.weather, latestWeatherText);
             if (box) box.textContent = latestWeatherText;
           } catch (e) {
             latestWeatherText = "हवामान डेटा मिळवण्यात अडचण आली; कृपया पुन्हा प्रयत्न करा.";
@@ -1156,7 +1395,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
 @app.route("/", methods=["GET"])
 def index():
-    return render_template_string(HTML_TEMPLATE)
+    return make_response(render_template_string(HTML_TEMPLATE))
 
 
 @app.route("/api/health", methods=["GET"])
@@ -1164,23 +1403,41 @@ def health():
     return jsonify({"ok": True, "service": "kisan-sathi"})
 
 
+@app.route("/api/market", methods=["GET"])
+def api_market():
+    crop_q = str(request.args.get("crop") or "").strip()[:80]
+    info = fetch_live_market_rates(crop_q)
+    return jsonify({"ok": True, **info})
+
+
 @app.route("/api/ask", methods=["POST"])
 def api_ask():
     body = request.get_json(silent=True) or {}
-    question = str(body.get("question") or "").strip()
-    crop_name = str(body.get("crop_name") or "").strip()
-    location_label = str(body.get("location_label") or "").strip()
-    image_data_url = str(body.get("image_data_url") or "").strip()
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "answer": "अवैध विनंती."}), 400
 
-    if not question and not image_data_url:
+    question = str(body.get("question") or "").strip()[:2000]
+    crop_name = str(body.get("crop_name") or "").strip()[:120]
+    location_label = str(body.get("location_label") or "").strip()[:180]
+    weather_summary = str(body.get("weather_summary") or "").strip()[:500]
+    image_data_url = str(body.get("image_data_url") or "").strip()
+    history = body.get("history") if isinstance(body.get("history"), list) else []
+
+    ok_img, mime_type, clean_b64 = validate_image_data_url(image_data_url)
+    if not ok_img:
+        return jsonify({"ok": False, "answer": clean_b64}), 400
+
+    if not question and not clean_b64:
         return jsonify({"ok": False, "answer": "कृपया प्रश्न लिहा/बोला किंवा फोटो पाठवा."}), 400
 
-    answer, source = call_gemini_marathi(
-        question=question or "पिकाची स्थिती सांगा.",
+    answer, source = call_gemini_assistant(
+        question=question or "या फोटोतील पिकाची स्थिती व मार्गदर्शन सांगा.",
         crop_name=crop_name,
         location_label=location_label,
-        has_photo=bool(image_data_url),
-        image_data_url=image_data_url,
+        weather_summary=weather_summary,
+        history=history,
+        mime_type=mime_type,
+        clean_b64=clean_b64,
     )
     return jsonify({"ok": True, "answer": answer, "source": source})
 
@@ -1189,6 +1446,9 @@ def api_ask():
 def api_logs():
     if request.method == "POST":
         body = request.get_json(silent=True) or {}
+        if not isinstance(body, dict):
+            return jsonify({"ok": False, "error": "अवैध डेटा."}), 400
+
         details = str(body.get("details") or "").strip()
         if not details:
             return jsonify({"ok": False, "error": "नोंदीचा तपशील आवश्यक आहे."}), 400
