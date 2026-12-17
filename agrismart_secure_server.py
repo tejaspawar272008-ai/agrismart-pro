@@ -1,6 +1,4 @@
 import base64
-import hashlib
-import hmac
 import json
 import os
 import sqlite3
@@ -14,19 +12,18 @@ from flask import Flask, jsonify, make_response, render_template_string, request
 
 app = Flask(__name__)
 
-# १. कडक सिक्युरिटी कॉन्फिगरेशन (कोणतीही हार्डकोडेड सीक्रेट किंवा वैयक्तिक माहिती नाही)
+# १. एन्व्हायरनमेंट व्हेरिएबल्सवर आधारित सुरक्षित कॉन्फिगरेशन
 app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(32).hex()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
-DB_PATH = os.environ.get("KISAN_DB_PATH", "kisan_sathi_prod.db")
+DB_PATH = os.environ.get("KISAN_DB_PATH", "kisan_sathi_live.db")
 
-# ऐच्छिक लाइव्ह Agmarknet / Open Data API (सेट केल्यास खरा बाजारभाव API वापरला जातो)
 AGMARKNET_API_URL = os.environ.get("AGMARKNET_API_URL", "").strip()
 AGMARKNET_API_KEY = os.environ.get("AGMARKNET_API_KEY", "").strip()
 
-MAX_IMAGE_BYTES = 3 * 1024 * 1024  # 3 MB मर्यादा
+MAX_IMAGE_BYTES = 3 * 1024 * 1024
 RATE_LIMIT_WINDOW_SEC = 60
-RATE_LIMIT_MAX_REQUESTS = 35
+RATE_LIMIT_MAX_REQUESTS = 40
 _rate_buckets: dict[str, deque] = defaultdict(deque)
 
 
@@ -99,7 +96,12 @@ def validate_image_data_url(data_url: str) -> tuple[bool, str, str]:
     if not data_url.startswith("data:image/") or "," not in data_url:
         return False, "", "अवैध इमेज फॉरमॅट."
     header, b64_part = data_url.split(",", 1)
-    allowed_mimes = {"data:image/jpeg;base64", "data:image/jpg;base64", "data:image/png;base64", "data:image/webp;base64"}
+    allowed_mimes = {
+        "data:image/jpeg;base64",
+        "data:image/jpg;base64",
+        "data:image/png;base64",
+        "data:image/webp;base64",
+    }
     if header.lower() not in allowed_mimes:
         return False, "", "फक्त JPG, PNG किंवा WEBP इमेज स्वीकारली जाते."
     mime_type = header.split(";")[0].replace("data:", "").strip().lower()
@@ -119,7 +121,7 @@ def fetch_live_market_rates(crop_query: str) -> dict:
     if not AGMARKNET_API_URL:
         return {
             "live": False,
-            "message": "लाइव्ह सरकारी बाजारभाव API (AGMARKNET_API_URL) अद्याप कॉन्फिगर केलेला नाही; कोणताही खोटा दर दाखवला जाणार नाही.",
+            "message": "लाइव्ह सरकारी बाजारभाव API (AGMARKNET_API_URL) सेट केलेला नाही; कोणताही खोटा दर दाखवला जाणार नाही.",
             "records": [],
         }
     try:
@@ -130,13 +132,13 @@ def fetch_live_market_rates(crop_query: str) -> dict:
             params["filters[commodity]"] = crop_query
         sep = "&" if "?" in AGMARKNET_API_URL else "?"
         url = f"{AGMARKNET_API_URL}{sep}{urlencode(params)}"
-        req = Request(url, headers={"User-Agent": "KisanSathiApp/1.0"})
+        req = Request(url, headers={"User-Agent": "KisanSathiLive/1.0"})
         with urlopen(req, timeout=12) as resp:
             payload = json.loads(resp.read().decode("utf-8"))
         records = payload.get("records") or []
         return {
             "live": True,
-            "message": "लाइव्ह API वरून उपलब्ध नोंदी.",
+            "message": "लाइव्ह API वरून मिळालेली माहिती:",
             "records": records[:10],
         }
     except Exception:
@@ -147,25 +149,25 @@ def fetch_live_market_rates(crop_query: str) -> dict:
         }
 
 
-def build_grounded_marathi_fallback(question: str, crop_name: str, location_label: str, has_photo: bool, weather_summary: str = "") -> str:
+def build_marathi_fallback(question: str, crop_name: str, location_label: str, has_photo: bool, weather_summary: str = "") -> str:
     q_low = (question or "").lower()
     crop_txt = crop_name or "निवडलेले पीक"
-    loc_txt = location_label or "लाइव्ह GPS लोकेशन"
-    w_line = f"\n• लाइव्ह हवामान संदर्भ: {weather_summary}" if weather_summary else ""
+    loc_txt = location_label or "तुमचे ठिकाण"
+    w_line = f"\n• लाइव्ह हवामान: {weather_summary}" if weather_summary else ""
 
     if any(k in q_low for k in ["बाजारभाव", "बाजार भाव", "दर", "मार्केट", "भाव", "पॅकिंग", "विक्री"]):
         return (
-            f"बाजारभाव व विक्री मार्गदर्शिका ({crop_txt} • {loc_txt}):\n"
+            f"बाजारभाव व विक्री मार्गदर्शन ({crop_txt} • {loc_txt}):\n"
             "• प्रत्यक्ष दैनिक बाजारभाव आणि निर्यात/होलसेल दर रोजच्या आवक, मागणी व दर्जानुसार बदलतात; व्यवहारापूर्वी संबंधित APMC किंवा खरेदी केंद्राशी खात्री करा.\n"
-            "• द्राक्षासाठी मण्याचा आकार, घडाचा दर्जा, देठ मजबुती आणि पॅकिंग/वजन नियोजन महत्त्वाचे असते; इतर पिकांसाठी ओलावा, स्वच्छता, एकसारखी प्रतवारी आणि क्रेट/पोती पॅकिंग तपासा."
+            "• द्राक्षासाठी मण्याचा आकार, घडाचा दर्जा, देठ मजबुती आणि पॅकिंग/वजन नियोजन महत्त्वाचे असते; इतर पिकांसाठी ओलावा, स्वच्छता, प्रतवारी आणि क्रेट/पोती पॅकिंग तपासा."
             f"{w_line}"
         )
 
     if any(k in q_low for k in ["हवामान", "पाऊस", "तापमान", "वारा", "फवारणी", "weather"]):
         return (
-            f"हवामान व फवारणी नियोजन ({loc_txt}):\n"
+            f"हवामान व फवारणी मार्गदर्शन ({loc_txt}):\n"
             "• 'हवामान' विभागात लाइव्ह GPS वरून ताज्या तापमानाची, आर्द्रतेची, वाऱ्याच्या वेगाची आणि पावसाची शक्यता तपासा.\n"
-            "• पाऊस शक्यता जास्त असल्यास, दव/आर्द्रता जास्त असल्यास किंवा वाऱ्याचा वेग जास्त असल्यास फवारणी पुढे ढकला.\n"
+            "• पाऊस शक्यता जास्त असल्यास किंवा वाऱ्याचा वेग जास्त असल्यास फवारणी पुढे ढकला.\n"
             "• कोणतेही पीक रक्षक किंवा खत वापरण्यापूर्वी लेबलवरील सूचना वाचा आणि कृषी तज्ज्ञांचा सल्ला घ्या."
             f"{w_line}"
         )
@@ -173,16 +175,16 @@ def build_grounded_marathi_fallback(question: str, crop_name: str, location_labe
     if any(k in q_low for k in ["रोग", "कीड", "डाग", "करपा", "भुरी", "मावा", "थ्रिप्स", "पिवळे", "पीक डॉक्टर"]) or has_photo:
         photo_note = "• फोटो तपासून पानाच्या दोन्ही बाजू, खोड/घड आणि संपूर्ण झाडाची लक्षणे नीट अभ्यासा.\n" if has_photo else ""
         return (
-            f"पीक डॉक्टर मार्गदर्शन ({crop_txt} • {loc_txt}):\n"
+            f"पीक डॉक्टर सल्ला ({crop_txt} • {loc_txt}):\n"
             f"{photo_note}"
             "• बाधित पाने/भाग वेगळे काढून शेताबाहेर नष्ट करा आणि शेतात पाणी साचू देऊ नका.\n"
             "• खत, पाणी व संभाव्य रोग/किडीचा प्रादुर्भाव एकत्रित तपासून टप्प्याटप्प्याने नियोजन करा.\n"
-            "• पिकाच्या अवस्थेनुसार योग्य पर्यायासाठी कृषी तज्ज्ञांचा सल्ला घ्या आणि लेबलवरील प्रमाण व सुरक्षित कालावधीचे काटेकोर पालन करा."
+            "• पिकाच्या अवस्थेनुसार योग्य पर्यायासाठी कृषी तज्ज्ञांचा सल्ला घ्या आणि लेबलवरील प्रमाण व सुरक्षित कालावधीचे पालन करा."
             f"{w_line}"
         )
 
     return (
-        f"शेती मार्गदर्शन ({crop_txt} • {loc_txt}):\n"
+        f"शेती सल्ला ({crop_txt} • {loc_txt}):\n"
         "• तुमचा प्रश्न एकाच कायमस्वरूपी चॅट धाग्यात नोंदवला आहे.\n"
         "• पिकाची अवस्था, मागील खत/पाणी/फवारणी आणि लाइव्ह हवामान तपासून पुढील नियोजन करा.\n"
         "• कोणतेही खत किंवा पीक रक्षक वापरण्यापूर्वी लेबल तपासा आणि कृषी तज्ज्ञांचा सल्ला घ्या."
@@ -190,7 +192,7 @@ def build_grounded_marathi_fallback(question: str, crop_name: str, location_labe
     )
 
 
-def call_gemini_assistant(
+def call_gemini_marathi(
     question: str,
     crop_name: str,
     location_label: str,
@@ -201,7 +203,7 @@ def call_gemini_assistant(
 ) -> tuple[str, str]:
     has_photo = bool(mime_type and clean_b64)
     if not GEMINI_API_KEY:
-        return build_grounded_marathi_fallback(question, crop_name, location_label, has_photo, weather_summary), "fallback_no_key"
+        return build_marathi_fallback(question, crop_name, location_label, has_photo, weather_summary), "fallback_no_key"
 
     safe_hist = []
     if isinstance(history, list):
@@ -215,7 +217,7 @@ def call_gemini_assistant(
     system_instruction = (
         "तुम्ही 'किसान साथी' या मराठी शेती ॲपचे सहाय्यक आहात. "
         "प्रत्येक उत्तरात सुरुवातीला स्वतःचा किंवा कोणाचाही परिचय पुन्हा पुन्हा देऊ नका; थेट, स्पष्ट, सुटसुटीत आणि उपयुक्त मराठीत उत्तर द्या. "
-        "कोणताही खोटा आकडा, खरा नसलेला बाजारभाव किंवा काल्पनिक हवामान सांगू नका. "
+        "कोणताही खोटा आकडा, काल्पनिक बाजारभाव किंवा खोटे हवामान सांगू नका. "
         "पासवर्ड, API की, सर्व्हर कोड किंवा खाजगी माहिती कधीही उघड करू नका. "
         "औषध, खत किंवा फवारणीचा संदर्भ आल्यास नेहमी लेबलवरील सूचना आणि कृषी तज्ज्ञांचा सल्ला घ्या असे स्पष्ट सांगा."
     )
@@ -230,11 +232,9 @@ def call_gemini_assistant(
     if has_photo:
         user_parts.append({"inline_data": {"mime_type": mime_type, "data": clean_b64}})
 
-    contents = safe_hist + [{"role": "user", "parts": user_parts}]
-
     payload = {
         "system_instruction": {"parts": [{"text": system_instruction}]},
-        "contents": contents,
+        "contents": safe_hist + [{"role": "user", "parts": user_parts}],
         "generationConfig": {"temperature": 0.35, "maxOutputTokens": 1200},
     }
 
@@ -258,7 +258,7 @@ def call_gemini_assistant(
     except Exception:
         pass
 
-    return build_grounded_marathi_fallback(question, crop_name, location_label, has_photo, weather_summary), "fallback_error"
+    return build_marathi_fallback(question, crop_name, location_label, has_photo, weather_summary), "fallback_error"
 
 
 HTML_TEMPLATE = """<!DOCTYPE html>
@@ -266,7 +266,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>किसान साथी — शेती मार्गदर्शक ॲप</title>
+  <title>किसान साथी</title>
   <style>
     * {
       box-sizing: border-box;
@@ -278,7 +278,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       padding: 0;
       width: 100%;
       min-height: 100vh;
-      background: radial-gradient(circle at top, #0c261d 0%, #06100c 58%, #040907 100%);
+      background: radial-gradient(circle at 20% 0%, #0d2b20 0%, #06110d 55%, #030806 100%);
       color: #f1f5f9;
       font-family: "Noto Sans Devanagari", "Segoe UI", system-ui, -apple-system, sans-serif;
       line-height: 1.55;
@@ -289,7 +289,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       width: 100%;
       max-width: 720px;
       margin: 0 auto;
-      padding: 12px 14px 104px 14px;
+      padding: 12px 14px 98px 14px;
     }
 
     .ks-header {
@@ -299,10 +299,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       gap: 10px;
       padding: 12px 14px;
       margin-bottom: 12px;
-      background: rgba(15, 34, 26, 0.94);
+      background: #0f221a;
       border: 1px solid rgba(52, 211, 153, 0.32);
       border-radius: 16px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
 
     .ks-brand {
@@ -349,8 +348,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     .ks-dash-tile {
-      background: rgba(13, 28, 22, 0.92);
-      border: 1px solid rgba(148, 163, 184, 0.2);
+      background: #0d1c16;
+      border: 1px solid rgba(148, 163, 184, 0.22);
       border-radius: 14px;
       padding: 10px 12px;
       color: #e2e8f0;
@@ -359,9 +358,9 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       cursor: pointer;
     }
 
-    .ks-dash-tile:hover, .ks-dash-tile.active {
+    .ks-dash-tile.active {
       border-color: #34d399;
-      background: rgba(16, 185, 129, 0.14);
+      background: rgba(16, 185, 129, 0.16);
     }
 
     .ks-dash-tile-title {
@@ -377,7 +376,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     .ks-card {
-      background: rgba(13, 28, 22, 0.95);
+      background: #0d1c16;
       border: 1px solid rgba(148, 163, 184, 0.2);
       border-radius: 16px;
       padding: 14px;
@@ -642,34 +641,33 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <div class="ks-logo">🌾</div>
         <div>
           <h1 class="ks-title">किसान साथी</h1>
-          <p class="ks-subtitle">शेतकऱ्यांसाठी मुख्य डॅशबोर्ड • पीक डॉक्टर, बाजार व GPS हवामान</p>
+          <p class="ks-subtitle">शेतकऱ्यांसाठी डॅशबोर्ड • पीक डॉक्टर, बाजार व GPS हवामान</p>
         </div>
       </div>
-      <button type="button" class="ks-btn ks-btn-secondary" style="flex:0 0 auto;padding:7px 10px;font-size:12px;" onclick="togglePlusMenu()">
+      <button type="button" id="plusMenuToggleBtn" class="ks-btn ks-btn-secondary" style="flex:0 0 auto;padding:7px 10px;font-size:12px;">
         + पर्याय
       </button>
     </header>
 
     <div class="ks-dash-grid" aria-label="त्वरित विभाग">
-      <button type="button" id="tile-home" class="ks-dash-tile active" onclick="openScreen('home')">
+      <button type="button" id="tile-home" class="ks-dash-tile active" data-view="home">
         <div class="ks-dash-tile-title">🩺 पीक डॉक्टर व सल्ला</div>
         <div class="ks-dash-tile-sub">रोग/कीड, फोटो, माइक व चॅट</div>
       </button>
-      <button type="button" id="tile-crops" class="ks-dash-tile" onclick="openScreen('crops')">
+      <button type="button" id="tile-crops" class="ks-dash-tile" data-view="crops">
         <div class="ks-dash-tile-title">📊 पिके व बाजारभाव</div>
         <div class="ks-dash-tile-sub">प्रतवारी, पॅकिंग व मार्केट</div>
       </button>
-      <button type="button" id="tile-weather" class="ks-dash-tile" onclick="openScreen('weather')">
+      <button type="button" id="tile-weather" class="ks-dash-tile" data-view="weather">
         <div class="ks-dash-tile-title">🌤️ लाइव्ह GPS हवामान</div>
         <div class="ks-dash-tile-sub">Open-Meteo प्रत्यक्ष अंदाज</div>
       </button>
-      <button type="button" id="tile-survey" class="ks-dash-tile" onclick="openScreen('survey')">
+      <button type="button" id="tile-survey" class="ks-dash-tile" data-view="survey">
         <div class="ks-dash-tile-title">📐 जमीन मोजणी व नोंदी</div>
         <div class="ks-dash-tile-sub">SQLite शेती नोंदी</div>
       </button>
     </div>
 
-    <!-- मुख्य पान व पीक डॉक्टर -->
     <section id="screen-home" class="ks-card">
       <h2 class="ks-section-title">नमस्कार शेतकरी — पीक डॉक्टर व सल्ला</h2>
       <p class="ks-muted">पिकांचे रोग/किडी/डाग/कमतरता, खत-पाणी, हवामान किंवा बाजारभावाबद्दल विचारा.</p>
@@ -681,19 +679,19 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       ></textarea>
 
       <div class="ks-btn-row">
-        <button type="button" id="askBtn" class="ks-btn ks-btn-primary" onclick="askAssistant()">विचारा</button>
-        <button type="button" id="micBtn" class="ks-btn ks-btn-mic" onclick="toggleVoiceInput()">🎤 माइक</button>
-        <button type="button" id="stopMicBtn" class="ks-btn ks-btn-secondary" style="display:none;background:#7f1d1d;color:#fecaca;" onclick="stopVoiceInput()">⏹ स्टॉप</button>
+        <button type="button" id="askBtn" class="ks-btn ks-btn-primary">विचारा</button>
+        <button type="button" id="micBtn" class="ks-btn ks-btn-mic">🎤 माइक</button>
+        <button type="button" id="stopMicBtn" class="ks-btn ks-btn-secondary" style="display:none;background:#7f1d1d;color:#fecaca;">⏹ स्टॉप</button>
       </div>
 
       <div class="ks-btn-row">
-        <button type="button" class="ks-btn ks-btn-secondary" onclick="triggerImagePicker(false)">🖼️ फोटो अपलोड करा</button>
-        <button type="button" class="ks-btn ks-btn-secondary" onclick="triggerImagePicker(true)">📷 कॅमेरा फोटो</button>
+        <button type="button" id="galleryUploadBtn" class="ks-btn ks-btn-secondary">🖼️ फोटो अपलोड करा</button>
+        <button type="button" id="cameraCaptureBtn" class="ks-btn ks-btn-secondary">📷 कॅमेरा फोटो</button>
       </div>
 
-      <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="handlePhotoSelected(event)">
-      <input type="file" id="cameraInput" accept="image/jpeg,image/png,image/webp" capture="environment" style="display:none;" onchange="handlePhotoSelected(event)">
-      <input type="file" id="driveInput" accept="image/jpeg,image/png,image/webp" style="display:none;" onchange="handlePhotoSelected(event)">
+      <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" style="display:none;">
+      <input type="file" id="cameraInput" accept="image/jpeg,image/png,image/webp" capture="environment" style="display:none;">
+      <input type="file" id="driveInput" accept="image/jpeg,image/png,image/webp" style="display:none;">
 
       <div id="voiceStatus" class="ks-muted">माइक तयार आहे. बोलून झाल्यावर 'विचारा' दाबा.</div>
 
@@ -701,13 +699,13 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         <img id="photoPreviewImg" alt="निवडलेला फोटो">
         <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#94a3b8;">
           <span id="photoFileName">फोटो निवडला</span>
-          <button type="button" onclick="clearSelectedPhoto()" style="background:none;border:none;color:#fca5a5;cursor:pointer;font-weight:700;">काढा</button>
+          <button type="button" id="clearPhotoBtn" style="background:none;border:none;color:#fca5a5;cursor:pointer;font-weight:700;">काढा</button>
         </div>
       </div>
 
       <div class="ks-btn-row">
-        <button type="button" class="ks-btn ks-btn-secondary" onclick="speakCurrentAnswer()">🔊 उत्तर ऐका</button>
-        <button type="button" class="ks-btn ks-btn-secondary" onclick="stopSpeech()">⏹ आवाज बंद</button>
+        <button type="button" id="speakAnswerBtn" class="ks-btn ks-btn-secondary">🔊 उत्तर ऐका</button>
+        <button type="button" id="stopSpeechBtn" class="ks-btn ks-btn-secondary">⏹ आवाज बंद</button>
       </div>
 
       <div id="answerBox" class="ks-answer-box">
@@ -715,35 +713,33 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
 
       <div style="margin-top:12px;">
-        <div class="ks-muted">एकच कायमस्वरूपी चॅट धागा (मागील संवाद जतन)</div>
+        <div class="ks-muted">एकच कायमस्वरूपी चॅट धागा</div>
         <div id="chatThreadBox" class="ks-thread-list"></div>
       </div>
     </section>
 
-    <!-- पिके, प्रतवारी व बाजारभाव मार्गदर्शिका -->
     <section id="screen-crops" class="ks-card" style="display:none;">
       <h2 class="ks-section-title">पिके, प्रतवारी व बाजारभाव मार्गदर्शिका</h2>
-      <p class="ks-muted">पीक निवडा — निवडलेले पीक खालच्या टास्कबारमध्ये दिसेल आणि प्रतवारी/बाजार माहिती अपडेट होईल.</p>
+      <p class="ks-muted">पीक निवडा — निवडलेले पीक खालच्या टास्कबारमध्ये दिसेल.</p>
 
       <div id="cropButtonsGrid" class="ks-grid-2"></div>
       <div id="cropGuidanceBox" class="ks-info-box"></div>
 
       <div class="ks-btn-row">
-        <button type="button" class="ks-btn ks-btn-primary" onclick="fetchLiveMarketFromServer()">🌐 लाइव्ह API बाजारभाव तपासा</button>
-        <button type="button" class="ks-btn ks-btn-secondary" onclick="askSelectedCropMarket()">सविस्तर विक्री सल्ला विचारा</button>
-        <button type="button" class="ks-btn ks-btn-secondary" onclick="speakCropGuidance()">🔊 माहिती ऐका</button>
+        <button type="button" id="liveMarketBtn" class="ks-btn ks-btn-primary">🌐 लाइव्ह API बाजारभाव तपासा</button>
+        <button type="button" id="askCropMarketBtn" class="ks-btn ks-btn-secondary">सविस्तर विक्री सल्ला विचारा</button>
+        <button type="button" id="speakCropBtn" class="ks-btn ks-btn-secondary">🔊 माहिती ऐका</button>
       </div>
       <div id="liveMarketApiBox" class="ks-info-box" style="display:none;"></div>
     </section>
 
-    <!-- हवामान (लाइव्ह GPS + Open-Meteo) -->
     <section id="screen-weather" class="ks-card" style="display:none;">
       <h2 class="ks-section-title">लाइव्ह GPS हवामान व फवारणी सल्ला</h2>
       <p class="ks-muted">तुमच्या प्रत्यक्ष GPS ठिकाणानुसार Open-Meteo वरून ताजी हवामान माहिती घेतली जाते.</p>
 
       <div class="ks-btn-row">
-        <button type="button" class="ks-btn ks-btn-primary" onclick="detectLiveLocation()">📍 लाइव्ह GPS हवामान तपासा</button>
-        <button type="button" class="ks-btn ks-btn-secondary" onclick="speakWeatherInfo()">🔊 हवामान ऐका</button>
+        <button type="button" id="detectWeatherBtn" class="ks-btn ks-btn-primary">📍 लाइव्ह GPS हवामान तपासा</button>
+        <button type="button" id="speakWeatherBtn" class="ks-btn ks-btn-secondary">🔊 हवामान ऐका</button>
       </div>
 
       <div id="weatherInfoBox" class="ks-info-box">
@@ -751,12 +747,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       </div>
     </section>
 
-    <!-- जमीन मोजणी व नोंदी -->
     <section id="screen-survey" class="ks-card" style="display:none;">
       <h2 class="ks-section-title">जमीन मोजणी व शेती नोंदी</h2>
       <p class="ks-muted">क्षेत्र, ठिकाण व पिकाची स्थिती नोंदवा — नोंदी SQLite मध्ये सेव्ह राहतील.</p>
 
-      <input id="surveyLocation" class="ks-input" type="text" placeholder="ठिकाण / गाव / तालुका (उदा. दिंडोरी, नाशिक)">
+      <input id="surveyLocation" class="ks-input" type="text" placeholder="ठिकाण / गाव / तालुका">
       <input id="surveyArea" class="ks-input" type="text" placeholder="क्षेत्र (उदा. 1.5 एकर किंवा 60 गुंठे)">
       <select id="surveyType" class="ks-select">
         <option value="पिकाची स्थिती नोंद">पिकाची स्थिती नोंद</option>
@@ -766,15 +761,14 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       <textarea id="surveyNotes" class="ks-input ks-textarea" placeholder="आजची स्थिती, मोजणी तपशील किंवा पुढील नियोजन लिहा..."></textarea>
 
       <div class="ks-btn-row">
-        <button type="button" class="ks-btn ks-btn-primary" onclick="saveSurveyData()">नोंद सेव्ह करा</button>
-        <button type="button" class="ks-btn ks-btn-secondary" onclick="loadSurveyLogs()">नोंदी रिफ्रेश करा</button>
+        <button type="button" id="saveSurveyBtn" class="ks-btn ks-btn-primary">नोंद सेव्ह करा</button>
+        <button type="button" id="refreshLogsBtn" class="ks-btn ks-btn-secondary">नोंदी रिफ्रेश करा</button>
       </div>
 
       <div id="surveyStatus" class="ks-muted"></div>
       <div id="surveyLogsList" class="ks-info-box">कोणतीही नोंद अद्याप लोड केलेली नाही.</div>
     </section>
 
-    <!-- शेती नियोजन व साठवणूक मदत -->
     <section id="screen-plan" class="ks-card" style="display:none;">
       <h2 class="ks-section-title">खत, पाणी, काढणी व साठवणूक मार्गदर्शन</h2>
       <div id="planGuidanceBox" class="ks-info-box">
@@ -782,38 +776,36 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         • काढणी व साठवणूक: योग्य पक्वतेवर काढणी करून स्वच्छता, प्रतवारी आणि ओलावा/तापमान नियंत्रण राखा.
         • बाजारभाव: प्रत्यक्ष दर रोज बदलतात; विक्रीपूर्वी जवळच्या मार्केटमधील आवक व खरेदीदारांची खात्री करा.
       </div>
-      <button type="button" class="ks-btn ks-btn-secondary" onclick="speakPlanGuidance()">🔊 मार्गदर्शन ऐका</button>
+      <button type="button" id="speakPlanBtn" class="ks-btn ks-btn-secondary">🔊 मार्गदर्शन ऐका</button>
     </section>
   </div>
 
-  <!-- + बॉटम मेनू (गॅलरी, कॅमेरा, ड्राइव्ह) -->
   <div id="plusMenuSheet" class="ks-plus-sheet">
     <div class="ks-sheet-grid">
-      <button type="button" class="ks-btn ks-btn-secondary" onclick="togglePlusMenu();triggerImagePicker(false);">🖼️ गॅलरी</button>
-      <button type="button" class="ks-btn ks-btn-secondary" onclick="togglePlusMenu();triggerImagePicker(true);">📷 कॅमेरा</button>
-      <button type="button" class="ks-btn ks-btn-secondary" onclick="togglePlusMenu();triggerDrivePicker();">☁️ ड्राइव्ह</button>
+      <button type="button" id="sheetGalleryBtn" class="ks-btn ks-btn-secondary">🖼️ गॅलरी</button>
+      <button type="button" id="sheetCameraBtn" class="ks-btn ks-btn-secondary">📷 कॅमेरा</button>
+      <button type="button" id="sheetDriveBtn" class="ks-btn ks-btn-secondary">☁️ ड्राइव्ह</button>
     </div>
   </div>
 
-  <!-- खालचा टास्कबार -->
   <nav class="ks-taskbar" aria-label="मुख्य नेव्हिगेशन">
-    <button type="button" id="tab-home" class="ks-tab-btn active" onclick="openScreen('home')">
+    <button type="button" id="tab-home" class="ks-tab-btn active" data-view="home">
       <span>🩺 मुख्य/डॉक्टर</span>
       <span class="ks-tab-sub">सल्ला</span>
     </button>
-    <button type="button" id="tab-crops" class="ks-tab-btn" onclick="openScreen('crops')">
+    <button type="button" id="tab-crops" class="ks-tab-btn" data-view="crops">
       <span>🌱 पिके</span>
       <span id="navSelectedCropLabel" class="ks-tab-sub">द्राक्ष</span>
     </button>
-    <button type="button" id="tab-weather" class="ks-tab-btn" onclick="openScreen('weather')">
+    <button type="button" id="tab-weather" class="ks-tab-btn" data-view="weather">
       <span>🌤️ हवामान</span>
       <span class="ks-tab-sub">GPS</span>
     </button>
-    <button type="button" id="tab-survey" class="ks-tab-btn" onclick="openScreen('survey')">
+    <button type="button" id="tab-survey" class="ks-tab-btn" data-view="survey">
       <span>📐 मोजणी/नोंदी</span>
       <span class="ks-tab-sub">SQLite</span>
     </button>
-    <button type="button" id="tab-plan" class="ks-tab-btn" onclick="openScreen('plan')">
+    <button type="button" id="tab-plan" class="ks-tab-btn" data-view="plan">
       <span>📦 नियोजन</span>
       <span class="ks-tab-sub">विक्री</span>
     </button>
@@ -821,111 +813,36 @@ HTML_TEMPLATE = """<!DOCTYPE html>
 
   <script>
     const STORAGE_KEYS = {
-      thread: "kisan_sathi_single_thread_v1",
-      crop: "kisan_sathi_selected_crop_v1",
-      location: "kisan_sathi_location_v1",
-      weather: "kisan_sathi_weather_cache_v1"
+      thread: "kisan_sathi_live_thread_v1",
+      crop: "kisan_sathi_live_crop_v1",
+      location: "kisan_sathi_live_location_v1",
+      weather: "kisan_sathi_live_weather_v1"
     };
 
     const CROPS_DATA = [
-      {
-        name: "द्राक्ष (Grapes)",
-        icon: "🍇",
-        markets: "नाशिक, पिंपळगाव बसवंत, लासलगाव, सांगली, तासगाव, सोलापूर",
-        grading: "एकसारखा मणी आकार, घडाचा दर्जा, मजबूत हिरवा देठ व पॅकिंग/वजन नियोजन.",
-        advice: "प्रत्यक्ष दर रोज बदलतात; दर्जा व मार्केट/निर्यात निकषानुसार विक्री नियोजन करा. लेबल व तज्ज्ञांचा सल्ला घ्या."
-      },
-      {
-        name: "टोमॅटो (Tomato)",
-        icon: "🍅",
-        markets: "नारायणगाव, जुन्नर, पुणे, नाशिक, कोल्हापूर, नागपूर",
-        grading: "कडकपणा, रंग व आकारानुसार प्रतवारी; क्रेटमध्ये योग्य पॅकिंग.",
-        advice: "आवक व मागणीप्रमाणे दर बदलतात; क्रेटमध्ये दाटीवाटी टाळा."
-      },
-      {
-        name: "कांदा (Onion)",
-        icon: "🧅",
-        markets: "लासलगाव, पिंपळगाव बसवंत, उमराणे, चांदवड, पुणे, सोलापूर",
-        grading: "आकार, रंग, सुकलेली मान आणि कुज/डाग नसलेला माल.",
-        advice: "काढणीनंतर नीट सुकवून साठवणूक किंवा विक्रीचा निर्णय घ्या."
-      },
-      {
-        name: "सोयाबीन (Soybean)",
-        icon: "🫘",
-        markets: "लातूर, अकोला, वाशीम, अमरावती, छत्रपती संभाजीनगर, नांदेड",
-        grading: "योग्य ओलावा, स्वच्छ चाळणी आणि कमी डाग/काळे दाणे.",
-        advice: "मळणी व सुकवणीनंतर जवळच्या APMC दरांचा आढावा घ्या."
-      },
-      {
-        name: "कापूस (Cotton)",
-        icon: "☁️",
-        markets: "अकोला, यवतमाळ, जळगाव, धुळे, परभणी, जालना, वर्धा",
-        grading: "स्वच्छ, कोरडा, कचरा/ओलावा नसलेला पांढरा कापूस.",
-        advice: "वेगवेगळ्या प्रतीचा कापूस न मिसळता स्वच्छ साठवा."
-      },
-      {
-        name: "हरभरा (Gram)",
-        icon: "🟡",
-        markets: "लातूर, अकोला, जळगाव, अमरावती, बीड, अहिल्यानगर",
-        grading: "एकसारखा दाणा, कीडमुक्त आणि योग्य प्रकारे वाळवलेला माल.",
-        advice: "साठवणुकीत कीड नियंत्रण व बाजारातील आवक तपासून विक्री करा."
-      },
-      {
-        name: "तूर (Tur)",
-        icon: "🌾",
-        markets: "लातूर, अकोला, वाशीम, अमरावती, धाराशिव, बुलढाणा",
-        grading: "भरलेले दाणे, कमी ओलावा आणि स्वच्छ प्रतवारी.",
-        advice: "दाणे नीट वाळवून पोती बंद करा व मार्केट दर तपासा."
-      },
-      {
-        name: "मका (Maize)",
-        icon: "🌽",
-        markets: "जळगाव, धुळे, छत्रपती संभाजीनगर, सांगली, कोल्हापूर",
-        grading: "कमी ओलावा व बुरशी/डाग नसलेले दाणे.",
-        advice: "पुरेसा वाळवल्याशिवाय साठवणूक करू नका."
-      },
-      {
-        name: "ऊस (Sugarcane)",
-        icon: "🎋",
-        markets: "कोल्हापूर, सांगली, सातारा, पुणे, अहिल्यानगर, सोलापूर",
-        grading: "पक्वता, स्वच्छ तोडणी व नोंदणीकृत कारखाना नियोजन.",
-        advice: "गट नोंद व वाहतुकीचे अंतर लक्षात घेऊन नियोजन करा."
-      },
-      {
-        name: "डाळिंब (Pomegranate)",
-        icon: "🍎",
-        markets: "सांगोला, सोलापूर, पंढरपूर, अहिल्यानगर, नाशिक",
-        grading: "रंग, गोडी, आकार व डाग/क्रॅकिंग नसलेली प्रतवारी.",
-        advice: "प्रतवारीप्रमाणे क्रेट/बॉक्स पॅकिंग व वाहतूक काळजीपूर्वक करा."
-      },
-      {
-        name: "संत्रा / मोसंबी (Citrus)",
-        icon: "🍊",
-        markets: "नागपूर, अमरावती, छत्रपती संभाजीनगर, जालना, अहिल्यानगर",
-        grading: "आकार, रसाचे प्रमाण आणि सालीचा दर्जा.",
-        advice: "पक्वता व हंगामी मागणी तपासून तोडणी नियोजन करा."
-      },
-      {
-        name: "केळी (Banana)",
-        icon: "🍌",
-        markets: "जळगाव, सोलापूर, नांदेड, हिंगोली व होलसेल मंड्या",
-        grading: "फणी/बोटांचा आकार, देठ मजबुती आणि पॅकिंग.",
-        advice: "वाहतुकीदरम्यान खरचटणे टाळण्यासाठी काळजी घ्या."
-      },
-      {
-        name: "लिंबू (Lemon)",
-        icon: "🍋",
-        markets: "सोलापूर, पुणे, नाशिक, अकोला",
-        grading: "निरोगी साल, रसाचे प्रमाण आणि एकसारखा आकार.",
-        advice: "ताजी तोडणी आणि प्रतवारी करून बाजाराचा आढावा घ्या."
-      }
+      { name: "द्राक्ष (Grapes)", icon: "🍇", markets: "नाशिक, पिंपळगाव बसवंत, लासलगाव, सांगली, तासगाव, सोलापूर", grading: "एकसारखा मणी आकार, घडाचा दर्जा, मजबूत हिरवा देठ व पॅकिंग/वजन नियोजन.", advice: "प्रत्यक्ष दर रोज बदलतात; दर्जा व मार्केट/निर्यात निकषानुसार विक्री नियोजन करा. लेबल व तज्ज्ञांचा सल्ला घ्या." },
+      { name: "टोमॅटो (Tomato)", icon: "🍅", markets: "नारायणगाव, जुन्नर, पुणे, नाशिक, कोल्हापूर, नागपूर", grading: "कडकपणा, रंग व आकारानुसार प्रतवारी; क्रेटमध्ये योग्य पॅकिंग.", advice: "आवक व मागणीप्रमाणे दर बदलतात; क्रेटमध्ये दाटीवाटी टाळा." },
+      { name: "कांदा (Onion)", icon: "🧅", markets: "लासलगाव, पिंपळगाव बसवंत, उमराणे, चांदवड, पुणे, सोलापूर", grading: "आकार, रंग, सुकलेली मान आणि कुज/डाग नसलेला माल.", advice: "काढणीनंतर नीट सुकवून साठवणूक किंवा विक्रीचा निर्णय घ्या." },
+      { name: "सोयाबीन (Soybean)", icon: "🫘", markets: "लातूर, अकोला, वाशीम, अमरावती, छत्रपती संभाजीनगर, नांदेड", grading: "योग्य ओलावा, स्वच्छ चाळणी आणि कमी डाग/काळे दाणे.", advice: "मळणी व सुकवणीनंतर जवळच्या APMC दरांचा आढावा घ्या." },
+      { name: "कापूस (Cotton)", icon: "☁️", markets: "अकोला, यवतमाळ, जळगाव, धुळे, परभणी, जालना, वर्धा", grading: "स्वच्छ, कोरडा, कचरा/ओलावा नसलेला पांढरा कापूस.", advice: "वेगवेगळ्या प्रतीचा कापूस न मिसळता स्वच्छ साठवा." },
+      { name: "हरभरा (Gram)", icon: "🟡", markets: "लातूर, अकोला, जळगाव, अमरावती, बीड, अहिल्यानगर", grading: "एकसारखा दाणा, कीडमुक्त आणि योग्य प्रकारे वाळवलेला माल.", advice: "साठवणुकीत कीड नियंत्रण व बाजारातील आवक तपासून विक्री करा." },
+      { name: "तूर (Tur)", icon: "🌾", markets: "लातूर, अकोला, वाशीम, अमरावती, धाराशिव, बुलढाणा", grading: "भरलेले दाणे, कमी ओलावा आणि स्वच्छ प्रतवारी.", advice: "दाणे नीट वाळवून पोती बंद करा व मार्केट दर तपासा." },
+      { name: "मका (Maize)", icon: "🌽", markets: "जळगाव, धुळे, छत्रपती संभाजीनगर, सांगली, कोल्हापूर", grading: "कमी ओलावा व बुरशी/डाग नसलेले दाणे.", advice: "पुरेसा वाळवल्याशिवाय साठवणूक करू नका." },
+      { name: "ऊस (Sugarcane)", icon: "🎋", markets: "कोल्हापूर, सांगली, सातारा, पुणे, अहिल्यानगर, सोलापूर", grading: "पक्वता, स्वच्छ तोडणी व नोंदणीकृत कारखाना नियोजन.", advice: "गट नोंद व वाहतुकीचे अंतर लक्षात घेऊन नियोजन करा." },
+      { name: "डाळिंब (Pomegranate)", icon: "🍎", markets: "सांगोला, सोलापूर, पंढरपूर, अहिल्यानगर, नाशिक", grading: "रंग, गोडी, आकार व डाग/क्रॅकिंग नसलेली प्रतवारी.", advice: "प्रतवारीप्रमाणे क्रेट/बॉक्स पॅकिंग व वाहतूक काळजीपूर्वक करा." },
+      { name: "संत्रा / मोसंबी (Citrus)", icon: "🍊", markets: "नागपूर, अमरावती, छत्रपती संभाजीनगर, जालना, अहिल्यानगर", grading: "आकार, रसाचे प्रमाण आणि सालीचा दर्जा.", advice: "पक्वता व हंगामी मागणी तपासून तोडणी नियोजन करा." },
+      { name: "केळी (Banana)", icon: "🍌", markets: "जळगाव, सोलापूर, नांदेड, हिंगोली व होलसेल मंड्या", grading: "फणी/बोटांचा आकार, देठ मजबुती आणि पॅकिंग.", advice: "वाहतुकीदरम्यान खरचटणे टाळण्यासाठी काळजी घ्या." },
+      { name: "लिंबू (Lemon)", icon: "🍋", markets: "सोलापूर, पुणे, नाशिक, अकोला", grading: "निरोगी साल, रसाचे प्रमाण आणि एकसारखा आकार.", advice: "ताजी तोडणी आणि प्रतवारी करून बाजाराचा आढावा घ्या." }
     ];
 
-    let selectedPhotoDataUrl = "";
-    let selectedPhotoName = "";
-    let recognition = null;
-    let isListening = false;
-    let latestWeatherText = "लाइव्ह GPS हवामान तपासण्यासाठी वरील बटणावर क्लिक करा.";
+    const APP_STATE = {
+      activeView: "home",
+      selectedPhotoDataUrl: "",
+      selectedPhotoName: "",
+      recognition: null,
+      isListening: false,
+      latestWeatherText: localStorage.getItem(STORAGE_KEYS.weather) || "लाइव्ह GPS हवामान तपासण्यासाठी वरील बटणावर क्लिक करा."
+    };
 
     function readStorage(key, fallback) {
       try {
@@ -959,7 +876,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       if (el) el.textContent = shortName;
     }
 
-    function openScreen(screenKey) {
+    function showView(screenKey) {
+      APP_STATE.activeView = screenKey;
       const screens = ["home", "crops", "weather", "survey", "plan"];
       screens.forEach((k) => {
         const sec = document.getElementById("screen-" + k);
@@ -969,6 +887,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         if (tab) tab.classList.toggle("active", k === screenKey);
         if (tile) tile.classList.toggle("active", k === screenKey);
       });
+      const sheet = document.getElementById("plusMenuSheet");
+      if (sheet) sheet.style.display = "none";
       if (screenKey === "survey") {
         loadSurveyLogs();
       }
@@ -981,13 +901,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       sheet.style.display = sheet.style.display === "block" ? "none" : "block";
     }
 
-    function triggerImagePicker(useCamera) {
-      const el = document.getElementById(useCamera ? "cameraInput" : "photoInput");
-      if (el) el.click();
-    }
-
-    function triggerDrivePicker() {
-      const el = document.getElementById("driveInput");
+    function triggerPicker(inputId) {
+      const el = document.getElementById(inputId);
       if (el) el.click();
     }
 
@@ -995,19 +910,20 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const file = event.target.files && event.target.files[0];
       if (!file) return;
       if (file.size > 3 * 1024 * 1024) {
-        alert("कृपया 3 MB पेक्षा लहान फोटो निवडा.");
+        const ansBox = document.getElementById("answerBox");
+        if (ansBox) ansBox.textContent = "कृपया 3 MB पेक्षा लहान फोटो निवडा.";
         return;
       }
-      selectedPhotoName = file.name || "फाइल";
+      APP_STATE.selectedPhotoName = file.name || "फाइल";
       const reader = new FileReader();
       reader.onload = function(e) {
-        selectedPhotoDataUrl = e.target.result || "";
+        APP_STATE.selectedPhotoDataUrl = e.target.result || "";
         const wrap = document.getElementById("photoPreviewWrap");
         const img = document.getElementById("photoPreviewImg");
         const label = document.getElementById("photoFileName");
-        if (label) label.textContent = selectedPhotoName;
-        if (img && selectedPhotoDataUrl.startsWith("data:image/")) {
-          img.src = selectedPhotoDataUrl;
+        if (label) label.textContent = APP_STATE.selectedPhotoName;
+        if (img && APP_STATE.selectedPhotoDataUrl.startsWith("data:image/")) {
+          img.src = APP_STATE.selectedPhotoDataUrl;
           img.style.display = "block";
         }
         if (wrap) wrap.style.display = "block";
@@ -1016,8 +932,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     function clearSelectedPhoto() {
-      selectedPhotoDataUrl = "";
-      selectedPhotoName = "";
+      APP_STATE.selectedPhotoDataUrl = "";
+      APP_STATE.selectedPhotoName = "";
       ["photoInput", "cameraInput", "driveInput"].forEach((id) => {
         const el = document.getElementById(id);
         if (el) el.value = "";
@@ -1051,7 +967,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       };
 
       rec.onend = function() {
-        if (isListening) {
+        if (APP_STATE.isListening) {
           try { rec.start(); } catch (e) {}
         } else {
           setMicUiState(false);
@@ -1074,26 +990,26 @@ HTML_TEMPLATE = """<!DOCTYPE html>
     }
 
     function toggleVoiceInput() {
-      if (isListening) {
+      if (APP_STATE.isListening) {
         stopVoiceInput();
         return;
       }
-      if (!recognition) recognition = initVoiceRecognition();
-      if (!recognition) {
+      if (!APP_STATE.recognition) APP_STATE.recognition = initVoiceRecognition();
+      if (!APP_STATE.recognition) {
         const st = document.getElementById("voiceStatus");
         if (st) st.textContent = "या ब्राउझरमध्ये व्हॉइस माइक उपलब्ध नाही; कृपया प्रश्न टाइप करा.";
         return;
       }
-      isListening = true;
+      APP_STATE.isListening = true;
       setMicUiState(true);
-      try { recognition.start(); } catch (e) {}
+      try { APP_STATE.recognition.start(); } catch (e) {}
     }
 
     function stopVoiceInput() {
-      isListening = false;
+      APP_STATE.isListening = false;
       setMicUiState(false);
-      if (recognition) {
-        try { recognition.stop(); } catch (e) {}
+      if (APP_STATE.recognition) {
+        try { APP_STATE.recognition.stop(); } catch (e) {}
       }
     }
 
@@ -1124,9 +1040,10 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       stopVoiceInput();
       const qBox = document.getElementById("questionInput");
       const ansBox = document.getElementById("answerBox");
+      const askBtn = document.getElementById("askBtn");
       const question = (typeof customQuestion === "string" ? customQuestion : (qBox ? qBox.value : "")).trim();
 
-      if (!question && !selectedPhotoDataUrl) {
+      if (!question && !APP_STATE.selectedPhotoDataUrl) {
         if (ansBox) ansBox.textContent = "कृपया प्रश्न लिहा/बोला किंवा फोटो निवडा.";
         return;
       }
@@ -1138,6 +1055,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const thread = readStorage(STORAGE_KEYS.thread, []).slice(-6);
 
       if (ansBox) ansBox.textContent = "उत्तर तयार होत आहे...";
+      if (askBtn) askBtn.disabled = true;
 
       try {
         const res = await fetch("/api/ask", {
@@ -1148,7 +1066,7 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             crop_name: cropName,
             location_label: locationLabel,
             weather_summary: weatherCache,
-            image_data_url: selectedPhotoDataUrl,
+            image_data_url: APP_STATE.selectedPhotoDataUrl,
             history: thread
           })
         });
@@ -1162,6 +1080,8 @@ HTML_TEMPLATE = """<!DOCTYPE html>
         const fallback = "सर्व्हरशी संपर्क होऊ शकला नाही; कृपया पुन्हा प्रयत्न करा.";
         if (ansBox) ansBox.textContent = fallback;
         appendChatTurn(finalQuestion, fallback);
+      } finally {
+        if (askBtn) askBtn.disabled = false;
       }
     }
 
@@ -1182,25 +1102,6 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       } catch (e) {}
     }
 
-    function speakCurrentAnswer() {
-      const box = document.getElementById("answerBox");
-      if (box) speakText(box.innerText || "");
-    }
-
-    function speakCropGuidance() {
-      const box = document.getElementById("cropGuidanceBox");
-      if (box) speakText(box.innerText || "");
-    }
-
-    function speakWeatherInfo() {
-      speakText(latestWeatherText);
-    }
-
-    function speakPlanGuidance() {
-      const box = document.getElementById("planGuidanceBox");
-      if (box) speakText(box.innerText || "");
-    }
-
     function renderCropsSection() {
       const grid = document.getElementById("cropButtonsGrid");
       const box = document.getElementById("cropGuidanceBox");
@@ -1208,13 +1109,15 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       const activeObj = CROPS_DATA.find((c) => c.name === activeName) || CROPS_DATA[0];
 
       if (grid) {
-        grid.innerHTML = CROPS_DATA.map((c) => {
-          const isAct = c.name === activeObj.name;
-          return `<button type="button" class="ks-crop-btn ${isAct ? "active" : ""}" onclick="setSelectedCrop('${c.name.replace(/'/g, "\\'")}')">
-            <span>${c.icon}</span>
-            <span>${c.name}</span>
-          </button>`;
-        }).join("");
+        grid.innerHTML = "";
+        CROPS_DATA.forEach((c) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "ks-crop-btn" + (c.name === activeObj.name ? " active" : "");
+          btn.innerHTML = `<span>${c.icon}</span><span>${c.name}</span>`;
+          btn.addEventListener("click", () => setSelectedCrop(c.name));
+          grid.appendChild(btn);
+        });
       }
 
       if (box) {
@@ -1251,17 +1154,11 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       }
     }
 
-    function askSelectedCropMarket() {
-      const cropName = getSelectedCrop();
-      openScreen("home");
-      askAssistant(`${cropName} या पिकाचा बाजारभाव, प्रतवारी, पॅकिंग आणि विक्री नियोजनाबद्दल सविस्तर मार्गदर्शन द्या.`);
-    }
-
     async function detectLiveLocation() {
       const box = document.getElementById("weatherInfoBox");
       if (!("geolocation" in navigator)) {
-        latestWeatherText = "या डिव्हाइसवर GPS उपलब्ध नाही.";
-        if (box) box.textContent = latestWeatherText;
+        APP_STATE.latestWeatherText = "या डिव्हाइसवर GPS उपलब्ध नाही.";
+        if (box) box.textContent = APP_STATE.latestWeatherText;
         return;
       }
       if (box) box.textContent = "लाइव्ह GPS लोकेशन आणि हवामान तपासत आहे...";
@@ -1301,22 +1198,22 @@ HTML_TEMPLATE = """<!DOCTYPE html>
             const sLoc = document.getElementById("surveyLocation");
             if (sLoc && !sLoc.value.trim()) sLoc.value = placeLabel;
 
-            latestWeatherText =
+            APP_STATE.latestWeatherText =
               `ठिकाण: ${placeLabel}\n` +
               `तापमान: ${cur.temperature_2m ?? "-"}°C (कमाल/किमान: ${(daily.temperature_2m_max && daily.temperature_2m_max[0]) ?? "-"}° / ${(daily.temperature_2m_min && daily.temperature_2m_min[0]) ?? "-"}°C)\n` +
               `आर्द्रता: ${cur.relative_humidity_2m ?? "-"}% | पाऊस शक्यता: ${rainProb}% | वारा: ${windSpeed} km/h\n` +
               `फवारणी सल्ला: ${sprayNote}`;
 
-            localStorage.setItem(STORAGE_KEYS.weather, latestWeatherText);
-            if (box) box.textContent = latestWeatherText;
+            localStorage.setItem(STORAGE_KEYS.weather, APP_STATE.latestWeatherText);
+            if (box) box.textContent = APP_STATE.latestWeatherText;
           } catch (e) {
-            latestWeatherText = "हवामान डेटा मिळवण्यात अडचण आली; कृपया पुन्हा प्रयत्न करा.";
-            if (box) box.textContent = latestWeatherText;
+            APP_STATE.latestWeatherText = "हवामान डेटा मिळवण्यात अडचण आली; कृपया पुन्हा प्रयत्न करा.";
+            if (box) box.textContent = APP_STATE.latestWeatherText;
           }
         },
         () => {
-          latestWeatherText = "कृपया ब्राउझर किंवा फोनमध्ये GPS / Location परवानगी (Allow) द्या.";
-          if (box) box.textContent = latestWeatherText;
+          APP_STATE.latestWeatherText = "कृपया ब्राउझर किंवा फोनमध्ये GPS / Location परवानगी (Allow) द्या.";
+          if (box) box.textContent = APP_STATE.latestWeatherText;
         },
         { enableHighAccuracy: true, timeout: 10000 }
       );
@@ -1382,10 +1279,65 @@ HTML_TEMPLATE = """<!DOCTYPE html>
       }
     }
 
+    function bindAllEvents() {
+      document.querySelectorAll("[data-view]").forEach((el) => {
+        el.addEventListener("click", () => {
+          const targetView = el.getAttribute("data-view");
+          if (targetView) showView(targetView);
+        });
+      });
+
+      document.getElementById("plusMenuToggleBtn")?.addEventListener("click", togglePlusMenu);
+      document.getElementById("sheetGalleryBtn")?.addEventListener("click", () => { togglePlusMenu(); triggerPicker("photoInput"); });
+      document.getElementById("sheetCameraBtn")?.addEventListener("click", () => { togglePlusMenu(); triggerPicker("cameraInput"); });
+      document.getElementById("sheetDriveBtn")?.addEventListener("click", () => { togglePlusMenu(); triggerPicker("driveInput"); });
+
+      document.getElementById("galleryUploadBtn")?.addEventListener("click", () => triggerPicker("photoInput"));
+      document.getElementById("cameraCaptureBtn")?.addEventListener("click", () => triggerPicker("cameraInput"));
+      document.getElementById("photoInput")?.addEventListener("change", handlePhotoSelected);
+      document.getElementById("cameraInput")?.addEventListener("change", handlePhotoSelected);
+      document.getElementById("driveInput")?.addEventListener("change", handlePhotoSelected);
+      document.getElementById("clearPhotoBtn")?.addEventListener("click", clearSelectedPhoto);
+
+      document.getElementById("askBtn")?.addEventListener("click", () => askAssistant());
+      document.getElementById("micBtn")?.addEventListener("click", toggleVoiceInput);
+      document.getElementById("stopMicBtn")?.addEventListener("click", stopVoiceInput);
+
+      document.getElementById("speakAnswerBtn")?.addEventListener("click", () => {
+        speakText(document.getElementById("answerBox")?.innerText || "");
+      });
+      document.getElementById("stopSpeechBtn")?.addEventListener("click", stopSpeech);
+
+      document.getElementById("liveMarketBtn")?.addEventListener("click", fetchLiveMarketFromServer);
+      document.getElementById("askCropMarketBtn")?.addEventListener("click", () => {
+        const cropName = getSelectedCrop();
+        showView("home");
+        askAssistant(`${cropName} या पिकाचा बाजारभाव, प्रतवारी, पॅकिंग आणि विक्री नियोजनाबद्दल सविस्तर मार्गदर्शन द्या.`);
+      });
+      document.getElementById("speakCropBtn")?.addEventListener("click", () => {
+        speakText(document.getElementById("cropGuidanceBox")?.innerText || "");
+      });
+
+      document.getElementById("detectWeatherBtn")?.addEventListener("click", detectLiveLocation);
+      document.getElementById("speakWeatherBtn")?.addEventListener("click", () => speakText(APP_STATE.latestWeatherText));
+
+      document.getElementById("saveSurveyBtn")?.addEventListener("click", saveSurveyData);
+      document.getElementById("refreshLogsBtn")?.addEventListener("click", loadSurveyLogs);
+
+      document.getElementById("speakPlanBtn")?.addEventListener("click", () => {
+        speakText(document.getElementById("planGuidanceBox")?.innerText || "");
+      });
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
+      bindAllEvents();
       updateCropNavbarLabel();
       renderCropsSection();
       renderChatThread();
+      const wBox = document.getElementById("weatherInfoBox");
+      if (wBox && APP_STATE.latestWeatherText) {
+        wBox.textContent = APP_STATE.latestWeatherText;
+      }
     });
   </script>
 </body>
@@ -1430,7 +1382,7 @@ def api_ask():
     if not question and not clean_b64:
         return jsonify({"ok": False, "answer": "कृपया प्रश्न लिहा/बोला किंवा फोटो पाठवा."}), 400
 
-    answer, source = call_gemini_assistant(
+    answer, source = call_gemini_marathi(
         question=question or "या फोटोतील पिकाची स्थिती व मार्गदर्शन सांगा.",
         crop_name=crop_name,
         location_label=location_label,
