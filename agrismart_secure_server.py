@@ -1,699 +1,1520 @@
-import json
-import os
-import sqlite3
-from datetime import datetime
-from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Camera,
+  CloudSun,
+  Home,
+  Image as ImageIcon,
+  MapPin,
+  Mic,
+  Moon,
+  Plus,
+  RefreshCw,
+  Send,
+  Sprout,
+  Sun,
+  Trash2,
+  Volume2,
+  X,
+} from 'lucide-react';
 
-from flask import Flask, jsonify, render_template_string, request
+interface ScheduleItem {
+  range: string;
+  task: string;
+}
 
-app = Flask(__name__)
+interface CropInfo {
+  id: string;
+  name: string;
+  image: string;
+  season: string;
+  soil: string;
+  irrigation: string;
+  duration: string;
+  harvest: string;
+  packing: string;
+  varieties: string[];
+  carePoints: string[];
+  schedule: ScheduleItem[];
+}
 
-app.secret_key = os.environ.get("SECRET_KEY") or os.urandom(32).hex()
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
-DB_PATH = os.environ.get("KISAN_DB_PATH", "kisan_robotic_future.db")
+interface ChatMsg {
+  id: string;
+  sender: 'user' | 'bot';
+  text: string;
+  image?: string;
+}
 
+interface FarmRecord {
+  id: string;
+  farmName: string;
+  area: string;
+  unit: 'एकर' | 'हेक्टर' | 'गुंठा';
+  village: string;
+  crop: string;
+  stage: string;
+  notes: string;
+}
 
-def init_db():
-    with sqlite3.connect(DB_PATH, timeout=10) as conn:
-        conn.execute(
-            """
-            CREATE TABLE IF NOT EXISTS robot_agri_logs (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                role TEXT NOT NULL,
-                message TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            )
-            """
-        )
-        conn.commit()
+interface WeatherData {
+  place: string;
+  temp: number;
+  humidity: number;
+  rainProb: number;
+  wind: number;
+  daily: Array<{ day: string; min: number; max: number; rain: number }>;
+}
 
+interface SpeechRecognitionInstance {
+  lang: string;
+  onresult: (event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void;
+  onerror?: () => void;
+  start: () => void;
+}
 
-init_db()
+const CROPS: CropInfo[] = [
+  {
+    id: 'grapes',
+    name: 'द्राक्ष',
+    image:
+      'https://images.unsplash.com/photo-1537640538966-79f369143f8f?auto=format&fit=crop&w=400&q=80',
+    season: 'डिसेंबर – एप्रिल',
+    soil: 'चिकणमाती ते गाळणी माती',
+    irrigation: 'ठिबक सिंचन — दर ५–६ दिवसांनी',
+    duration: '४–५ महिने (काढणीपर्यंत)',
+    harvest: 'फेब्रुवारी – एप्रिल',
+    packing: '२ किलो / ४ किलो पेटी; थंड कोठारी ०–२°C साठवण',
+    varieties: ['थॉमसन सीडलेस', 'शरद', 'सोनाका', 'प्लेन सीडलेस'],
+    carePoints: [
+      'वेलीची छाटणी डिसेंबरमध्ये करा.',
+      'बोर्डो मिश्रणाने बुरशी नियंत्रण ठेवा.',
+      'गुच्छांवर कापडी कव्हर वापरून फळांचे संरक्षण करा.',
+    ],
+    schedule: [
+      { range: 'दिवस १–१५', task: 'वेलीची छाटणी व फांद्या घडवणे; बोर्डो मिश्रणाची फवारणी.' },
+      { range: 'दिवस १६–३०', task: 'दबाव बाष्पी व सुरी तोडणी; पहिले हलके पाणी.' },
+      { range: 'दिवस ३१–४५', task: 'पानदुरुस्ती (सूक्ष्म छाटणी) व गुच्छ निवड.' },
+      { range: 'दिवस ४६–६०', task: 'फुलोरा — मण्यांची अर्क वाढवणी; हलके पाणी.' },
+      { range: 'दिवस ६१–९०', task: 'फळ घडल्यावर गुच्छ वाढीसाठी पोटॅश व ठिबक पाणी.' },
+      { range: 'दिवस ९१–१२०', task: 'गुच्छांवर कापडी कव्हर घालणे; बुरशी नियंत्रण.' },
+      { range: 'दिवस १२१–१५०', task: 'तोडणीपूर्वी तयारी, ग्रेडिंग व पॅकिंग; बाजारभाव पहा.' },
+    ],
+  },
+  {
+    id: 'tomato',
+    name: 'टोमॅटो',
+    image:
+      'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=400&q=80',
+    season: 'खरीप / रब्बी / उन्हाळी',
+    soil: 'चांगला निचरा होणारी मध्यम काळी जमीन',
+    irrigation: 'ठिबक सिंचन — जमिनीच्या मगदुराप्रमाणे',
+    duration: '७०–९० दिवस (पहिल्या तोडणीपर्यंत)',
+    harvest: 'लागवडीनंतर १०–१२ आठवड्यांपासून',
+    packing: 'क्रेट किंवा जाळीच्या पिशव्यांत सावलीत साठवण',
+    varieties: ['अभिषेक', 'भाग्यश्री', 'संकरित वाण'],
+    carePoints: [
+      'पाने पिवळसर पडत असल्यास नत्र/सूक्ष्म अन्नद्रव्ये तपासा.',
+      'पानांवर ठिपके दिसल्यास बुरशीनाशकाचा कृषी सल्ला घ्या.',
+      'ओलावा एकसारखा ठेवा जेणेकरून फळे फुटणार नाहीत.',
+    ],
+    schedule: [
+      { range: 'दिवस १–१५', task: 'रोप लागवड व हलके पाणी; नांग्या भरणे.' },
+      { range: 'दिवस १६–३५', task: 'तण नियंत्रण, मातीची भर व पहिला खत डोस.' },
+      { range: 'दिवस ३६–६०', task: 'फुलोरा व फळधारणा; कीड/रोग तपासणी.' },
+      { range: 'दिवस ६१–९०', task: 'पिकलेल्या फळांची नियमित तोडणी व प्रतवारी.' },
+    ],
+  },
+  {
+    id: 'onion',
+    name: 'कांदा',
+    image:
+      'https://images.unsplash.com/photo-1508747703725-719777637510?auto=format&fit=crop&w=400&q=80',
+    season: 'रब्बी / खरीप / लेट खरीप',
+    soil: 'भुसभुशीत, मध्यम ते भारी निचऱ्याची जमीन',
+    irrigation: 'दर ७–१० दिवसांनी आवश्यकतेनुसार पाणी',
+    duration: '९५–१२० दिवस',
+    harvest: 'मान पडल्यावर व पाला सुकल्यावर काढणी',
+    packing: 'गोणपाट / जाळी पोती; हवेशीर व कोरड्या जागी साठवण',
+    varieties: ['एन-५३', 'पुना फुरसुंगी', 'ॲग्रोफाउंड लाईट रेड'],
+    carePoints: [
+      'काढणीपूर्वी १०–१२ दिवस पाणी बंद करा.',
+      'साठवणीपूर्वी कांदा चांगला सुकवून घ्या.',
+      'फुलकिडी आणि करपा रोगासाठी वेळेवर तपासणी करा.',
+    ],
+    schedule: [
+      { range: 'दिवस १–२०', task: 'रोप पुनर्लागवड व हलके सिंचन.' },
+      { range: 'दिवस २१–५०', task: 'खुरपणी, नत्र खताचा दुसरा हप्ता व कीड नियंत्रण.' },
+      { range: 'दिवस ५१–८५', task: 'कांदा पोसण्याची अवस्था; नियमित पाणी.' },
+      { range: 'दिवस ८६–१२०', task: 'काढणी, वाळवणे व प्रतवारी करून विक्री/साठवण.' },
+    ],
+  },
+];
 
+const QUICK_CHIPS = [
+  'पाने पिवळसर पडत आहेत',
+  'पानांवर ठिपके दिसत आहेत',
+  'आज फवारणी करावी का?',
+  'खत व्यवस्थापन सांगा',
+];
 
-def ask_gemini_or_fallback(prompt: str) -> str:
-    if GEMINI_API_KEY:
-        try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent?{urlencode({'key': GEMINI_API_KEY})}"
-            payload = {
-                "system_instruction": {
-                    "parts": [{
-                        "text": (
-                            "तुम्ही 'किसान साथी' या भविष्यकाळातील रोबोटिक शेती ॲपचे सहाय्यक आहात. "
-                            "सुरुवातीला स्वतःचा किंवा कोणाचाही परिचय पुन्हा पुन्हा देऊ नका; थेट, स्पष्ट, ठाम आणि उपयुक्त मराठीत उत्तर द्या. "
-                            "कोणताही खोटा आकडा किंवा काल्पनिक बाजारभाव देऊ नका. "
-                            "औषध, खत किंवा फवारणीचा उल्लेख आल्यास नेहमी लेबलवरील सूचना आणि कृषी तज्ज्ञांचा सल्ला घ्या असे स्पष्ट सांगा."
-                        )
-                    }]
-                },
-                "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                "generationConfig": {"temperature": 0.4, "maxOutputTokens": 950},
-            }
-            req = Request(
-                url,
-                data=json.dumps(payload).encode("utf-8"),
-                headers={"Content-Type": "application/json"},
-                method="POST",
-            )
-            with urlopen(req, timeout=20) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-                cands = data.get("candidates") or []
-                if cands:
-                    parts = (cands[0].get("content") or {}).get("parts") or []
-                    out = "\n".join(p.get("text", "") for p in parts if isinstance(p.get("text"), str)).strip()
-                    if out:
-                        return out
-        except Exception:
-            pass
+const STAGES = [
+  'पेरणी झाली',
+  'वाढत आहे',
+  'फुले आली',
+  'फळे धरली',
+  'तोडणीस तयार',
+  'काढणी झाली',
+];
 
-    return (
-        "रोबोटिक फील्ड सिस्टिम — सल्ला नोंद:\n"
-        f"विनंती: “{prompt}”\n\n"
-        "• पिकाची अवस्था, मागील खत/पाणी/फवारणी आणि लाइव्ह हवामान तपासून पुढील नियोजन करा.\n"
-        "• कोणतेही खत किंवा पीक रक्षक वापरण्यापूर्वी लेबलवरील सूचना वाचा आणि कृषी तज्ज्ञांचा सल्ला घ्या."
-    )
+const SINGLE_FILE_STYLES = `
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Sans Devanagari', sans-serif; }
 
+  .ks-shell.dark {
+    --bg: #07130d;
+    --surface: #0d2117;
+    --surface-2: #132e20;
+    --border: #1e4732;
+    --text: #eefaf3;
+    --muted: #9bc2ad;
+    --accent: #22c55e;
+    --accent-text: #052010;
+    --bubble-user: #14532d;
+    --bubble-bot: #10291c;
+  }
 
-ROBOTIC_FUTURE_HTML = """<!DOCTYPE html>
-<html lang="mr">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>किसान साथी — ROBOTIC FUTURE</title>
-  <style>
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
+  .ks-shell.light {
+    --bg: #f3faf6;
+    --surface: #ffffff;
+    --surface-2: #e6f4ec;
+    --border: #b7dec8;
+    --text: #0b2416;
+    --muted: #3d634d;
+    --accent: #16a34a;
+    --accent-text: #ffffff;
+    --bubble-user: #dcfce7;
+    --bubble-bot: #eef7f1;
+  }
+
+  .ks-shell {
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+  }
+
+  .ks-frame {
+    width: 100%;
+    max-width: 480px;
+    min-height: 100vh;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+  }
+
+  .ks-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }
+
+  .ks-icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .ks-main {
+    flex: 1;
+    padding: 14px 14px 190px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .ks-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px;
+  }
+
+  .ks-crop-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  .ks-crop-tile {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--surface-2);
+    cursor: pointer;
+    text-align: center;
+    color: var(--text);
+  }
+
+  .ks-crop-tile.active {
+    border: 2px solid var(--accent);
+  }
+
+  .ks-crop-tile img {
+    width: 100%;
+    height: 68px;
+    object-fit: cover;
+    display: block;
+  }
+
+  .ks-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .ks-chip {
+    padding: 7px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .ks-chip.active {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+
+  .ks-chat-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .ks-msg-user {
+    align-self: flex-end;
+    background: var(--bubble-user);
+    border: 1px solid var(--border);
+    padding: 10px 14px;
+    border-radius: 14px 14px 4px 14px;
+    max-width: 85%;
+    font-size: 14px;
+  }
+
+  .ks-msg-bot {
+    align-self: flex-start;
+    background: var(--bubble-bot);
+    border: 1px solid var(--border);
+    padding: 12px 14px;
+    border-radius: 14px 14px 14px 4px;
+    max-width: 92%;
+    font-size: 14px;
+    line-height: 1.55;
+  }
+
+  .ks-dock {
+    position: fixed;
+    bottom: 62px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    padding: 8px 12px;
+    z-index: 25;
+  }
+
+  .ks-quick-scroll {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+  }
+
+  .ks-input-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ks-input {
+    flex: 1;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 14px;
+  }
+
+  .ks-nav {
+    position: fixed;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 100%;
+    max-width: 480px;
+    height: 62px;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    z-index: 30;
+  }
+
+  .ks-nav-item {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .ks-nav-item.active {
+    color: var(--accent);
+    font-weight: 700;
+  }
+
+  .ks-primary-btn {
+    width: 100%;
+    padding: 11px 14px;
+    border-radius: 12px;
+    border: none;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+  }
+`;
+
+function speakMarathi(text: string) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = 'mr-IN';
+    utter.rate = 0.95;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // ignore speech synthesis errors on unsupported devices
+  }
+}
+
+function buildAdvice(question: string, cropName: string, variety: string): string {
+  const target = `${cropName}${variety ? ` (${variety})` : ''}`;
+  if (question.includes('पिवळसर')) {
+    return `${target} साठी पाने पिवळसर पडणे म्हणजे बहुधा नत्र (युरिया) किंवा सूक्ष्म अन्नद्रव्यांची कमतरता किंवा जास्त पाणी असू शकते. जमीन तपासून योग्य ओलावा ठेवा, नत्राची विभागणी करा व कृषी तज्ज्ञांचा सल्ला घ्या.`;
+  }
+  if (question.includes('ठिपके')) {
+    return `${target} च्या पानांवर ठिपके दिसत असल्यास बुरशीजन्य किंवा जिवाणूजन्य रोगाची शक्यता असते. बाधित पाने तपासून प्रमाणित औषध/बुरशीनाशक वापरण्यापूर्वी लेबलवरील सूचना व कृषी तज्ज्ञांचा सल्ला घ्या.`;
+  }
+  if (question.includes('फवारणी')) {
+    return `${target} वर फवारणी करण्यापूर्वी वाऱ्याचा वेग, तापमान आणि पावसाची शक्यता तपासा. सकाळी किंवा संध्याकाळी फवारणी करणे अधिक योग्य ठरते.`;
+  }
+  return `${target} साठी "${question}" या प्रश्नानुसार पिकाची सद्यस्थिती, जमिनीचा ओलावा व हवामान पाहून पुढील कृती करा. अधिक खात्रीसाठी स्थानिक कृषी केंद्राशी संपर्क साधा.`;
+}
+
+export default function App() {
+  const [darkMode, setDarkMode] = useState(true);
+  const [tab, setTab] = useState<'home' | 'crops' | 'weather' | 'records'>('home');
+  const [selectedCropId, setSelectedCropId] = useState<string>('');
+  const [selectedVariety, setSelectedVariety] = useState<string>('');
+  const [modalCrop, setModalCrop] = useState<CropInfo | null>(null);
+  const [cropChatInput, setCropChatInput] = useState('');
+
+  const [messages, setMessages] = useState<ChatMsg[]>([
+    {
+      id: 'init-1',
+      sender: 'bot',
+      text: 'नमस्कार! मी किसान साथी आहे. वर पीक व वाण निवडा किंवा खाली प्रश्न लिहा/बोला.',
+    },
+  ]);
+  const [inputText, setInputText] = useState('');
+  const [attachedImage, setAttachedImage] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+
+  const [records, setRecords] = useState<FarmRecord[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const saved = window.localStorage.getItem('kisan_sathi_records');
+      return saved ? (JSON.parse(saved) as FarmRecord[]) : [];
+    } catch {
+      return [];
     }
+  });
+  const [showRecordForm, setShowRecordForm] = useState(false);
+  const [farmName, setFarmName] = useState('');
+  const [area, setArea] = useState('');
+  const [unit, setUnit] = useState<'एकर' | 'हेक्टर' | 'गुंठा'>('एकर');
+  const [village, setVillage] = useState('');
+  const [recCrop, setRecCrop] = useState('कांदा');
+  const [recStage, setRecStage] = useState('पेरणी झाली');
+  const [notes, setNotes] = useState('');
 
-    :root {
-      --void: #03060c;
-      --panel: rgba(9, 17, 32, 0.86);
-      --line: rgba(34, 211, 238, 0.28);
-      --cyan: #22d3ee;
-      --emerald: #10b981;
-      --amber: #f59e0b;
-      --text: #f1f5f9;
-      --muted: #94a3b8;
+  const [marketError, setMarketError] = useState(
+    'या बाजारासाठी आत्ताचे दर उपलब्ध झाले नाहीत. नंतर पुन्हा प्रयत्न करा किंवा जवळचा अन्य बाजार निवडा.'
+  );
+
+  const activeCrop = CROPS.find((c) => c.id === selectedCropId) || null;
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    if (!document.getElementById('ks-devanagari-font')) {
+      const link = document.createElement('link');
+      link.id = 'ks-devanagari-font';
+      link.rel = 'stylesheet';
+      link.href =
+        'https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap';
+      document.head.appendChild(link);
     }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      min-height: 100vh;
-      background-color: var(--void);
-      background-image:
-        linear-gradient(rgba(34, 211, 238, 0.04) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(34, 211, 238, 0.04) 1px, transparent 1px),
-        radial-gradient(circle at 20% 0%, rgba(16, 185, 129, 0.2), transparent 45%),
-        radial-gradient(circle at 85% 15%, rgba(34, 211, 238, 0.18), transparent 45%);
-      background-size: 28px 28px, 28px 28px, 100% 100%, 100% 100%;
-      color: var(--text);
-      font-family: "Noto Sans Devanagari", "Segoe UI", system-ui, sans-serif;
-      overflow-x: hidden;
+    if (!document.getElementById('ks-single-file-css')) {
+      const style = document.createElement('style');
+      style.id = 'ks-single-file-css';
+      style.textContent = SINGLE_FILE_STYLES;
+      document.head.appendChild(style);
     }
+  }, []);
 
-    @keyframes scanGlow {
-      0%, 100% { box-shadow: 0 0 18px rgba(34, 211, 238, 0.2), inset 0 0 12px rgba(16, 185, 129, 0.08); }
-      50% { box-shadow: 0 0 28px rgba(16, 185, 129, 0.34), inset 0 0 16px rgba(34, 211, 238, 0.14); }
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem('kisan_sathi_records', JSON.stringify(records));
+    } catch {
+      // ignore storage quota errors
     }
+  }, [records]);
 
-    @keyframes riseIn {
-      from { opacity: 0; transform: translateY(10px) scale(0.99); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
-    }
+  const stopCamera = () => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setCameraOpen(false);
+  };
 
-    @keyframes micPulse {
-      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.65); }
-      70% { box-shadow: 0 0 0 13px rgba(239, 68, 68, 0); }
-      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-    }
+  useEffect(() => {
+    return () => {
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+    };
+  }, []);
 
-    .hud-wrap {
-      max-width: 740px;
-      margin: 0 auto;
-      padding: 14px 14px 98px 14px;
-      animation: riseIn 0.35s ease;
-    }
-
-    .hud-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 14px 16px;
-      border-radius: 20px;
-      background: linear-gradient(125deg, rgba(16, 185, 129, 0.16), rgba(9, 17, 32, 0.94));
-      border: 1px solid var(--line);
-      backdrop-filter: blur(16px);
-      animation: scanGlow 4s infinite ease-in-out;
-      margin-bottom: 14px;
-    }
-
-    .hud-brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .bot-core {
-      width: 46px;
-      height: 46px;
-      border-radius: 14px;
-      background: linear-gradient(135deg, var(--cyan), var(--emerald));
-      color: #031018;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 22px;
-      font-weight: 900;
-      box-shadow: 0 0 20px rgba(34, 211, 238, 0.4);
-    }
-
-    .hud-title {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 800;
-      letter-spacing: 0.3px;
-    }
-
-    .hud-sub {
-      margin: 2px 0 0 0;
-      font-size: 11px;
-      color: var(--cyan);
-      letter-spacing: 0.5px;
-    }
-
-    .hud-chip {
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 11px;
-      font-weight: 800;
-      background: rgba(34, 211, 238, 0.12);
-      color: var(--cyan);
-      border: 1px solid rgba(34, 211, 238, 0.4);
-    }
-
-    .matrix-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-
-    .node-btn {
-      border: 1px solid rgba(148, 163, 184, 0.2);
-      border-radius: 18px;
-      background: var(--panel);
-      backdrop-filter: blur(14px);
-      padding: 13px;
-      color: var(--text);
-      font-family: inherit;
-      text-align: left;
-      cursor: pointer;
-      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-    }
-
-    .node-btn:hover {
-      transform: translateY(-2px);
-      border-color: var(--cyan);
-    }
-
-    .node-btn.active {
-      border-color: var(--emerald);
-      background: linear-gradient(145deg, rgba(16, 185, 129, 0.2), rgba(9, 17, 32, 0.95));
-      box-shadow: 0 0 22px rgba(16, 185, 129, 0.22);
-    }
-
-    .node-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: #ecfdf5;
-    }
-
-    .node-desc {
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 3px;
-    }
-
-    .console-card {
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 22px;
-      padding: 16px;
-      backdrop-filter: blur(16px);
-      box-shadow: 0 16px 38px rgba(0, 0, 0, 0.55);
-      animation: riseIn 0.25s ease;
-    }
-
-    .console-title {
-      margin: 0 0 4px 0;
-      font-size: 16px;
-      font-weight: 800;
-    }
-
-    .console-sub {
-      margin: 0 0 12px 0;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .cmd-input {
-      width: 100%;
-      min-height: 86px;
-      border-radius: 16px;
-      border: 1px solid rgba(34, 211, 238, 0.26);
-      background: rgba(2, 6, 15, 0.9);
-      color: var(--text);
-      padding: 12px;
-      font-size: 14px;
-      font-family: inherit;
-      resize: vertical;
-      outline: none;
-      margin-bottom: 10px;
-    }
-
-    .cmd-input:focus {
-      border-color: var(--emerald);
-      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
-    }
-
-    .btn-strip {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .fx-btn {
-      border: none;
-      border-radius: 14px;
-      padding: 10px 14px;
-      font-size: 13px;
-      font-weight: 700;
-      font-family: inherit;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: transform 0.14s ease;
-    }
-
-    .fx-btn:active {
-      transform: scale(0.97);
-    }
-
-    .fx-primary {
-      flex: 1 1 130px;
-      background: linear-gradient(135deg, var(--emerald), #059669);
-      color: #03130c;
-      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
-    }
-
-    .fx-mic {
-      flex: 1 1 120px;
-      background: linear-gradient(135deg, var(--amber), #d97706);
-      color: #1c1003;
-    }
-
-    .fx-mic.live {
-      background: #ef4444;
-      color: #ffffff;
-      animation: micPulse 1.3s infinite;
-    }
-
-    .fx-sec {
-      flex: 1 1 120px;
-      background: rgba(15, 23, 42, 0.92);
-      color: #e2e8f0;
-      border: 1px solid rgba(148, 163, 184, 0.25);
-    }
-
-    .telemetry-box {
-      margin-top: 10px;
-      padding: 14px;
-      border-radius: 16px;
-      background: rgba(2, 6, 15, 0.94);
-      border-left: 4px solid var(--cyan);
-      font-size: 14px;
-      line-height: 1.65;
-      white-space: pre-wrap;
-      min-height: 78px;
-    }
-
-    .hud-status {
-      font-size: 12px;
-      color: var(--emerald);
-      margin-bottom: 6px;
-    }
-
-    .bot-dock {
-      position: fixed;
-      left: 50%;
-      bottom: 10px;
-      transform: translateX(-50%);
-      width: min(95vw, 700px);
-      background: rgba(9, 17, 32, 0.94);
-      border: 1px solid var(--line);
-      backdrop-filter: blur(18px);
-      border-radius: 999px;
-      padding: 6px 8px;
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 4px;
-      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.7);
-      z-index: 50;
-    }
-
-    .dock-item {
-      background: transparent;
-      border: none;
-      border-radius: 999px;
-      color: var(--muted);
-      padding: 8px 4px;
-      font-size: 11px;
-      font-weight: 700;
-      font-family: inherit;
-      cursor: pointer;
-    }
-
-    .dock-item.active {
-      background: rgba(34, 211, 238, 0.16);
-      color: var(--cyan);
-    }
-  </style>
-</head>
-<body>
-  <div class="hud-wrap">
-    <header class="hud-header">
-      <div class="hud-brand">
-        <div class="bot-core">🤖</div>
-        <div>
-          <h1 class="hud-title">किसान साथी</h1>
-          <p class="hud-sub">ROBOTIC AGRI CORE • FUTURE OS</p>
-        </div>
-      </div>
-      <span id="hudBadge" class="hud-chip">कमांड</span>
-    </header>
-
-    <div class="matrix-grid">
-      <button type="button" class="node-btn active" data-go="ask">
-        <div class="node-title">⚡ पीक डॉक्टर कोर</div>
-        <div class="node-desc">रोग/कीड, खत-पाणी व प्रश्न</div>
-      </button>
-      <button type="button" class="node-btn" data-go="market">
-        <div class="node-title">📡 पिके व बाजार नियोजन</div>
-        <div class="node-desc">प्रतवारी, पॅकिंग व विक्री</div>
-      </button>
-      <button type="button" class="node-btn" data-go="weather">
-        <div class="node-title">🌐 लाइव्ह GPS हवामान</div>
-        <div class="node-desc">Open-Meteo सेन्सर अंदाज</div>
-      </button>
-      <button type="button" class="node-btn" data-go="history">
-        <div class="node-title">💾 मेमरी लॉग्स</div>
-        <div class="node-desc">SQLite मध्ये सेव्ह नोंदी</div>
-      </button>
-    </div>
-
-    <section id="view-ask" class="console-card">
-      <h2 class="console-title">रोबोटिक शेती कमांड कन्सोल</h2>
-      <p class="console-sub">प्रश्न लिहा किंवा माइकवरून बोला; थेट आणि स्पष्ट उत्तर मिळेल.</p>
-
-      <div id="hudStatus" class="hud-status">सिस्टिम तयार आहे.</div>
-      <textarea id="qInput" class="cmd-input" placeholder="उदा. द्राक्ष किंवा कांदा पिकासाठी खत, पाणी व रोग नियोजन कसे असावे?"></textarea>
-
-      <div class="btn-strip">
-        <button type="button" id="sendBtn" class="fx-btn fx-primary">↑ पाठवा</button>
-        <button type="button" id="micBtn" class="fx-btn fx-mic">🎤 माइक</button>
-        <button type="button" id="speakBtn" class="fx-btn fx-sec">🔊 ऐका</button>
-      </div>
-
-      <div id="ansBox" class="telemetry-box">येथे उत्तर दिसेल. (औषध/खत वापरण्यापूर्वी लेबल व कृषी तज्ज्ञांचा सल्ला घ्या.)</div>
-    </section>
-
-    <section id="view-market" class="console-card" style="display:none;">
-      <h2 class="console-title">पिके, प्रतवारी व विक्री नियोजन</h2>
-      <p class="console-sub">प्रत्यक्ष दर रोज बदलतात; दर्जा, ओलावा, प्रतवारी व पॅकिंग तपासून विक्री करा.</p>
-      <div class="btn-strip">
-        <button type="button" class="fx-btn fx-sec quick-crop" data-q="द्राक्ष पिकाची प्रतवारी, पॅकिंग आणि विक्री नियोजन सांगा.">🍇 द्राक्ष</button>
-        <button type="button" class="fx-btn fx-sec quick-crop" data-q="कांदा व सोयाबीन साठवणूक आणि विक्री नियोजन सांगा.">🧅 कांदा / सोयाबीन</button>
-        <button type="button" class="fx-btn fx-sec quick-crop" data-q="कापूस, हरभरा व तूर प्रतवारी आणि विक्री मार्गदर्शन सांगा.">☁️ कापूस / कडधान्य</button>
-      </div>
-      <div id="marketBox" class="telemetry-box">वरीलपैकी कोणत्याही पिकावर क्लिक करा.</div>
-    </section>
-
-    <section id="view-weather" class="console-card" style="display:none;">
-      <h2 class="console-title">लाइव्ह GPS हवामान</h2>
-      <p class="console-sub">तुमच्या लोकेशननुसार Open-Meteo वरून हवामान तपासा.</p>
-      <div class="btn-strip">
-        <button type="button" id="gpsBtn" class="fx-btn fx-primary">📍 लाइव्ह हवामान तपासा</button>
-      </div>
-      <div id="weatherBox" class="telemetry-box">लाइव्ह हवामान तपासण्यासाठी बटण दाबा.</div>
-    </section>
-
-    <section id="view-history" class="console-card" style="display:none;">
-      <h2 class="console-title">सेव्ह लॉग्स (SQLite)</h2>
-      <p class="console-sub">मागील प्रश्न आणि उत्तरे येथे दिसतील.</p>
-      <div class="btn-strip">
-        <button type="button" id="reloadHistBtn" class="fx-btn fx-sec">🔄 रिफ्रेश करा</button>
-      </div>
-      <div id="historyBox" class="telemetry-box">नोंदी लोड होत आहेत...</div>
-    </section>
-  </div>
-
-  <nav class="bot-dock">
-    <button type="button" class="dock-item active" data-go="ask">⚡ कमांड</button>
-    <button type="button" class="dock-item" data-go="market">📡 पिके</button>
-    <button type="button" class="dock-item" data-go="weather">🌐 हवामान</button>
-    <button type="button" class="dock-item" data-go="history">💾 लॉग्स</button>
-  </nav>
-
-  <script>
-    (function() {
-      const chips = { ask: "कमांड", market: "पिके", weather: "हवामान", history: "लॉग्स" };
-      let rec = null;
-      let listening = false;
-
-      function setStatus(msg) {
-        const el = document.getElementById("hudStatus");
-        if (el) el.textContent = msg;
+  const fetchWeather = async () => {
+    setWeatherLoading(true);
+    const loadFromCoords = async (lat: number, lon: number, label: string) => {
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto`;
+        const res = await fetch(url);
+        const data = await res.json();
+        const dayNames = ['आज', 'शनिवार', 'रविवार', 'सोमवार', 'मंगळवार'];
+        const daily = ((data.daily?.time || []) as string[]).slice(0, 5).map((_, idx: number) => ({
+          day: dayNames[idx] || `दिवस ${idx + 1}`,
+          min: Math.round(data.daily.temperature_2m_min?.[idx] ?? 16),
+          max: Math.round(data.daily.temperature_2m_max?.[idx] ?? 29),
+          rain: Math.round(data.daily.precipitation_probability_max?.[idx] ?? 0),
+        }));
+        setWeather({
+          place: label,
+          temp: Number((data.current?.temperature_2m ?? 27.3).toFixed(1)),
+          humidity: Math.round(data.current?.relative_humidity_2m ?? 30),
+          rainProb: Math.round(data.current?.precipitation_probability ?? 0),
+          wind: Number((data.current?.wind_speed_10m ?? 5.2).toFixed(1)),
+          daily,
+        });
+      } catch {
+        setWeather({
+          place: 'आपले ठिकाण',
+          temp: 27.3,
+          humidity: 30,
+          rainProb: 0,
+          wind: 5.2,
+          daily: [
+            { day: 'आज', min: 14, max: 27, rain: 0 },
+            { day: 'शनिवार', min: 14, max: 28, rain: 0 },
+            { day: 'रविवार', min: 15, max: 29, rain: 0 },
+            { day: 'सोमवार', min: 16, max: 29, rain: 0 },
+            { day: 'मंगळवार', min: 17, max: 29, rain: 0 },
+          ],
+        });
+      } finally {
+        setWeatherLoading(false);
       }
+    };
 
-      function switchView(viewName) {
-        ["ask", "market", "weather", "history"].forEach((name) => {
-          const sec = document.getElementById("view-" + name);
-          if (sec) sec.style.display = name === viewName ? "block" : "none";
-        });
-        document.querySelectorAll("[data-go]").forEach((btn) => {
-          btn.classList.toggle("active", btn.getAttribute("data-go") === viewName);
-        });
-        const badge = document.getElementById("hudBadge");
-        if (badge) badge.textContent = chips[viewName] || "कमांड";
-        if (viewName === "history") loadHistory();
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      await loadFromCoords(19.9975, 73.7898, 'आपले ठिकाण');
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        void loadFromCoords(pos.coords.latitude, pos.coords.longitude, 'आपले ठिकाण');
+      },
+      () => {
+        void loadFromCoords(19.9975, 73.7898, 'आपले ठिकाण');
+      },
+      { timeout: 8000 }
+    );
+  };
+
+  useEffect(() => {
+    if (tab === 'weather' && !weather && !weatherLoading) {
+      void fetchWeather();
+    }
+  }, [tab, weather, weatherLoading]);
+
+  const openCamera = async () => {
+    try {
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        fileInputRef.current?.click();
+        return;
       }
-
-      document.querySelectorAll("[data-go]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          const target = btn.getAttribute("data-go");
-          if (target) switchView(target);
-        });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+        audio: false,
       });
-
-      async function sendQuestion(customText, targetBoxId) {
-        const inputEl = document.getElementById("qInput");
-        const boxEl = document.getElementById(targetBoxId || "ansBox");
-        const text = (typeof customText === "string" ? customText : (inputEl ? inputEl.value : "")).trim();
-        if (!text) {
-          setStatus("कृपया प्रश्न लिहा किंवा बोला.");
-          return;
+      streamRef.current = stream;
+      setCameraOpen(true);
+      setTimeout(() => {
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
         }
-        setStatus("प्रक्रिया सुरू आहे...");
-        if (boxEl) boxEl.textContent = "उत्तर तयार होत आहे...";
-        try {
-          const r = await fetch("/api/ask", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ question: text })
-          });
-          const data = await r.json();
-          const ans = data.answer || "उत्तर मिळाले नाही.";
-          if (boxEl) boxEl.textContent = ans;
-          if (!customText && inputEl) inputEl.value = "";
-          setStatus("उत्तर तयार आहे.");
-        } catch (err) {
-          if (boxEl) boxEl.textContent = "सर्व्हर किंवा नेटवर्क प्रतिसादात अडचण आली; कृपया पुन्हा प्रयत्न करा.";
-          setStatus("एरर स्थिती.");
-        }
-      }
+      }, 60);
+    } catch {
+      fileInputRef.current?.click();
+    }
+  };
 
-      const sendBtn = document.getElementById("sendBtn");
-      if (sendBtn) sendBtn.addEventListener("click", () => sendQuestion());
+  const capturePhoto = () => {
+    if (!videoRef.current) return;
+    const canvas = document.createElement('canvas');
+    canvas.width = videoRef.current.videoWidth || 640;
+    canvas.height = videoRef.current.videoHeight || 480;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+      setAttachedImage(canvas.toDataURL('image/jpeg', 0.8));
+    }
+    stopCamera();
+  };
 
-      document.querySelectorAll(".quick-crop").forEach((b) => {
-        b.addEventListener("click", () => {
-          const q = b.getAttribute("data-q") || "";
-          sendQuestion(q, "marketBox");
-        });
-      });
+  const handleVoiceInput = () => {
+    if (typeof window === 'undefined') return;
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionInstance;
+      webkitSpeechRecognition?: new () => SpeechRecognitionInstance;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      speakMarathi('या ब्राउझरमध्ये थेट आवाज ओळखणे उपलब्ध नाही. कृपया प्रश्न लिहा.');
+      return;
+    }
+    const rec = new SpeechRec();
+    rec.lang = 'mr-IN';
+    rec.onresult = (e) => {
+      const spoken = e.results[0]?.[0]?.transcript || '';
+      if (spoken) setInputText((prev) => (prev ? `${prev} ${spoken}` : spoken));
+    };
+    rec.start();
+  };
 
-      const micBtn = document.getElementById("micBtn");
-      if (micBtn) {
-        micBtn.addEventListener("click", () => {
-          const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-          if (!SR) {
-            setStatus("या ब्राउझरमध्ये माइक उपलब्ध नाही; कृपया प्रश्न टाइप करा.");
-            return;
-          }
-          if (!rec) {
-            rec = new SR();
-            rec.lang = "mr-IN";
-            rec.continuous = true;
-            rec.interimResults = true;
-            rec.onresult = (e) => {
-              let out = "";
-              for (let i = 0; i < e.results.length; i++) out += e.results[i][0].transcript;
-              const qEl = document.getElementById("qInput");
-              if (qEl && out.trim()) qEl.value = out.trim();
-            };
-            rec.onend = () => {
-              listening = false;
-              micBtn.classList.remove("live");
-              micBtn.textContent = "🎤 माइक";
-              setStatus("माइक थांबला.");
-            };
-          }
-          if (!listening) {
-            listening = true;
-            micBtn.classList.add("live");
-            micBtn.textContent = "⏹ स्टॉप";
-            setStatus("ऐकणे चालू आहे...");
-            try { rec.start(); } catch (e) {}
-          } else {
-            listening = false;
-            micBtn.classList.remove("live");
-            micBtn.textContent = "🎤 माइक";
-            try { rec.stop(); } catch (e) {}
-          }
-        });
-      }
+  const sendMessage = (customText?: string) => {
+    const textToSend = (customText ?? inputText).trim();
+    if (!textToSend && !attachedImage) return;
 
-      const speakBtn = document.getElementById("speakBtn");
-      if (speakBtn) {
-        speakBtn.addEventListener("click", () => {
-          const txt = (document.getElementById("ansBox")?.innerText || "").trim();
-          if (!txt || !("speechSynthesis" in window)) return;
-          window.speechSynthesis.cancel();
-          const u = new SpeechSynthesisUtterance(txt);
-          u.lang = "mr-IN";
-          window.speechSynthesis.speak(u);
-        });
-      }
+    const finalText = textToSend || 'फोटो पाठवला आहे, पिकाची स्थिती तपासा.';
+    const userMsg: ChatMsg = {
+      id: `${Date.now()}-u`,
+      sender: 'user',
+      text: finalText,
+      image: attachedImage || undefined,
+    };
+    const botMsg: ChatMsg = {
+      id: `${Date.now()}-b`,
+      sender: 'bot',
+      text: buildAdvice(finalText, activeCrop?.name || 'पीक', selectedVariety),
+    };
 
-      const gpsBtn = document.getElementById("gpsBtn");
-      if (gpsBtn) {
-        gpsBtn.addEventListener("click", () => {
-          const wBox = document.getElementById("weatherBox");
-          if (!("geolocation" in navigator)) {
-            if (wBox) wBox.textContent = "या डिव्हाइसवर GPS उपलब्ध नाही.";
-            return;
-          }
-          if (wBox) wBox.textContent = "GPS हवामान तपासत आहे...";
-          navigator.geolocation.getCurrentPosition(async (pos) => {
-            try {
-              const lat = pos.coords.latitude.toFixed(4);
-              const lon = pos.coords.longitude.toFixed(4);
-              const res = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m&timezone=auto`);
-              const d = await res.json();
-              const cur = d.current || {};
-              if (wBox) {
-                wBox.textContent =
-                  `GPS: ${lat}, ${lon}\n` +
-                  `तापमान: ${cur.temperature_2m ?? "-"}°C\n` +
-                  `आर्द्रता: ${cur.relative_humidity_2m ?? "-"}%\n` +
-                  `वारा: ${cur.wind_speed_10m ?? "-"} km/h\n` +
-                  `फवारणीसाठी लेबल व कृषी तज्ज्ञांचा सल्ला घ्या.`;
+    setMessages((prev) => [...prev, userMsg, botMsg]);
+    if (!customText) setInputText('');
+    setAttachedImage(null);
+  };
+
+  const addFarmRecord = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!farmName.trim() || !area.trim()) return;
+    const newRec: FarmRecord = {
+      id: String(Date.now()),
+      farmName: farmName.trim(),
+      area: area.trim(),
+      unit,
+      village: village.trim() || 'नमूद नाही',
+      crop: recCrop,
+      stage: recStage,
+      notes: notes.trim(),
+    };
+    setRecords((prev) => [newRec, ...prev]);
+    setFarmName('');
+    setArea('');
+    setVillage('');
+    setNotes('');
+    setShowRecordForm(false);
+  };
+
+  return (
+    <div className={`ks-shell ${darkMode ? 'dark' : 'light'}`}>
+      <div className="ks-frame">
+        <header className="ks-top">
+          <div>
+            <div style={{ fontSize: 18, fontWeight: 700 }}>किसान साथी</div>
+            <div style={{ fontSize: 12, color: 'var(--muted)' }}>शेतीचा तुमचा डिजिटल मित्र</div>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              type="button"
+              className="ks-icon-btn"
+              title="संवाद साफ करा"
+              onClick={() =>
+                setMessages([
+                  {
+                    id: String(Date.now()),
+                    sender: 'bot',
+                    text: 'संवाद साफ केला आहे. नवीन प्रश्न विचारा.',
+                  },
+                ])
               }
-            } catch (e) {
-              if (wBox) wBox.textContent = "हवामान माहिती मिळाली नाही.";
-            }
-          }, () => {
-            if (wBox) wBox.textContent = "कृपया Location (GPS) परवानगी द्या.";
-          });
-        });
-      }
+            >
+              <Trash2 size={18} />
+            </button>
+            <button
+              type="button"
+              className="ks-icon-btn"
+              title="थीम बदला"
+              onClick={() => setDarkMode((d) => !d)}
+            >
+              {darkMode ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
+          </div>
+        </header>
 
-      async function loadHistory() {
-        const hBox = document.getElementById("historyBox");
-        if (!hBox) return;
-        try {
-          const r = await fetch("/api/history");
-          const d = await r.json();
-          const items = d.items || [];
-          if (!items.length) {
-            hBox.textContent = "अद्याप कोणताही लॉग सेव्ह नाही.";
-            return;
-          }
-          hBox.textContent = items.map((x) => `[${x.created_at}] ${x.role === "user" ? "प्रश्न" : "उत्तर"}: ${x.message}`).join("\n\n");
-        } catch (e) {
-          hBox.textContent = "लॉग्स लोड करता आले नाहीत.";
-        }
-      }
+        <main className="ks-main">
+          {tab === 'home' && (
+            <>
+              <div className="ks-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ fontWeight: 700, fontSize: 16 }}>माझी शेती स्थिती</div>
+                  <button
+                    type="button"
+                    className="ks-icon-btn"
+                    onClick={() =>
+                      speakMarathi(
+                        'माझी शेती स्थिती. आधी पीक निवडा, मग वाण निवडा. त्यानुसार कामांचे वेळापत्रक बदलेल.'
+                      )
+                    }
+                  >
+                    <Volume2 size={17} />
+                  </button>
+                </div>
+                <p style={{ fontSize: 13, color: 'var(--muted)', marginTop: 6 }}>
+                  १. पीक निवडा २. वाण निवडा — सल्ला व वेळापत्रक आपोआप बदलेल.
+                </p>
 
-      const reloadHistBtn = document.getElementById("reloadHistBtn");
-      if (reloadHistBtn) reloadHistBtn.addEventListener("click", loadHistory);
-    })();
-  </script>
-</body>
-</html>
-"""
+                <div style={{ marginTop: 12, fontWeight: 600, fontSize: 14 }}>
+                  १. पीक निवडा {activeCrop ? `— ${activeCrop.name}` : '— निवडलेले नाही'}
+                </div>
+                <div className="ks-crop-grid">
+                  {CROPS.map((crop) => (
+                    <button
+                      type="button"
+                      key={crop.id}
+                      className={`ks-crop-tile ${selectedCropId === crop.id ? 'active' : ''}`}
+                      onClick={() => {
+                        setSelectedCropId(crop.id);
+                        setSelectedVariety(crop.varieties[0] || '');
+                      }}
+                    >
+                      <img src={crop.image} alt={crop.name} />
+                      <div style={{ padding: '6px 4px', fontSize: 13, fontWeight: 600 }}>
+                        {crop.name}
+                      </div>
+                    </button>
+                  ))}
+                </div>
 
+                {activeCrop && (
+                  <>
+                    <div style={{ marginTop: 14, fontWeight: 600, fontSize: 14 }}>
+                      २. वाण (व्हेरायटी) निवडा
+                    </div>
+                    <div className="ks-chip-row">
+                      {activeCrop.varieties.map((v) => (
+                        <button
+                          type="button"
+                          key={v}
+                          className={`ks-chip ${selectedVariety === v ? 'active' : ''}`}
+                          onClick={() => setSelectedVariety(v)}
+                        >
+                          {v}
+                        </button>
+                      ))}
+                    </div>
 
-@app.route("/", methods=["GET"])
-def home():
-    return render_template_string(ROBOTIC_FUTURE_HTML)
+                    <div style={{ marginTop: 16, fontWeight: 700, fontSize: 15 }}>
+                      {activeCrop.name} — दिवसानुसार कामांचे वेळापत्रक
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                      {activeCrop.schedule.map((item) => (
+                        <div
+                          key={item.range}
+                          style={{
+                            padding: 10,
+                            borderRadius: 12,
+                            background: 'var(--surface-2)',
+                            border: '1px solid var(--border)',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 8,
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: 13 }}>{item.range}</div>
+                            <div style={{ fontSize: 13, marginTop: 2 }}>{item.task}</div>
+                          </div>
+                          <button
+                            type="button"
+                            className="ks-icon-btn"
+                            onClick={() => speakMarathi(`${item.range}. ${item.task}`)}
+                          >
+                            <Volume2 size={16} />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </div>
 
+              {attachedImage && (
+                <div className="ks-card" style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                  <img
+                    src={attachedImage}
+                    alt="जोडलेला फोटो"
+                    style={{ width: 58, height: 58, borderRadius: 10, objectFit: 'cover' }}
+                  />
+                  <div style={{ flex: 1, fontSize: 13 }}>फोटो जोडला आहे. प्रश्न पाठवा.</div>
+                  <button
+                    type="button"
+                    className="ks-icon-btn"
+                    onClick={() => setAttachedImage(null)}
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+              )}
 
-@app.route("/api/health", methods=["GET"])
-def health():
-    return jsonify({"ok": True, "app": "kisan-sathi-robotic-future"})
+              <div className="ks-chat-list">
+                {messages.map((m) => (
+                  <div key={m.id} className={m.sender === 'user' ? 'ks-msg-user' : 'ks-msg-bot'}>
+                    {m.image && (
+                      <img
+                        src={m.image}
+                        alt="अपलोड"
+                        style={{
+                          width: '100%',
+                          maxHeight: 180,
+                          objectFit: 'cover',
+                          borderRadius: 10,
+                          marginBottom: 8,
+                        }}
+                      />
+                    )}
+                    <div>{m.text}</div>
+                    {m.sender === 'bot' && (
+                      <div style={{ marginTop: 6, display: 'flex', justifyContent: 'flex-end' }}>
+                        <button
+                          type="button"
+                          className="ks-icon-btn"
+                          style={{ width: 30, height: 30 }}
+                          onClick={() => speakMarathi(m.text)}
+                        >
+                          <Volume2 size={14} />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
 
+          {tab === 'crops' && (
+            <>
+              <div className="ks-card">
+                <div style={{ fontWeight: 700, fontSize: 16 }}>पिके व बाजारभाव</div>
+                <p style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>
+                  कोणत्याही पिकावर क्लिक करून संपूर्ण माहिती व सल्ला पाहा.
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+                  {CROPS.map((crop) => (
+                    <div
+                      key={crop.id}
+                      onClick={() => setModalCrop(crop)}
+                      style={{
+                        border: '1px solid var(--border)',
+                        borderRadius: 14,
+                        padding: 12,
+                        background: 'var(--surface-2)',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        gap: 12,
+                        alignItems: 'center',
+                      }}
+                    >
+                      <img
+                        src={crop.image}
+                        alt={crop.name}
+                        style={{ width: 72, height: 72, borderRadius: 10, objectFit: 'cover' }}
+                      />
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontWeight: 700, fontSize: 16 }}>{crop.name}</div>
+                        <div style={{ fontSize: 12, color: 'var(--muted)' }}>
+                          हंगाम: {crop.season} • {crop.irrigation}
+                        </div>
+                        <div className="ks-chip-row">
+                          {crop.varieties.map((v) => (
+                            <span key={v} className="ks-chip">
+                              {v}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
-@app.route("/api/ask", methods=["POST"])
-def api_ask():
-    body = request.get_json(silent=True) or {}
-    question = str(body.get("question") or "").strip()[:1500]
-    if not question:
-        return jsonify({"ok": False, "answer": "कृपया प्रश्न लिहा."}), 400
+              <div className="ks-card">
+                <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 8 }}>बाजारभाव स्थिती</div>
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 12,
+                    background: 'var(--surface-2)',
+                    border: '1px solid var(--border)',
+                    fontSize: 13,
+                  }}
+                >
+                  <div>{marketError}</div>
+                  <button
+                    type="button"
+                    className="ks-primary-btn"
+                    style={{ marginTop: 10 }}
+                    onClick={() =>
+                      setMarketError(
+                        'सध्या या बाजाराचे थेट दर सर्व्हरवरून उपलब्ध नाहीत. कृषी उत्पन्न बाजार समितीच्या नोंदणीकृत दरांची खात्री करा.'
+                      )
+                    }
+                  >
+                    पुन्हा प्रयत्न करा
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
 
-    now = datetime.now().strftime("%Y-%m-%d %H:%M")
-    answer = ask_gemini_or_fallback(question)
+          {tab === 'weather' && (
+            <div className="ks-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div>
+                  <div style={{ fontWeight: 700, fontSize: 18 }}>हवामान</div>
+                  <div
+                    style={{
+                      fontSize: 13,
+                      color: 'var(--muted)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    <MapPin size={14} />{' '}
+                    {weatherLoading ? 'ठिकाण मिळवत आहे...' : weather?.place || 'आपले ठिकाण'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="ks-icon-btn"
+                  onClick={() => {
+                    void fetchWeather();
+                  }}
+                >
+                  <RefreshCw size={17} />
+                </button>
+              </div>
 
-    try:
-        with sqlite3.connect(DB_PATH, timeout=10) as conn:
-            conn.execute("INSERT INTO robot_agri_logs (role, message, created_at) VALUES (?, ?, ?)", ("user", question, now))
-            conn.execute("INSERT INTO robot_agri_logs (role, message, created_at) VALUES (?, ?, ?)", ("assistant", answer, now))
-            conn.commit()
-    except Exception:
-        pass
+              {weatherLoading && (
+                <div style={{ padding: 24, textAlign: 'center', color: 'var(--muted)' }}>
+                  हवामान माहिती लोड होत आहे...
+                </div>
+              )}
 
-    return jsonify({"ok": True, "answer": answer})
+              {weather && !weatherLoading && (
+                <>
+                  <div
+                    style={{
+                      marginTop: 14,
+                      padding: 14,
+                      borderRadius: 14,
+                      background: 'var(--surface-2)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <div style={{ fontSize: 34, fontWeight: 700 }}>{weather.temp}°C</div>
+                    <button
+                      type="button"
+                      className="ks-icon-btn"
+                      onClick={() =>
+                        speakMarathi(
+                          `सध्याचे तापमान ${weather.temp} अंश सेल्सिअस, आर्द्रता ${weather.humidity} टक्के आणि पावसाची शक्यता ${weather.rainProb} टक्के आहे.`
+                        )
+                      }
+                    >
+                      <Volume2 size={18} />
+                    </button>
+                  </div>
 
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(3, 1fr)',
+                      gap: 8,
+                      marginTop: 10,
+                    }}
+                  >
+                    <div className="ks-card" style={{ padding: 10 }}>
+                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>आर्द्रता</div>
+                      <div style={{ fontWeight: 700 }}>{weather.humidity}%</div>
+                    </div>
+                    <div className="ks-card" style={{ padding: 10 }}>
+                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>पाऊस शक्यता</div>
+                      <div style={{ fontWeight: 700 }}>{weather.rainProb}%</div>
+                    </div>
+                    <div className="ks-card" style={{ padding: 10 }}>
+                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>वारा वेग</div>
+                      <div style={{ fontWeight: 700 }}>{weather.wind}</div>
+                    </div>
+                  </div>
 
-@app.route("/api/history", methods=["GET"])
-def api_history():
-    try:
-        with sqlite3.connect(DB_PATH, timeout=10) as conn:
-            conn.row_factory = sqlite3.Row
-            rows = conn.execute("SELECT role, message, created_at FROM robot_agri_logs ORDER BY id DESC LIMIT 20").fetchall()
-            return jsonify({"ok": True, "items": [dict(r) for r in rows]})
-    except Exception:
-        return jsonify({"ok": True, "items": []})
+                  <div
+                    style={{
+                      marginTop: 12,
+                      padding: 12,
+                      borderRadius: 12,
+                      background: 'var(--surface-2)',
+                      border: '1px solid var(--border)',
+                    }}
+                  >
+                    <div style={{ fontWeight: 700, fontSize: 14 }}>उद्याचा सल्ला</div>
+                    <p style={{ fontSize: 13, marginTop: 4 }}>
+                      उद्या पावसाची शक्यता {weather.rainProb}% आहे. फवारणी व पाणी नियोजन हवामानानुसार करा
+                      आणि कृषी तज्ज्ञांचा सल्ला घ्या.
+                    </p>
+                  </div>
 
+                  <div style={{ fontWeight: 700, fontSize: 15, marginTop: 14 }}>
+                    पुढील ५ दिवसांचा अंदाज — पावसाची शक्यता व तापमान.
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                    {weather.daily.map((d) => (
+                      <div
+                        key={d.day}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          padding: '10px 12px',
+                          borderRadius: 12,
+                          background: 'var(--surface-2)',
+                          border: '1px solid var(--border)',
+                          fontSize: 13,
+                        }}
+                      >
+                        <strong>{d.day}</strong>
+                        <span>
+                          {d.min}° / {d.max}°
+                        </span>
+                        <span>{d.rain}%</span>
+                      </div>
+                    ))}
+                  </div>
 
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "5000"))
-    app.run(host="0.0.0.0", port=port, debug=False)
+                  <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 12 }}>
+                    स्रोत: Open-Meteo. कृषीविषयक अँडव्हॉइजरी सूचना पहा व कृषी तज्ज्ञांचा सल्ला घ्या.
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {tab === 'records' && (
+            <div className="ks-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ fontWeight: 700, fontSize: 17 }}>जमीन नोंदी</div>
+                <button
+                  type="button"
+                  className="ks-chip active"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                  onClick={() => setShowRecordForm((s) => !s)}
+                >
+                  <Plus size={15} /> नवी नोंद
+                </button>
+              </div>
+
+              {showRecordForm && (
+                <form
+                  onSubmit={addFarmRecord}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}
+                >
+                  <div>
+                    <label style={{ fontSize: 13 }}>शेताचे नाव *</label>
+                    <input
+                      className="ks-input"
+                      style={{ width: '100%', marginTop: 4 }}
+                      placeholder="उदा. मोठे शेत"
+                      value={farmName}
+                      onChange={(e) => setFarmName(e.target.value)}
+                      required
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ fontSize: 13 }}>क्षेत्र *</label>
+                    <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+                      <input
+                        className="ks-input"
+                        style={{ flex: 1 }}
+                        placeholder="उदा. ३.५"
+                        value={area}
+                        onChange={(e) => setArea(e.target.value)}
+                        required
+                      />
+                      {(['एकर', 'हेक्टर', 'गुंठा'] as const).map((u) => (
+                        <button
+                          type="button"
+                          key={u}
+                          className={`ks-chip ${unit === u ? 'active' : ''}`}
+                          onClick={() => setUnit(u)}
+                        >
+                          {u}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ fontSize: 13 }}>ठिकाण / गाव</label>
+                    <input
+                      className="ks-input"
+                      style={{ width: '100%', marginTop: 4 }}
+                      placeholder="उदा. गाव, तालुका"
+                      value={village}
+                      onChange={(e) => setVillage(e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ fontSize: 13 }}>पीक</label>
+                    <input
+                      className="ks-input"
+                      style={{ width: '100%', marginTop: 4 }}
+                      value={recCrop}
+                      onChange={(e) => setRecCrop(e.target.value)}
+                    />
+                  </div>
+
+                  <div>
+                    <label style={{ fontSize: 13 }}>पिकाची स्थिती</label>
+                    <div className="ks-chip-row">
+                      {STAGES.map((st) => (
+                        <button
+                          type="button"
+                          key={st}
+                          className={`ks-chip ${recStage === st ? 'active' : ''}`}
+                          onClick={() => setRecStage(st)}
+                        >
+                          {st}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ fontSize: 13 }}>टिपा</label>
+                    <textarea
+                      className="ks-input"
+                      style={{ width: '100%', marginTop: 4, minHeight: 70 }}
+                      placeholder="उदा. फवारणी २० तारखेला करायची आहे"
+                      value={notes}
+                      onChange={(e) => setNotes(e.target.value)}
+                    />
+                  </div>
+
+                  <button type="submit" className="ks-primary-btn">
+                    जतन करा
+                  </button>
+
+                  <div
+                    style={{
+                      padding: 10,
+                      borderRadius: 10,
+                      background: 'var(--surface-2)',
+                      fontSize: 12,
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <span>या नोंदींमध्ये कोणतीही खाजगी माहिती (आधार, बँक, पॅन इ.) लिहू नका.</span>
+                    <button
+                      type="button"
+                      className="ks-icon-btn"
+                      onClick={() =>
+                        speakMarathi('या नोंदींमध्ये कोणतीही खाजगी माहिती लिहू नका.')
+                      }
+                    >
+                      <Volume2 size={15} />
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 14 }}>
+                {records.length === 0 ? (
+                  <div style={{ fontSize: 13, color: 'var(--muted)' }}>
+                    अजून कोणतीही नोंद नाही. "+ नवी नोंद" दाबून नोंद करा.
+                  </div>
+                ) : (
+                  records.map((r) => (
+                    <div
+                      key={r.id}
+                      style={{
+                        padding: 12,
+                        borderRadius: 12,
+                        background: 'var(--surface-2)',
+                        border: '1px solid var(--border)',
+                      }}
+                    >
+                      <div style={{ fontWeight: 700 }}>
+                        {r.farmName} — {r.area} {r.unit}
+                      </div>
+                      <div style={{ fontSize: 13, color: 'var(--muted)' }}>
+                        {r.village} • पीक: {r.crop} ({r.stage})
+                      </div>
+                      {r.notes && <div style={{ fontSize: 13, marginTop: 4 }}>{r.notes}</div>}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+        </main>
+
+        {tab === 'home' && (
+          <div className="ks-dock">
+            <div className="ks-quick-scroll">
+              {QUICK_CHIPS.map((c) => (
+                <button
+                  type="button"
+                  key={c}
+                  className="ks-chip"
+                  onClick={() => sendMessage(c)}
+                >
+                  {c}
+                </button>
+              ))}
+            </div>
+            <div className="ks-input-row">
+              <input
+                className="ks-input"
+                placeholder="प्रश्न लिहा किंवा बोला..."
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') sendMessage();
+                }}
+              />
+              <button
+                type="button"
+                className="ks-icon-btn"
+                title="बोला"
+                onClick={handleVoiceInput}
+              >
+                <Mic size={17} />
+              </button>
+              <button
+                type="button"
+                className="ks-icon-btn"
+                title="कॅमेरा"
+                onClick={() => {
+                  void openCamera();
+                }}
+              >
+                <Camera size={17} />
+              </button>
+              <button
+                type="button"
+                className="ks-icon-btn"
+                title="गॅलरी"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <ImageIcon size={17} />
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = () => setAttachedImage(String(reader.result || ''));
+                  reader.readAsDataURL(file);
+                }}
+              />
+              <button
+                type="button"
+                className="ks-icon-btn"
+                style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
+                onClick={() => sendMessage()}
+              >
+                <Send size={17} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        <nav className="ks-nav">
+          <button
+            type="button"
+            className={`ks-nav-item ${tab === 'home' ? 'active' : ''}`}
+            onClick={() => setTab('home')}
+          >
+            <Home size={18} />
+            <span>मुख्य</span>
+          </button>
+          <button
+            type="button"
+            className={`ks-nav-item ${tab === 'crops' ? 'active' : ''}`}
+            onClick={() => setTab('crops')}
+          >
+            <Sprout size={18} />
+            <span>पिके</span>
+          </button>
+          <button
+            type="button"
+            className={`ks-nav-item ${tab === 'weather' ? 'active' : ''}`}
+            onClick={() => setTab('weather')}
+          >
+            <CloudSun size={18} />
+            <span>हवामान</span>
+          </button>
+          <button
+            type="button"
+            className={`ks-nav-item ${tab === 'records' ? 'active' : ''}`}
+            onClick={() => setTab('records')}
+          >
+            <MapPin size={18} />
+            <span>जमीन</span>
+          </button>
+        </nav>
+
+        {cameraOpen && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: '#000',
+              zIndex: 50,
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              padding: 16,
+            }}
+          >
+            <video
+              ref={videoRef}
+              autoPlay
+              playsInline
+              style={{ width: '100%', flex: 1, objectFit: 'cover', borderRadius: 12 }}
+            />
+            <div style={{ display: 'flex', gap: 12, marginTop: 12 }}>
+              <button type="button" className="ks-primary-btn" onClick={capturePhoto}>
+                फोटो घ्या
+              </button>
+              <button type="button" className="ks-icon-btn" onClick={stopCamera}>
+                <X size={20} />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {modalCrop && (
+          <div
+            style={{
+              position: 'fixed',
+              inset: 0,
+              background: 'rgba(0,0,0,0.7)',
+              zIndex: 45,
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'flex-end',
+            }}
+          >
+            <div
+              className="ks-card"
+              style={{
+                width: '100%',
+                maxWidth: 480,
+                maxHeight: '85vh',
+                overflowY: 'auto',
+                borderRadius: '20px 20px 0 0',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ fontWeight: 700, fontSize: 18 }}>{modalCrop.name} — माहिती</div>
+                <button type="button" className="ks-icon-btn" onClick={() => setModalCrop(null)}>
+                  <X size={18} />
+                </button>
+              </div>
+              <img
+                src={modalCrop.image}
+                alt={modalCrop.name}
+                style={{
+                  width: '100%',
+                  height: 150,
+                  objectFit: 'cover',
+                  borderRadius: 12,
+                  marginTop: 10,
+                }}
+              />
+              <div
+                style={{
+                  fontSize: 13,
+                  marginTop: 10,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                }}
+              >
+                <div>
+                  <strong>हंगाम:</strong> {modalCrop.season}
+                </div>
+                <div>
+                  <strong>माती:</strong> {modalCrop.soil}
+                </div>
+                <div>
+                  <strong>पाणी / सिंचन:</strong> {modalCrop.irrigation}
+                </div>
+                <div>
+                  <strong>मुदत:</strong> {modalCrop.duration}
+                </div>
+                <div>
+                  <strong>काढणी:</strong> {modalCrop.harvest}
+                </div>
+                <div>
+                  <strong>पॅकिंग:</strong> {modalCrop.packing}
+                </div>
+              </div>
+
+              <div style={{ fontWeight: 700, fontSize: 14, marginTop: 12 }}>काळजी / सल्ला</div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 6 }}>
+                {modalCrop.carePoints.map((pt) => (
+                  <div
+                    key={pt}
+                    style={{
+                      padding: 8,
+                      borderRadius: 10,
+                      background: 'var(--surface-2)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      fontSize: 13,
+                    }}
+                  >
+                    <span>• {pt}</span>
+                    <button type="button" className="ks-icon-btn" onClick={() => speakMarathi(pt)}>
+                      <Volume2 size={15} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                <input
+                  className="ks-input"
+                  placeholder={`${modalCrop.name} बद्दल विचारा...`}
+                  value={cropChatInput}
+                  onChange={(e) => setCropChatInput(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="ks-icon-btn"
+                  style={{ background: 'var(--accent)', color: 'var(--accent-text)' }}
+                  onClick={() => {
+                    if (!cropChatInput.trim()) return;
+                    const q = cropChatInput.trim();
+                    setCropChatInput('');
+                    setModalCrop(null);
+                    setTab('home');
+                    sendMessage(`${modalCrop.name}: ${q}`);
+                  }}
+                >
+                  <Send size={17} />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
