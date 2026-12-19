@@ -357,13 +357,40 @@ HTML_PAGE = """<!DOCTYPE html>
     let selectedStage = 'पेरणी झाली';
     let messages = [{ sender: 'bot', text: 'नमस्कार! मी तुमचा AI असिस्टंट आहे. कोणताही प्रश्न लिहा/बोला किंवा कोणताही फोटो टाकून माहिती विचारा.' }];
 
+    function pickSmoothVoice() {
+      if (!('speechSynthesis' in window)) return null;
+      const voices = window.speechSynthesis.getVoices() || [];
+      if (!voices.length) return null;
+      const mrVoices = voices.filter(v => (v.lang || '').toLowerCase().startsWith('mr'));
+      const hiOrInVoices = voices.filter(v => {
+        const l = (v.lang || '').toLowerCase();
+        return l.startsWith('hi') || l.includes('-in');
+      });
+      const pool = mrVoices.length ? mrVoices : (hiOrInVoices.length ? hiOrInVoices : voices);
+      const preferred = pool.find(v => /google|natural|neural|female|india|lekha|swara/i.test(v.name));
+      return preferred || pool[0];
+    }
+
     function speakMarathi(text) {
       if (!('speechSynthesis' in window)) return;
+      const cleanText = String(text || '').replace(/\s+/g, ' ').trim();
+      if (!cleanText) return;
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = 'mr-IN';
-      u.rate = 0.95;
+      const u = new SpeechSynthesisUtterance(cleanText);
+      const chosen = pickSmoothVoice();
+      if (chosen) {
+        u.voice = chosen;
+        u.lang = chosen.lang || 'mr-IN';
+      } else {
+        u.lang = 'mr-IN';
+      }
+      u.rate = 0.92;
+      u.pitch = 1.04;
       window.speechSynthesis.speak(u);
+    }
+
+    if ('speechSynthesis' in window && typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
+      window.speechSynthesis.onvoiceschanged = () => { pickSmoothVoice(); };
     }
 
     function toggleTheme() {
@@ -709,6 +736,14 @@ HTML_PAGE = """<!DOCTYPE html>
 </html>
 """
 
+BLOCKED_MODEL_TOKENS = ("tts", "live", "embedding", "imagen", "veo", "aqa", "bison", "gemma")
+
+def is_chat_capable_model(name: str) -> bool:
+    low = (name or "").lower()
+    if not low or any(tok in low for tok in BLOCKED_MODEL_TOKENS):
+        return False
+    return "gemini" in low
+
 def parse_data_url(data_url: str):
     if not data_url or not isinstance(data_url, str):
         return None, None
@@ -722,7 +757,9 @@ def parse_data_url(data_url: str):
 def discover_models(api_key: str):
     candidates = []
     if PREFERRED_MODEL:
-        candidates.append(PREFERRED_MODEL.replace("models/", ""))
+        pref = PREFERRED_MODEL.replace("models/", "").strip()
+        if is_chat_capable_model(pref):
+            candidates.append(pref)
     try:
         url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
         req = urllib.request.Request(url, method="GET")
@@ -730,14 +767,13 @@ def discover_models(api_key: str):
             data = json.loads(resp.read().decode("utf-8"))
             for m in data.get("models") or []:
                 methods = m.get("supportedGenerationMethods") or []
-                name = str(m.get("name") or "").replace("models/", "")
-                if "generateContent" in methods and name:
-                    if "flash" in name or "pro" in name or "gemini" in name:
-                        if name not in candidates:
-                            candidates.append(name)
+                name = str(m.get("name") or "").replace("models/", "").strip()
+                if "generateContent" in methods and is_chat_capable_model(name):
+                    if name not in candidates:
+                        candidates.append(name)
     except Exception:
         pass
-    for fallback in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
+    for fallback in ["gemini-2.5-flash", "gemini-2.0-flash"]:
         if fallback not in candidates:
             candidates.append(fallback)
     return candidates
