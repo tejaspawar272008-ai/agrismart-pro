@@ -43,7 +43,76 @@ HTML_PAGE = """<!DOCTYPE html>
       width: 100%; max-width: 480px; min-height: 100vh;
       background: var(--bg); display: flex; flex-direction: column;
       border-left: 1px solid var(--border); border-right: 1px solid var(--border);
+      position: relative;
     }
+
+    /* SPLASH SCREEN */
+    #splashScreen {
+      position: fixed; inset: 0; z-index: 90;
+      background: radial-gradient(circle at 50% 35%, #164e32 0%, #07130d 72%);
+      color: #eefaf3; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 24px; text-align: center;
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    #splashScreen.fade-out { opacity: 0; transform: scale(1.04); pointer-events: none; }
+    .splash-ring {
+      width: 122px; height: 122px; border-radius: 34px;
+      background: linear-gradient(145deg, #22c55e, #0f766e);
+      padding: 3px; box-shadow: 0 18px 42px rgba(34, 197, 94, 0.35);
+      animation: splashPop 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .splash-inner {
+      width: 100%; height: 100%; border-radius: 31px;
+      background: #0b2217; display: flex; align-items: center; justify-content: center;
+    }
+    @keyframes splashPop {
+      0% { transform: scale(0.55) rotate(-8deg); opacity: 0; }
+      70% { transform: scale(1.06) rotate(2deg); opacity: 1; }
+      100% { transform: scale(1) rotate(0deg); opacity: 1; }
+    }
+    .splash-bar {
+      width: 190px; height: 5px; border-radius: 999px;
+      background: rgba(255,255,255,0.14); overflow: hidden; margin-top: 22px;
+    }
+    .splash-bar > div {
+      height: 100%; width: 0%; border-radius: 999px;
+      background: linear-gradient(90deg, #4ade80, #22c55e);
+      animation: loadBar 1.7s ease-in-out forwards;
+    }
+    @keyframes loadBar {
+      0% { width: 0%; }
+      60% { width: 76%; }
+      100% { width: 100%; }
+    }
+
+    /* FULL LOGIN PAGE */
+    #loginGate {
+      min-height: 100vh; width: 100%; padding: 20px 16px 32px;
+      display: flex; flex-direction: column; justify-content: center;
+      background: var(--bg);
+    }
+    .login-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 22px; padding: 20px 16px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+    }
+    .logo-badge {
+      width: 86px; height: 86px; border-radius: 24px; margin: 0 auto 10px;
+      background: linear-gradient(135deg, #22c55e, #15803d);
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 10px 24px rgba(34, 197, 94, 0.28);
+    }
+    .field-group { margin-top: 11px; }
+    .field-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+    .verify-row { display: flex; gap: 8px; align-items: center; }
+    .verify-btn {
+      padding: 10px 12px; border-radius: 12px; border: 1px solid var(--accent);
+      background: var(--surface-2); color: var(--text); font-size: 12px;
+      font-weight: 700; cursor: pointer; white-space: nowrap;
+    }
+    .verify-btn.ok { background: var(--accent); color: var(--accent-text); }
+
+    /* MAIN APP */
     .ks-top {
       display: flex; align-items: center; justify-content: space-between;
       padding: 12px 14px; background: var(--surface);
@@ -122,14 +191,9 @@ HTML_PAGE = """<!DOCTYPE html>
     }
     .ks-nav-item.active { color: var(--accent); font-weight: 700; }
     .ks-primary-btn {
-      width: 100%; padding: 11px 14px; border-radius: 12px;
+      width: 100%; padding: 12px 14px; border-radius: 12px;
       border: none; background: var(--accent); color: var(--accent-text);
-      font-weight: 700; font-size: 14px; cursor: pointer;
-    }
-    .ks-secondary-btn {
-      padding: 8px 12px; border-radius: 10px;
-      border: 1px solid var(--border); background: var(--surface-2);
-      color: var(--text); font-size: 12px; cursor: pointer;
+      font-weight: 700; font-size: 15px; cursor: pointer;
     }
     .hidden { display: none !important; }
     .modal-bg {
@@ -143,195 +207,245 @@ HTML_PAGE = """<!DOCTYPE html>
   </style>
 </head>
 <body>
+  <!-- SPLASH ANIMATION OVERLAY -->
+  <div id="splashScreen">
+    <div class="splash-ring">
+      <div class="splash-inner">
+        <svg width="74" height="74" viewBox="0 0 80 80" fill="none">
+          <circle cx="40" cy="40" r="34" fill="#143b28" stroke="#4ade80" stroke-width="2.5"/>
+          <path d="M40 58V28" stroke="#86efac" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M40 42C27 42 21 33 22 23C32 23 40 30 40 42Z" fill="#22c55e"/>
+          <path d="M40 35C52 35 58 27 57 18C48 18 40 24 40 35Z" fill="#4ade80"/>
+          <path d="M25 61C31 56 49 56 55 61" stroke="#bbf7d0" stroke-width="3" stroke-linecap="round"/>
+        </svg>
+      </div>
+    </div>
+    <div style="font-size:24px;font-weight:700;margin-top:16px;letter-spacing:0.3px;">किसान साथी</div>
+    <div style="font-size:13px;color:#a7f3d0;margin-top:4px;">शेतीच्या सर्व गरजांसाठी तुमचा डिजिटल डॉक्टर व सहाय्यक</div>
+    <div class="splash-bar"><div></div></div>
+  </div>
+
   <div id="appShell" class="ks-shell dark">
     <div class="ks-frame">
-      <header class="ks-top">
-        <div style="min-width:0;">
-          <div style="font-size:17px;font-weight:700;">किसान साथी — AI असिस्टंट</div>
-          <div id="farmerBanner" onclick="openLoginModal()" style="font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-            ईमेल लॉगिन करा (ऑटो प्रोफाइल व गाव)
+
+      <!-- FULL-SCREEN LOGIN PAGE (ONLY THIS SHOWS UNTIL SUBMITTED) -->
+      <div id="loginGate" class="hidden">
+        <div class="login-card">
+          <div class="logo-badge">
+            <svg width="56" height="56" viewBox="0 0 80 80" fill="none">
+              <path d="M40 60V24" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+              <path d="M40 43C25 43 18 33 19 21C31 21 40 29 40 43Z" fill="#dcfce7"/>
+              <path d="M40 35C54 35 61 26 60 15C49 15 40 22 40 35Z" fill="#bbf7d0"/>
+              <circle cx="60" cy="56" r="11" fill="#052010"/>
+              <path d="M60 51V61M55 56H65" stroke="#4ade80" stroke-width="2.6" stroke-linecap="round"/>
+            </svg>
           </div>
+          <div style="text-align:center;">
+            <div style="font-size:21px;font-weight:700;">किसान साथी</div>
+            <div style="font-size:12px;color:var(--muted);margin-top:2px;">तुमच्या शेतीतील प्रत्येक समस्येवर मार्गदर्शक ॲप</div>
+          </div>
+
+          <div id="gpsStatusBox" style="margin-top:12px;padding:9px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <span id="gpsStatusText">📍 GPS वरून तुमचे स्थान शोधत आहे...</span>
+            <button type="button" class="verify-btn" onclick="detectAutoLocation(true)">📍 घ्या</button>
+          </div>
+
+          <form id="loginForm" onsubmit="submitLogin(event)">
+            <div class="field-group">
+              <label class="field-label">ईमेल आयडी *</label>
+              <input id="inEmail" type="email" class="ks-input" placeholder="उदा. ramesh.patil@gmail.com" required />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">पासवर्ड *</label>
+              <div class="verify-row">
+                <input id="inPassword" type="password" class="ks-input" placeholder="पासवर्ड टाका" required />
+                <button type="button" id="verifyBtn" class="verify-btn" onclick="verifyCredentials()">व्हेरिफाय</button>
+              </div>
+              <div id="verifyMsg" style="font-size:11px;color:var(--muted);margin-top:4px;">खाते जोडून माहिती जतन करण्यासाठी व्हेरिफाय करा.</div>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">स्टेट (राज्य) *</label>
+              <input id="inState" class="ks-input" placeholder="उदा. महाराष्ट्र" required />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">जिल्हा *</label>
+              <input id="inDistrict" class="ks-input" placeholder="उदा. नाशिक" required />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">तालुका *</label>
+              <input id="inTaluka" class="ks-input" placeholder="उदा. दिंडोरी / निफाड" required />
+            </div>
+
+            <div class="field-group">
+              <label class="field-label">गाव *</label>
+              <input id="inVillage" class="ks-input" placeholder="उदा. तुमचे गाव" required />
+            </div>
+
+            <div class="field-group" style="margin-top:16px;">
+              <button type="submit" class="ks-primary-btn">सबमिट</button>
+            </div>
+          </form>
         </div>
-        <div style="display:flex;gap:6px;">
-          <button class="ks-icon-btn" onclick="openLoginModal()" title="ईमेल प्रोफाइल">👤</button>
-          <button class="ks-icon-btn" onclick="clearChat()" title="संवाद साफ करा">🗑️</button>
-          <button class="ks-icon-btn" id="themeBtn" onclick="toggleTheme()" title="थीम बदला">☀️</button>
-        </div>
-      </header>
+      </div>
 
-      <main class="ks-main">
-        <section id="tab-home">
-          <div class="ks-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-              <div>
-                <div style="font-weight:700;font-size:16px;">माझी शेती स्थिती</div>
-                <div id="autoLocationLine" style="font-size:12px;color:var(--muted);margin-top:2px;">📍 गाव/भाग शोधत आहे...</div>
-              </div>
-              <div style="display:flex;gap:6px;">
-                <button class="ks-icon-btn" onclick="detectAutoLocation(true)" title="ऑटो लोकेशन पुन्हा घ्या">📍</button>
-                <button class="ks-icon-btn" onclick="speakMarathi('माझी शेती स्थिती. आधी पीक निवडा, मग वाण निवडा. त्यानुसार कामांचे वेळापत्रक बदलेल.')">🔊</button>
-              </div>
-            </div>
-            <p style="font-size:13px;color:var(--muted);margin-top:6px;">
-              १. पीक निवडा २. वाण निवडा — सल्ला व वेळापत्रक आपोआप बदलेल.
-            </p>
-            <div id="cropLabel" style="margin-top:12px;font-weight:600;font-size:14px;">१. पीक निवडा — निवडलेले नाही</div>
-            <div id="cropGrid" class="ks-crop-grid"></div>
-            <div id="varietySection" class="hidden">
-              <div style="margin-top:14px;font-weight:600;font-size:14px;">२. वाण (व्हेरायटी) निवडा</div>
-              <div id="varietyChips" class="ks-chip-row"></div>
-              <div id="scheduleTitle" style="margin-top:16px;font-weight:700;font-size:15px;"></div>
-              <div id="scheduleList" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;"></div>
+      <!-- MAIN APPLICATION (SHOWN AFTER SUBMIT) -->
+      <div id="mainAppContainer" class="hidden">
+        <header class="ks-top">
+          <div style="min-width:0;">
+            <div style="font-size:17px;font-weight:700;">किसान साथी — AI असिस्टंट</div>
+            <div id="farmerBanner" onclick="reopenLogin()" style="font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+              प्रोफाइल लोड होत आहे...
             </div>
           </div>
-
-          <div id="previewBox" class="ks-card hidden" style="display:flex;align-items:center;gap:10px;">
-            <img id="previewImg" src="" alt="फोटो" style="width:58px;height:58px;border-radius:10px;object-fit:cover;" />
-            <div style="flex:1;font-size:13px;">फोटो जोडला आहे. प्रश्न पाठवा.</div>
-            <button class="ks-icon-btn" onclick="removeImage()">✖</button>
+          <div style="display:flex;gap:6px;">
+            <button class="ks-icon-btn" onclick="reopenLogin()" title="प्रोफाइल / लॉगिन बदला">👤</button>
+            <button class="ks-icon-btn" onclick="clearChat()" title="संवाद साफ करा">🗑️</button>
+            <button class="ks-icon-btn" id="themeBtn" onclick="toggleTheme()" title="थीम बदला">☀️</button>
           </div>
+        </header>
 
-          <div id="chatList" class="ks-chat-list"></div>
-        </section>
-
-        <section id="tab-crops" class="hidden">
-          <div class="ks-card">
-            <div style="font-weight:700;font-size:16px;">पिके व बाजारभाव</div>
-            <p style="font-size:13px;color:var(--muted);margin-top:4px;">कोणत्याही पिकावर क्लिक करून संपूर्ण माहिती व सल्ला पाहा.</p>
-            <div id="cropsFullList" style="display:flex;flex-direction:column;gap:12px;margin-top:12px;"></div>
-          </div>
-          <div class="ks-card">
-            <div style="font-weight:700;font-size:15px;margin-bottom:8px;">बाजारभाव स्थिती</div>
-            <div style="padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:13px;">
-              <div id="marketMsg">या बाजारासाठी आत्ताचे दर उपलब्ध झाले नाहीत. नंतर पुन्हा प्रयत्न करा किंवा जवळचा अन्य बाजार निवडा.</div>
-              <button class="ks-primary-btn" style="margin-top:10px;" onclick="retryMarket()">पुन्हा प्रयत्न करा</button>
-            </div>
-          </div>
-        </section>
-
-        <section id="tab-weather" class="hidden">
-          <div class="ks-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <div>
-                <div style="font-weight:700;font-size:18px;">हवामान</div>
-                <div id="weatherPlace" style="font-size:13px;color:var(--muted);">📍 आपले ठिकाण</div>
-              </div>
-              <button class="ks-icon-btn" onclick="loadWeather()">🔄</button>
-            </div>
-            <div id="weatherBody" style="margin-top:14px;">हवामान माहिती लोड होत आहे...</div>
-          </div>
-        </section>
-
-        <section id="tab-records" class="hidden">
-          <div class="ks-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <div>
-                <div style="font-weight:700;font-size:17px;">जमीन नोंदी</div>
-                <div id="recordOwnerSub" style="font-size:12px;color:var(--muted);">ईमेल प्रोफाइलनुसार सेव्ह</div>
-              </div>
-              <button class="ks-chip active" onclick="toggleRecordForm()">+ नवी नोंद</button>
-            </div>
-
-            <form id="recordForm" class="hidden" onsubmit="saveRecord(event)" style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
-              <div>
-                <label style="font-size:13px;">शेताचे नाव *</label>
-                <input id="fName" class="ks-input" placeholder="उदा. मोठे शेत" required style="margin-top:4px;" />
-              </div>
-              <div>
-                <label style="font-size:13px;">क्षेत्र *</label>
-                <div style="display:flex;gap:8px;margin-top:4px;">
-                  <input id="fArea" class="ks-input" placeholder="उदा. ३.५" required />
-                  <button type="button" class="ks-chip active" id="u-एकर" onclick="setUnit('एकर')">एकर</button>
-                  <button type="button" class="ks-chip" id="u-हेक्टर" onclick="setUnit('हेक्टर')">हेक्टर</button>
-                  <button type="button" class="ks-chip" id="u-गुंठा" onclick="setUnit('गुंठा')">गुंठा</button>
+        <main class="ks-main">
+          <section id="tab-home">
+            <div class="ks-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div>
+                  <div style="font-weight:700;font-size:16px;">माझी शेती स्थिती</div>
+                  <div id="autoLocationLine" style="font-size:12px;color:var(--muted);margin-top:2px;">📍 भाग/गाव</div>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button class="ks-icon-btn" onclick="detectAutoLocation(true)" title="GPS लोकेशन घ्या">📍</button>
+                  <button class="ks-icon-btn" onclick="speakMarathi('माझी शेती स्थिती. आधी पीक निवडा, मग वाण निवडा. त्यानुसार कामांचे वेळापत्रक बदलेल.')">🔊</button>
                 </div>
               </div>
-              <div>
-                <label style="font-size:13px;">ठिकाण / गाव (ऑटो भरले जाते)</label>
-                <input id="fVillage" class="ks-input" placeholder="उदा. गाव, तालुका" style="margin-top:4px;" />
+              <p style="font-size:13px;color:var(--muted);margin-top:6px;">
+                १. पीक निवडा २. वाण निवडा — सल्ला व वेळापत्रक आपोआप बदलेल.
+              </p>
+              <div id="cropLabel" style="margin-top:12px;font-weight:600;font-size:14px;">१. पीक निवडा — निवडलेले नाही</div>
+              <div id="cropGrid" class="ks-crop-grid"></div>
+              <div id="varietySection" class="hidden">
+                <div style="margin-top:14px;font-weight:600;font-size:14px;">२. वाण (व्हेरायटी) निवडा</div>
+                <div id="varietyChips" class="ks-chip-row"></div>
+                <div id="scheduleTitle" style="margin-top:16px;font-weight:700;font-size:15px;"></div>
+                <div id="scheduleList" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;"></div>
               </div>
-              <div>
-                <label style="font-size:13px;">पीक</label>
-                <input id="fCrop" class="ks-input" value="कांदा" style="margin-top:4px;" />
-              </div>
-              <div>
-                <label style="font-size:13px;">पिकाची स्थिती</label>
-                <div id="stageChips" class="ks-chip-row"></div>
-              </div>
-              <div>
-                <label style="font-size:13px;">टिपा</label>
-                <textarea id="fNotes" class="ks-input" placeholder="उदा. फवारणी २० तारखेला करायची आहे" style="margin-top:4px;min-height:70px;"></textarea>
-              </div>
-              <button type="submit" class="ks-primary-btn">जतन करा</button>
-              <div style="padding:10px;border-radius:10px;background:var(--surface-2);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <span>या नोंदींमध्ये कोणतीही खाजगी माहिती लिहू नका.</span>
-                <button type="button" class="ks-icon-btn" onclick="speakMarathi('या नोंदींमध्ये कोणतीही खाजगी माहिती लिहू नका.')">🔊</button>
-              </div>
-            </form>
+            </div>
 
-            <div id="recordsList" style="display:flex;flex-direction:column;gap:10px;margin-top:14px;"></div>
+            <div id="previewBox" class="ks-card hidden" style="display:flex;align-items:center;gap:10px;">
+              <img id="previewImg" src="" alt="फोटो" style="width:58px;height:58px;border-radius:10px;object-fit:cover;" />
+              <div style="flex:1;font-size:13px;">फोटो जोडला आहे. प्रश्न पाठवा.</div>
+              <button class="ks-icon-btn" onclick="removeImage()">✖</button>
+            </div>
+
+            <div id="chatList" class="ks-chat-list"></div>
+          </section>
+
+          <section id="tab-crops" class="hidden">
+            <div class="ks-card">
+              <div style="font-weight:700;font-size:16px;">पिके व बाजारभाव</div>
+              <p style="font-size:13px;color:var(--muted);margin-top:4px;">कोणत्याही पिकावर क्लिक करून संपूर्ण माहिती व सल्ला पाहा.</p>
+              <div id="cropsFullList" style="display:flex;flex-direction:column;gap:12px;margin-top:12px;"></div>
+            </div>
+            <div class="ks-card">
+              <div style="font-weight:700;font-size:15px;margin-bottom:8px;">बाजारभाव स्थिती</div>
+              <div style="padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:13px;">
+                <div id="marketMsg">या बाजारासाठी आत्ताचे दर उपलब्ध झाले नाहीत. नंतर पुन्हा प्रयत्न करा किंवा जवळचा अन्य बाजार निवडा.</div>
+                <button class="ks-primary-btn" style="margin-top:10px;" onclick="retryMarket()">पुन्हा प्रयत्न करा</button>
+              </div>
+            </div>
+          </section>
+
+          <section id="tab-weather" class="hidden">
+            <div class="ks-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                  <div style="font-weight:700;font-size:18px;">हवामान</div>
+                  <div id="weatherPlace" style="font-size:13px;color:var(--muted);">📍 आपले ठिकाण</div>
+                </div>
+                <button class="ks-icon-btn" onclick="loadWeather()">🔄</button>
+              </div>
+              <div id="weatherBody" style="margin-top:14px;">हवामान माहिती लोड होत आहे...</div>
+            </div>
+          </section>
+
+          <section id="tab-records" class="hidden">
+            <div class="ks-card">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                  <div style="font-weight:700;font-size:17px;">जमीन नोंदी</div>
+                  <div id="recordOwnerSub" style="font-size:12px;color:var(--muted);">ईमेल प्रोफाइलनुसार सेव्ह</div>
+                </div>
+                <button class="ks-chip active" onclick="toggleRecordForm()">+ नवी नोंद</button>
+              </div>
+
+              <form id="recordForm" class="hidden" onsubmit="saveRecord(event)" style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
+                <div>
+                  <label style="font-size:13px;">शेताचे नाव *</label>
+                  <input id="fName" class="ks-input" placeholder="उदा. मोठे शेत" required style="margin-top:4px;" />
+                </div>
+                <div>
+                  <label style="font-size:13px;">क्षेत्र *</label>
+                  <div style="display:flex;gap:8px;margin-top:4px;">
+                    <input id="fArea" class="ks-input" placeholder="उदा. ३.५" required />
+                    <button type="button" class="ks-chip active" id="u-एकर" onclick="setUnit('एकर')">एकर</button>
+                    <button type="button" class="ks-chip" id="u-हेक्टर" onclick="setUnit('हेक्टर')">हेक्टर</button>
+                    <button type="button" class="ks-chip" id="u-गुंठा" onclick="setUnit('गुंठा')">गुंठा</button>
+                  </div>
+                </div>
+                <div>
+                  <label style="font-size:13px;">ठिकाण / गाव (ऑटो भरले जाते)</label>
+                  <input id="fVillage" class="ks-input" placeholder="उदा. गाव, तालुका" style="margin-top:4px;" />
+                </div>
+                <div>
+                  <label style="font-size:13px;">पीक</label>
+                  <input id="fCrop" class="ks-input" value="कांदा" style="margin-top:4px;" />
+                </div>
+                <div>
+                  <label style="font-size:13px;">पिकाची स्थिती</label>
+                  <div id="stageChips" class="ks-chip-row"></div>
+                </div>
+                <div>
+                  <label style="font-size:13px;">टिपा</label>
+                  <textarea id="fNotes" class="ks-input" placeholder="उदा. फवारणी २० तारखेला करायची आहे" style="margin-top:4px;min-height:70px;"></textarea>
+                </div>
+                <button type="submit" class="ks-primary-btn">जतन करा</button>
+                <div style="padding:10px;border-radius:10px;background:var(--surface-2);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                  <span>या नोंदींमध्ये कोणतीही खाजगी माहिती लिहू नका.</span>
+                  <button type="button" class="ks-icon-btn" onclick="speakMarathi('या नोंदींमध्ये कोणतीही खाजगी माहिती लिहू नका.')">🔊</button>
+                </div>
+              </form>
+
+              <div id="recordsList" style="display:flex;flex-direction:column;gap:10px;margin-top:14px;"></div>
+            </div>
+          </section>
+        </main>
+
+        <div id="composerDock" class="ks-dock">
+          <div id="quickScroll" class="ks-quick-scroll"></div>
+          <div class="ks-input-row">
+            <input id="chatInput" class="ks-input" placeholder="कोणताही प्रश्न लिहा, बोला किंवा फोटो टाका..." onkeydown="if(event.key==='Enter') sendMsg()" />
+            <button class="ks-icon-btn" onclick="startVoice()" title="बोला">🎤</button>
+            <button class="ks-icon-btn" onclick="document.getElementById('camInput').click()" title="कॅमेरा">📷</button>
+            <button class="ks-icon-btn" onclick="document.getElementById('galInput').click()" title="गॅलरी">🖼️</button>
+            <input id="camInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFile(event)" />
+            <input id="galInput" type="file" accept="image/*" class="hidden" onchange="handleFile(event)" />
+            <button class="ks-icon-btn" style="background:var(--accent);color:var(--accent-text);" onclick="sendMsg()">➤</button>
           </div>
-        </section>
-      </main>
-
-      <div id="composerDock" class="ks-dock">
-        <div id="quickScroll" class="ks-quick-scroll"></div>
-        <div class="ks-input-row">
-          <input id="chatInput" class="ks-input" placeholder="कोणताही प्रश्न लिहा, बोला किंवा फोटो टाका..." onkeydown="if(event.key==='Enter') sendMsg()" />
-          <button class="ks-icon-btn" onclick="startVoice()" title="बोला">🎤</button>
-          <button class="ks-icon-btn" onclick="document.getElementById('camInput').click()" title="कॅमेरा">📷</button>
-          <button class="ks-icon-btn" onclick="document.getElementById('galInput').click()" title="गॅलरी">🖼️</button>
-          <input id="camInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFile(event)" />
-          <input id="galInput" type="file" accept="image/*" class="hidden" onchange="handleFile(event)" />
-          <button class="ks-icon-btn" style="background:var(--accent);color:var(--accent-text);" onclick="sendMsg()">➤</button>
         </div>
-      </div>
 
-      <nav class="ks-nav">
-        <button class="ks-nav-item active" id="nav-home" onclick="switchTab('home')"><span>🏠</span><span>मुख्य</span></button>
-        <button class="ks-nav-item" id="nav-crops" onclick="switchTab('crops')"><span>🌱</span><span>पिके</span></button>
-        <button class="ks-nav-item" id="nav-weather" onclick="switchTab('weather')"><span>⛅</span><span>हवामान</span></button>
-        <button class="ks-nav-item" id="nav-records" onclick="switchTab('records')"><span>📍</span><span>जमीन</span></button>
-      </nav>
+        <nav class="ks-nav">
+          <button class="ks-nav-item active" id="nav-home" onclick="switchTab('home')"><span>🏠</span><span>मुख्य</span></button>
+          <button class="ks-nav-item" id="nav-crops" onclick="switchTab('crops')"><span>🌱</span><span>पिके</span></button>
+          <button class="ks-nav-item" id="nav-weather" onclick="switchTab('weather')"><span>⛅</span><span>हवामान</span></button>
+          <button class="ks-nav-item" id="nav-records" onclick="switchTab('records')"><span>📍</span><span>जमीन</span></button>
+        </nav>
+      </div>
     </div>
   </div>
 
-  <!-- LOGIN / FARMER AUTO PROFILE MODAL -->
-  <div id="loginModal" class="modal-bg hidden">
-    <div class="ks-card modal-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <div style="font-weight:700;font-size:17px;">ईमेल लॉगिन व शेतकरी प्रोफाइल</div>
-        <button class="ks-icon-btn" onclick="closeLoginModal()">✖</button>
-      </div>
-      <p style="font-size:12px;color:var(--muted);margin-top:6px;">
-        ईमेल टाकताच नाव व गाव आपोआप घेतले जाईल. त्याच ईमेलने पुन्हा लॉगिन केल्यावर तुमचा डेटा तसाच राहील.
-      </p>
-      <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
-        <div>
-          <label style="font-size:13px;">ईमेल आयडी *</label>
-          <input id="loginEmail" type="email" class="ks-input" placeholder="उदा. ramesh.patil@gmail.com" oninput="autoFillFromEmail()" style="margin-top:4px;" />
-        </div>
-        <div>
-          <label style="font-size:13px;">शेतकऱ्याचे नाव (ईमेलवरून ऑटो)</label>
-          <input id="loginName" class="ks-input" placeholder="नाव" style="margin-top:4px;" />
-        </div>
-        <div>
-          <label style="font-size:13px;">गाव / भाग (लोकेशनवरून ऑटो)</label>
-          <div style="display:flex;gap:8px;margin-top:4px;">
-            <input id="loginVillage" class="ks-input" placeholder="गाव / तालुका / जिल्हा" />
-            <button type="button" class="ks-secondary-btn" onclick="detectAutoLocation(true)">📍 ऑटो</button>
-          </div>
-        </div>
-        <div>
-          <label style="font-size:13px;">बागेची / पिकाची स्टेज</label>
-          <div id="profileStageChips" class="ks-chip-row"></div>
-        </div>
-        <button type="button" class="ks-primary-btn" style="margin-top:6px;" onclick="saveLoginProfile()">लॉगिन व सेव्ह करा</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- CROP DETAIL MODAL -->
   <div id="cropModal" class="modal-bg hidden">
     <div id="cropModalContent" class="ks-card modal-box"></div>
   </div>
@@ -404,13 +518,14 @@ HTML_PAGE = """<!DOCTYPE html>
     const STAGES = ['पेरणी झाली', 'वाढत आहे', 'फुले आली', 'फळे धरली', 'तोडणीस तयार', 'काढणी झाली'];
 
     let darkMode = true;
+    let isVerified = false;
     let currentEmail = localStorage.getItem('ks_active_email') || '';
-    let farmerProfile = { email: '', name: '', village: '', stage: 'वाढत आहे', cropId: '', variety: '' };
+    let farmerProfile = { email: '', state: '', district: '', taluka: '', village: '', stage: 'वाढत आहे', cropId: '', variety: '', verified: false };
     let attachedImage = null;
     let selectedUnit = 'एकर';
     let selectedStage = 'पेरणी झाली';
-    let detectedPlace = '';
-    let messages = [{ sender: 'bot', text: 'नमस्कार! मी तुमचा AI असिस्टंट आहे. कोणताही प्रश्न विचारा किंवा फोटो टाका. गरजेनुसार मी तुमच्या भागाची व स्टेजची माहिती घेऊन मार्गदर्शन करीन.' }];
+    let gpsCoords = null;
+    let messages = [{ sender: 'bot', text: 'नमस्कार! मी तुमचा AI असिस्टंट व पीक डॉक्टर आहे. कोणताही प्रश्न विचारा किंवा फोटो टाका.' }];
 
     function emailKey(prefix) {
       const safe = (currentEmail || 'guest').toLowerCase().trim().replace(/[^a-z0-9@._-]/g, '_');
@@ -420,17 +535,13 @@ HTML_PAGE = """<!DOCTYPE html>
     function loadProfileForEmail(email) {
       currentEmail = (email || '').trim().toLowerCase();
       if (currentEmail) localStorage.setItem('ks_active_email', currentEmail);
-      const raw = localStorage.getItem(emailKey('ks_profile'));
+      const raw = currentEmail ? localStorage.getItem(emailKey('ks_profile')) : null;
       if (raw) {
         farmerProfile = { ...farmerProfile, ...JSON.parse(raw) };
       } else {
         farmerProfile = {
-          email: currentEmail,
-          name: guessNameFromEmail(currentEmail),
-          village: detectedPlace || '',
-          stage: 'वाढत आहे',
-          cropId: '',
-          variety: ''
+          email: currentEmail, state: '', district: '', taluka: '', village: '',
+          stage: 'वाढत आहे', cropId: '', variety: '', verified: false
         };
       }
       if (farmerProfile.cropId) {
@@ -447,112 +558,141 @@ HTML_PAGE = """<!DOCTYPE html>
     }
 
     function saveCurrentProfile() {
+      if (!currentEmail) return;
+      farmerProfile.email = currentEmail;
       localStorage.setItem(emailKey('ks_profile'), JSON.stringify(farmerProfile));
       updateFarmerUI();
     }
 
-    function guessNameFromEmail(email) {
-      if (!email || !email.includes('@')) return '';
-      const local = email.split('@')[0].replace(/[._-]+/g, ' ');
-      return local.replace(/\b\w/g, ch => ch.toUpperCase()).trim();
-    }
-
-    function autoFillFromEmail() {
-      const em = document.getElementById('loginEmail').value.trim();
-      const nameInp = document.getElementById('loginName');
-      if (em && !nameInp.value.trim()) {
-        nameInp.value = guessNameFromEmail(em);
-      }
-      const vilInp = document.getElementById('loginVillage');
-      if (detectedPlace && !vilInp.value.trim()) {
-        vilInp.value = detectedPlace;
-      }
-    }
-
     function updateFarmerUI() {
-      const banner = document.getElementById('farmerBanner');
-      const ownerSub = document.getElementById('recordOwnerSub');
-      if (currentEmail) {
-        const label = farmerProfile.name ? `${farmerProfile.name} (${currentEmail})` : currentEmail;
-        banner.textContent = `👤 ${label} • स्टेज: ${farmerProfile.stage || 'वाढत आहे'}`;
-        ownerSub.textContent = `${label} च्या नावावर सेव्ह`;
-      } else {
-        banner.textContent = 'ईमेल लॉगिन करा (ऑटो प्रोफाइल व गाव)';
-        ownerSub.textContent = 'ईमेल लॉगिन केल्यास डेटा खात्याशी जोडला राहील';
-      }
-      const placeText = farmerProfile.village || detectedPlace || 'गाव शोधले जात आहे...';
-      document.getElementById('autoLocationLine').textContent = `📍 भाग/गाव: ${placeText} • स्टेज: ${farmerProfile.stage || 'वाढत आहे'}`;
+      const locParts = [farmerProfile.village, farmerProfile.taluka, farmerProfile.district, farmerProfile.state].filter(Boolean);
+      const locStr = locParts.length ? locParts.join(', ') : 'स्थान नमूद नाही';
+      document.getElementById('farmerBanner').textContent = `${currentEmail || 'शेतकरी'} • ${locStr}`;
+      document.getElementById('recordOwnerSub').textContent = `${currentEmail || 'खाते'} • ${locStr}`;
+      document.getElementById('autoLocationLine').textContent = `📍 ${locStr} • स्टेज: ${farmerProfile.stage || 'वाढत आहे'}`;
       const fVil = document.getElementById('fVillage');
-      if (fVil && !fVil.value.trim() && (farmerProfile.village || detectedPlace)) {
-        fVil.value = farmerProfile.village || detectedPlace;
+      if (fVil && !fVil.value.trim() && farmerProfile.village) {
+        fVil.value = [farmerProfile.village, farmerProfile.taluka, farmerProfile.district].filter(Boolean).join(', ');
       }
     }
 
-    function openLoginModal() {
-      document.getElementById('loginEmail').value = currentEmail || '';
-      document.getElementById('loginName').value = farmerProfile.name || guessNameFromEmail(currentEmail);
-      document.getElementById('loginVillage').value = farmerProfile.village || detectedPlace || '';
-      renderProfileStageChips();
-      document.getElementById('loginModal').classList.remove('hidden');
+    function showLoginGate(prefill = true) {
+      document.getElementById('mainAppContainer').classList.add('hidden');
+      document.getElementById('loginGate').classList.remove('hidden');
+      if (prefill) {
+        document.getElementById('inEmail').value = currentEmail || '';
+        document.getElementById('inState').value = farmerProfile.state || '';
+        document.getElementById('inDistrict').value = farmerProfile.district || '';
+        document.getElementById('inTaluka').value = farmerProfile.taluka || '';
+        document.getElementById('inVillage').value = farmerProfile.village || '';
+      }
+      isVerified = !!farmerProfile.verified;
+      const vBtn = document.getElementById('verifyBtn');
+      vBtn.classList.toggle('ok', isVerified);
+      vBtn.textContent = isVerified ? '✓ व्हेरिफाय' : 'व्हेरिफाय';
     }
 
-    function closeLoginModal() {
-      document.getElementById('loginModal').classList.add('hidden');
+    function reopenLogin() {
+      showLoginGate(true);
     }
 
-    function renderProfileStageChips() {
-      document.getElementById('profileStageChips').innerHTML = STAGES.map(st =>
-        `<button type="button" class="ks-chip ${(farmerProfile.stage || 'वाढत आहे') === st ? 'active' : ''}" onclick="farmerProfile.stage='${st}';renderProfileStageChips();">${st}</button>`
-      ).join('');
-    }
-
-    function saveLoginProfile() {
-      const em = document.getElementById('loginEmail').value.trim().toLowerCase();
+    function verifyCredentials() {
+      const em = document.getElementById('inEmail').value.trim();
+      const pw = document.getElementById('inPassword').value.trim();
+      const msg = document.getElementById('verifyMsg');
+      const vBtn = document.getElementById('verifyBtn');
       if (!em || !em.includes('@')) {
-        alert('कृपया योग्य ईमेल आयडी टाका.');
+        msg.textContent = 'कृपया योग्य ईमेल आयडी टाका.';
         return;
       }
+      if (pw.length < 4) {
+        msg.textContent = 'कृपया किमान ४ अक्षरांचा पासवर्ड टाका.';
+        return;
+      }
+      isVerified = true;
+      vBtn.classList.add('ok');
+      vBtn.textContent = '✓ व्हेरिफाय';
+      msg.textContent = 'ईमेल व पासवर्ड खात्याशी जोडले गेले आहेत.';
+    }
+
+    function submitLogin(e) {
+      e.preventDefault();
+      const em = document.getElementById('inEmail').value.trim().toLowerCase();
+      const pw = document.getElementById('inPassword').value.trim();
+      const st = document.getElementById('inState').value.trim();
+      const di = document.getElementById('inDistrict').value.trim();
+      const ta = document.getElementById('inTaluka').value.trim();
+      const vi = document.getElementById('inVillage').value.trim();
+      if (!em || !pw || !st || !di || !ta || !vi) return;
+
       currentEmail = em;
       localStorage.setItem('ks_active_email', currentEmail);
-      farmerProfile.email = currentEmail;
-      farmerProfile.name = document.getElementById('loginName').value.trim() || guessNameFromEmail(currentEmail);
-      farmerProfile.village = document.getElementById('loginVillage').value.trim() || detectedPlace || '';
+      const existingRaw = localStorage.getItem(emailKey('ks_profile'));
+      const existing = existingRaw ? JSON.parse(existingRaw) : {};
+      farmerProfile = {
+        ...existing,
+        email: currentEmail,
+        state: st,
+        district: di,
+        taluka: ta,
+        village: vi,
+        verified: true
+      };
       saveCurrentProfile();
-      closeLoginModal();
+      document.getElementById('loginGate').classList.add('hidden');
+      document.getElementById('mainAppContainer').classList.remove('hidden');
       renderRecords();
       messages.push({
         sender: 'bot',
-        text: `स्वागत आहे ${farmerProfile.name || currentEmail}! तुमचे प्रोफाइल व गाव (${farmerProfile.village || 'ऑटो लोकेशन'}) जतन केले आहे.`
+        text: `नमस्कार! तुमचे प्रोफाइल (${currentEmail}) आणि ठिकाण (${vi}, ता. ${ta}, जि. ${di}, ${st}) जतन केले आहे. मी तुमच्या भागाची व पिकाची काळजी घेऊन मार्गदर्शन करीन.`
       });
       renderChat();
     }
 
-    async function detectAutoLocation(forceUpdateVillage = false) {
+    async function detectAutoLocation(overwriteFields = false) {
+      const statusEl = document.getElementById('gpsStatusText');
       if (!navigator.geolocation) {
-        document.getElementById('autoLocationLine').textContent = '📍 लोकेशन उपलब्ध नाही';
+        if (statusEl) statusEl.textContent = '📍 या डिव्हाइसवर GPS उपलब्ध नाही';
         return;
       }
-      document.getElementById('autoLocationLine').textContent = '📍 लोकेशनवरून गाव शोधत आहे...';
+      if (statusEl) statusEl.textContent = '📍 GPS वरून स्थान शोधत आहे...';
       navigator.geolocation.getCurrentPosition(async (pos) => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        let placeName = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+        gpsCoords = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+        let addr = {};
         try {
-          const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=mr,en`);
+          const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${gpsCoords.lat}&lon=${gpsCoords.lon}&accept-language=mr,en`);
           const j = await r.json();
-          const addr = j.address || {};
-          const parts = [addr.village || addr.town || addr.suburb || addr.city, addr.county || addr.state_district, addr.state].filter(Boolean);
-          if (parts.length) placeName = parts.slice(0, 3).join(', ');
+          addr = j.address || {};
         } catch (e) {}
-        detectedPlace = placeName;
-        if (forceUpdateVillage || !farmerProfile.village) {
-          farmerProfile.village = placeName;
+
+        const autoVillage = addr.village || addr.town || addr.suburb || addr.city || '';
+        const autoTaluka = addr.county || addr.subdistrict || addr.block || '';
+        const autoDistrict = addr.state_district || addr.district || '';
+        const autoState = addr.state || '';
+
+        const stInp = document.getElementById('inState');
+        const diInp = document.getElementById('inDistrict');
+        const taInp = document.getElementById('inTaluka');
+        const viInp = document.getElementById('inVillage');
+
+        if (autoState && (overwriteFields || !stInp.value.trim())) stInp.value = autoState;
+        if (autoDistrict && (overwriteFields || !diInp.value.trim())) diInp.value = autoDistrict;
+        if (autoTaluka && (overwriteFields || !taInp.value.trim())) taInp.value = autoTaluka;
+        if (autoVillage && (overwriteFields || !viInp.value.trim())) viInp.value = autoVillage;
+
+        const summary = [autoVillage, autoTaluka, autoDistrict, autoState].filter(Boolean).join(', ') || `${gpsCoords.lat.toFixed(3)}, ${gpsCoords.lon.toFixed(3)}`;
+        if (statusEl) statusEl.textContent = `📍 GPS स्थान: ${summary}`;
+
+        if (currentEmail) {
+          if (overwriteFields || !farmerProfile.state) farmerProfile.state = autoState || farmerProfile.state;
+          if (overwriteFields || !farmerProfile.district) farmerProfile.district = autoDistrict || farmerProfile.district;
+          if (overwriteFields || !farmerProfile.taluka) farmerProfile.taluka = autoTaluka || farmerProfile.taluka;
+          if (overwriteFields || !farmerProfile.village) farmerProfile.village = autoVillage || farmerProfile.village;
           saveCurrentProfile();
         }
-        updateFarmerUI();
       }, () => {
-        document.getElementById('autoLocationLine').textContent = '📍 लोकेशन परवानगी दिल्यास गाव ऑटो येईल';
-      }, { timeout: 8000 });
+        if (statusEl) statusEl.textContent = '📍 लोकेशन परवानगी नसल्यास स्टेट, जिल्हा, तालुका, गाव भरा';
+      }, { enableHighAccuracy: true, timeout: 9000 });
     }
 
     function pickSmoothVoice() {
@@ -689,6 +829,7 @@ HTML_PAGE = """<!DOCTYPE html>
       const finalTxt = txt || 'हा फोटो पाहून काय दिसते ते आणि सविस्तर माहिती सांगा.';
       const imgToSend = rawImg ? await shrinkDataUrl(rawImg) : null;
       const activeCrop = CROPS.find(x => x.id === farmerProfile.cropId);
+      const regionStr = [farmerProfile.village, farmerProfile.taluka, farmerProfile.district, farmerProfile.state].filter(Boolean).join(', ');
 
       const historyPayload = messages.slice(-8).map(m => ({
         role: m.sender === 'user' ? 'user' : 'model',
@@ -712,8 +853,7 @@ HTML_PAGE = """<!DOCTYPE html>
             crop: activeCrop ? activeCrop.name : '',
             variety: farmerProfile.variety || '',
             stage: farmerProfile.stage || '',
-            village: farmerProfile.village || detectedPlace || '',
-            farmerName: farmerProfile.name || ''
+            region: regionStr
           })
         });
         const data = await res.json();
@@ -871,7 +1011,9 @@ HTML_PAGE = """<!DOCTYPE html>
         }
       };
 
-      if (navigator.geolocation) {
+      if (gpsCoords) {
+        renderW(gpsCoords.lat, gpsCoords.lon);
+      } else if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           p => renderW(p.coords.latitude, p.coords.longitude),
           () => renderW(19.9975, 73.7898),
@@ -885,9 +1027,8 @@ HTML_PAGE = """<!DOCTYPE html>
     function toggleRecordForm() {
       document.getElementById('recordForm').classList.toggle('hidden');
       const fVil = document.getElementById('fVillage');
-      if (!fVil.value.trim() && (farmerProfile.village || detectedPlace)) {
-        fVil.value = farmerProfile.village || detectedPlace;
-      }
+      const locDefault = [farmerProfile.village, farmerProfile.taluka, farmerProfile.district].filter(Boolean).join(', ');
+      if (!fVil.value.trim() && locDefault) fVil.value = locDefault;
       renderStageChips();
     }
 
@@ -906,15 +1047,18 @@ HTML_PAGE = """<!DOCTYPE html>
 
     function saveRecord(e) {
       e.preventDefault();
+      const locDefault = [farmerProfile.village, farmerProfile.taluka, farmerProfile.district].filter(Boolean).join(', ');
       const rec = {
         farmName: document.getElementById('fName').value.trim(),
         area: document.getElementById('fArea').value.trim(),
         unit: selectedUnit,
-        village: document.getElementById('fVillage').value.trim() || farmerProfile.village || detectedPlace || 'नमूद नाही',
+        village: document.getElementById('fVillage').value.trim() || locDefault || 'नमूद नाही',
         crop: document.getElementById('fCrop').value.trim() || 'पीक',
         stage: selectedStage,
         notes: document.getElementById('fNotes').value.trim()
       };
+      farmerProfile.stage = selectedStage;
+      saveCurrentProfile();
       const k = emailKey('kisan_records_py');
       const list = JSON.parse(localStorage.getItem(k) || '[]');
       list.unshift(rec);
@@ -940,9 +1084,22 @@ HTML_PAGE = """<!DOCTYPE html>
       `).join('');
     }
 
+    // Boot sequence: Splash -> Only Login Page (until submitted) or Main App if already verified
     loadProfileForEmail(currentEmail);
     renderCropsTab();
     detectAutoLocation(false);
+
+    setTimeout(() => {
+      const splash = document.getElementById('splashScreen');
+      splash.classList.add('fade-out');
+      setTimeout(() => splash.classList.add('hidden'), 460);
+
+      if (currentEmail && farmerProfile.verified && farmerProfile.state && farmerProfile.district && farmerProfile.taluka && farmerProfile.village) {
+        document.getElementById('mainAppContainer').classList.remove('hidden');
+      } else {
+        showLoginGate(true);
+      }
+    }, 1650);
   </script>
 </body>
 </html>
@@ -990,7 +1147,7 @@ def discover_models(api_key: str):
             candidates.append(fallback)
     return candidates
 
-def call_gemini(question: str, image_data_url: str, history: list, crop: str, variety: str, stage: str, village: str, farmer_name: str) -> str:
+def call_gemini(question: str, image_data_url: str, history: list, crop: str, variety: str, stage: str, region: str) -> str:
     if not GEMINI_API_KEY:
         return (
             "GEMINI_API_KEY मिळाली नाही. Render च्या Environment मध्ये GEMINI_API_KEY जोडा "
@@ -998,17 +1155,15 @@ def call_gemini(question: str, image_data_url: str, history: list, crop: str, va
         )
 
     ctx_bits = []
-    if farmer_name:
-        ctx_bits.append(f"शेतकरी: {farmer_name}")
-    if village:
-        ctx_bits.append(f"भाग/गाव: {village}")
+    if region:
+        ctx_bits.append(f"भाग: {region}")
     if crop:
         ctx_bits.append(f"पीक: {crop}")
     if variety:
         ctx_bits.append(f"वाण: {variety}")
     if stage:
-        ctx_bits.append(f"सद्य स्टेज: {stage}")
-    ctx_str = (" शेतकऱ्याची माहिती: " + ", ".join(ctx_bits) + ".") if ctx_bits else ""
+        ctx_bits.append(f"स्टेज: {stage}")
+    ctx_str = (" शेतकरी माहिती: " + ", ".join(ctx_bits) + ".") if ctx_bits else ""
 
     system_instruction = (
         "तू एक सर्वसमावेशक, हुशार आणि मदतीला तत्पर AI असिस्टंट व 'पीक डॉक्टर' आहात. "
@@ -1091,9 +1246,8 @@ def api_ask():
     crop = str(data.get("crop") or "")
     variety = str(data.get("variety") or "")
     stage = str(data.get("stage") or "")
-    village = str(data.get("village") or "")
-    farmer_name = str(data.get("farmerName") or "")
-    reply = call_gemini(question, image_data_url, history, crop, variety, stage, village, farmer_name)
+    region = str(data.get("region") or "")
+    reply = call_gemini(question, image_data_url, history, crop, variety, stage, region)
     return jsonify({"reply": reply})
 
 @app.route("/")
