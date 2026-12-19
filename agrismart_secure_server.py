@@ -54,14 +54,14 @@ HTML_PAGE = """<!DOCTYPE html>
       background: radial-gradient(circle at 50% 35%, #164e32 0%, #07130d 72%);
       color: #eefaf3; display: flex; flex-direction: column;
       align-items: center; justify-content: center; padding: 24px; text-align: center;
-      transition: opacity 0.45s ease, transform 0.45s ease;
+      transition: opacity 0.4s ease, transform 0.4s ease;
     }
-    #splashScreen.fade-out { opacity: 0; transform: scale(1.04); pointer-events: none; }
+    #splashScreen.fade-out { opacity: 0; transform: scale(1.03); pointer-events: none; }
     .splash-ring {
       width: 122px; height: 122px; border-radius: 34px;
       background: linear-gradient(145deg, #22c55e, #0f766e);
       padding: 3px; box-shadow: 0 18px 42px rgba(34, 197, 94, 0.35);
-      animation: splashPop 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: splashPop 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .splash-inner {
       width: 100%; height: 100%; border-radius: 31px;
@@ -79,11 +79,11 @@ HTML_PAGE = """<!DOCTYPE html>
     .splash-bar > div {
       height: 100%; width: 0%; border-radius: 999px;
       background: linear-gradient(90deg, #4ade80, #22c55e);
-      animation: loadBar 1.6s ease-in-out forwards;
+      animation: loadBar 1.3s ease-in-out forwards;
     }
     @keyframes loadBar {
       0% { width: 0%; }
-      60% { width: 76%; }
+      65% { width: 80%; }
       100% { width: 100%; }
     }
 
@@ -1454,22 +1454,36 @@ HTML_PAGE = """<!DOCTYPE html>
       `).join('');
     }
 
-    loadProfileForEmail(currentEmail);
-    renderCropsTab();
-    detectAutoLocation();
-
-    setTimeout(() => {
-      const splash = document.getElementById('splashScreen');
-      splash.classList.add('fade-out');
-      setTimeout(() => splash.classList.add('hidden'), 460);
-
-      const completeProfile = currentEmail && farmerProfile.pwHash && farmerProfile.state && farmerProfile.district && farmerProfile.taluka && farmerProfile.village;
-      if (completeProfile) {
-        document.getElementById('mainAppContainer').classList.remove('hidden');
-      } else {
+    function finishSplashAndOpen() {
+      try {
+        const splash = document.getElementById('splashScreen');
+        if (splash) {
+          splash.classList.add('fade-out');
+          setTimeout(() => splash.classList.add('hidden'), 420);
+        }
+        const completeProfile = Boolean(
+          currentEmail &&
+          farmerProfile.pwHash &&
+          farmerProfile.state &&
+          farmerProfile.district &&
+          farmerProfile.taluka &&
+          farmerProfile.village
+        );
+        if (completeProfile) {
+          document.getElementById('mainAppContainer').classList.remove('hidden');
+        } else {
+          showLoginGate();
+        }
+      } catch (e) {
         showLoginGate();
       }
-    }, 1500);
+    }
+
+    setTimeout(finishSplashAndOpen, 1300);
+
+    try { loadProfileForEmail(currentEmail); } catch (e) {}
+    try { renderCropsTab(); } catch (e) {}
+    try { detectAutoLocation(); } catch (e) {}
   </script>
 </body>
 </html>
