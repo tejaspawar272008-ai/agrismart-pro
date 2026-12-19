@@ -995,7 +995,7 @@ HTML_PAGE = """<!DOCTYPE html>
       return new Promise((resolve) => {
         const img = new Image();
         img.onload = () => {
-          const maxW = 1024;
+          const maxW = 768;
           const scale = img.width > maxW ? maxW / img.width : 1;
           const w = Math.max(1, Math.round(img.width * scale));
           const h = Math.max(1, Math.round(img.height * scale));
@@ -1005,7 +1005,7 @@ HTML_PAGE = """<!DOCTYPE html>
           const ctx = canvas.getContext('2d');
           if (!ctx) return resolve(dataUrl);
           ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', 0.82));
+          resolve(canvas.toDataURL('image/jpeg', 0.72));
         };
         img.onerror = () => resolve(dataUrl);
         img.src = dataUrl;
@@ -1023,9 +1023,9 @@ HTML_PAGE = """<!DOCTYPE html>
       const activeCrop = CROPS.find(x => x.id === farmerProfile.cropId);
       const regionStr = [farmerProfile.village, farmerProfile.taluka, farmerProfile.district, farmerProfile.state].filter(Boolean).join(', ');
 
-      const historyPayload = messages.slice(-8).map(m => ({
+      const historyPayload = messages.slice(-6).map(m => ({
         role: m.sender === 'user' ? 'user' : 'model',
-        text: m.text
+        text: String(m.text || '').slice(0, 600)
       }));
 
       messages.push({ sender: 'user', text: finalTxt, image: rawImg });
@@ -1035,7 +1035,7 @@ HTML_PAGE = """<!DOCTYPE html>
       renderChat();
 
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 45000);
+      const timer = setTimeout(() => controller.abort(), 50000);
 
       try {
         const res = await fetch('/api/ask', {
@@ -1338,7 +1338,7 @@ def discover_models(api_key: str):
     try:
         url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
         req = urllib.request.Request(url, method="GET")
-        with urllib.request.urlopen(req, timeout=15) as resp:
+        with urllib.request.urlopen(req, timeout=12) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             for m in data.get("models") or []:
                 methods = m.get("supportedGenerationMethods") or []
@@ -1354,94 +1354,97 @@ def discover_models(api_key: str):
     return candidates
 
 def call_gemini(question: str, image_data_url: str, history: list, crop: str, variety: str, stage: str, region: str) -> str:
-    if not GEMINI_API_KEY:
-        return (
-            "GEMINI_API_KEY मिळाली नाही. Render च्या Environment मध्ये GEMINI_API_KEY जोडा "
-            "आणि सर्व्हर रीस्टार्ट करा."
+    try:
+        if not GEMINI_API_KEY:
+            return (
+                "GEMINI_API_KEY मिळाली नाही. Render च्या Environment मध्ये GEMINI_API_KEY जोडा "
+                "आणि सर्व्हर रीस्टार्ट करा."
+            )
+
+        ctx_bits = []
+        if region:
+            ctx_bits.append(f"भाग: {region}")
+        if crop:
+            ctx_bits.append(f"पीक: {crop}")
+        if variety:
+            ctx_bits.append(f"वाण: {variety}")
+        if stage:
+            ctx_bits.append(f"स्टेज: {stage}")
+        ctx_str = (" शेतकरी माहिती: " + ", ".join(ctx_bits) + ".") if ctx_bits else ""
+
+        system_instruction = (
+            "तू एक सर्वसमावेशक, हुशार आणि मदतीला तत्पर AI असिस्टंट व 'पीक डॉक्टर' आहात. "
+            "कोणताही प्रश्न किंवा कोणताही फोटो आल्यास स्पष्ट, अचूक आणि सोप्या मराठीत थेट उत्तर द्या. "
+            "शेतकऱ्याच्या भागाचा आणि पिकाच्या स्टेजचा संदर्भ घेऊन उपयोगी मार्गदर्शन करा; आणि आवश्यक "
+            "वाटल्यास शेवटी एक-दोन सोपे प्रश्न विचारून अधिक अचूक मदत करा."
+            + ctx_str
         )
 
-    ctx_bits = []
-    if region:
-        ctx_bits.append(f"भाग: {region}")
-    if crop:
-        ctx_bits.append(f"पीक: {crop}")
-    if variety:
-        ctx_bits.append(f"वाण: {variety}")
-    if stage:
-        ctx_bits.append(f"स्टेज: {stage}")
-    ctx_str = (" शेतकरी माहिती: " + ", ".join(ctx_bits) + ".") if ctx_bits else ""
+        contents = []
+        if isinstance(history, list):
+            for item in history[-4:]:
+                if not isinstance(item, dict):
+                    continue
+                role = "model" if item.get("role") == "model" else "user"
+                msg_text = str(item.get("text") or "").strip()[:400]
+                if msg_text and msg_text != "तपासत आहे...":
+                    contents.append({"role": role, "parts": [{"text": msg_text}]})
 
-    system_instruction = (
-        "तू एक सर्वसमावेशक, हुशार आणि मदतीला तत्पर AI असिस्टंट व 'पीक डॉक्टर' आहात. "
-        "कोणताही प्रश्न किंवा कोणताही फोटो आल्यास स्पष्ट, अचूक आणि सोप्या मराठीत थेट उत्तर द्या. "
-        "शेतकऱ्याच्या भागाचा आणि पिकाच्या स्टेजचा संदर्भ घेऊन उपयोगी मार्गदर्शन करा; आणि आवश्यक "
-        "वाटल्यास शेवटी एक-दोन सोपे प्रश्न विचारून अधिक अचूक मदत करा (उदा. बागेची स्टेज किंवा भाग कोणता आहे?)."
-        + ctx_str
-    )
+        user_parts = [{"text": (question or "हा फोटो पाहून काय दिसते ते आणि सविस्तर माहिती सांगा.")[:1200]}]
+        mime_type, b64_data = parse_data_url(image_data_url)
+        if mime_type and b64_data and len(b64_data) < 3_500_000:
+            user_parts.append({
+                "inline_data": {
+                    "mime_type": mime_type,
+                    "data": b64_data,
+                }
+            })
 
-    contents = []
-    if isinstance(history, list):
-        for item in history[-6:]:
-            if not isinstance(item, dict):
-                continue
-            role = "model" if item.get("role") == "model" else "user"
-            msg_text = str(item.get("text") or "").strip()
-            if msg_text and msg_text != "तपासत आहे...":
-                contents.append({"role": role, "parts": [{"text": msg_text}]})
+        contents.append({"role": "user", "parts": user_parts})
 
-    user_parts = [{"text": question or "हा फोटो पाहून काय दिसते ते आणि सविस्तर माहिती सांगा."}]
-    mime_type, b64_data = parse_data_url(image_data_url)
-    if mime_type and b64_data:
-        user_parts.append({
-            "inline_data": {
-                "mime_type": mime_type,
-                "data": b64_data,
-            }
-        })
+        payload = json.dumps({
+            "system_instruction": {"parts": [{"text": system_instruction}]},
+            "contents": contents,
+        }).encode("utf-8")
 
-    contents.append({"role": "user", "parts": user_parts})
-
-    payload = json.dumps({
-        "systemInstruction": {"parts": [{"text": system_instruction}]},
-        "contents": contents,
-    }).encode("utf-8")
-
-    last_error = "संपर्क होऊ शकला नाही."
-    for model_name in discover_models(GEMINI_API_KEY):
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{model_name}:generateContent?key={GEMINI_API_KEY}"
-        )
-        req = urllib.request.Request(
-            url,
-            data=payload,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=30) as resp:
-                body = json.loads(resp.read().decode("utf-8"))
-                candidates = body.get("candidates") or []
-                if candidates:
-                    c_parts = (candidates[0].get("content") or {}).get("parts") or []
-                    texts = [p.get("text", "") for p in c_parts if p.get("text")]
-                    if texts:
-                        return "\n".join(texts).strip()
-        except urllib.error.HTTPError as err:
-            err_msg = ""
+        last_error = "संपर्क होऊ शकला नाही."
+        for model_name in discover_models(GEMINI_API_KEY):
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model_name}:generateContent?key={GEMINI_API_KEY}"
+            )
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
             try:
-                err_msg = err.read().decode("utf-8", errors="ignore")
-            except Exception:
+                with urllib.request.urlopen(req, timeout=25) as resp:
+                    body = json.loads(resp.read().decode("utf-8"))
+                    candidates = body.get("candidates") or []
+                    if candidates:
+                        c_parts = (candidates[0].get("content") or {}).get("parts") or []
+                        texts = [p.get("text", "") for p in c_parts if p.get("text")]
+                        if texts:
+                            return "\n".join(texts).strip()
+            except urllib.error.HTTPError as err:
                 err_msg = ""
-            last_error = f"HTTP {err.code} ({model_name}): {err_msg[:180]}"
-            if err.code in (400, 401, 403, 429):
-                return f"Gemini API अडचण — {last_error}"
-            continue
-        except Exception as exc:
-            last_error = f"नेटवर्क/सर्व्हर त्रुटी ({model_name}): {str(exc)[:140]}"
-            continue
+                try:
+                    err_msg = err.read().decode("utf-8", errors="ignore")
+                except Exception:
+                    err_msg = ""
+                last_error = f"HTTP {err.code} ({model_name}): {err_msg[:160]}"
+                if err.code in (400, 401, 403, 429):
+                    return f"Gemini API अडचण — {last_error}"
+                continue
+            except Exception as exc:
+                last_error = f"नेटवर्क/सर्व्हर त्रुटी ({model_name}): {str(exc)[:130]}"
+                continue
 
-    return f"Gemini प्रतिसाद मिळाला नाही — {last_error}"
+        return f"Gemini प्रतिसाद मिळाला नाही — {last_error}"
+    except Exception as exc:
+        return f"सर्व्हरवर प्रक्रिया करताना त्रुटी आली: {str(exc)[:150]}"
 
 @app.route("/api/ask", methods=["POST"])
 def api_ask():
@@ -1457,7 +1460,7 @@ def api_ask():
         reply = call_gemini(question, image_data_url, history, crop, variety, stage, region)
         return jsonify({"reply": reply})
     except Exception as exc:
-        return jsonify({"reply": f"सर्व्हरवर अंतर्गत त्रुटी आली: {str(exc)[:180]}"})
+        return jsonify({"reply": f"सर्व्हरवर अंतर्गत त्रुटी आली: {str(exc)[:150]}"})
 
 @app.route("/")
 def index():
