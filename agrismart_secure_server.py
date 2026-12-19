@@ -106,7 +106,13 @@ HTML_PAGE = """<!DOCTYPE html>
     }
     .field-group { margin-top: 11px; }
     .field-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
-    .verify-row { display: flex; gap: 8px; align-items: center; }
+    .verify-row { display: flex; gap: 6px; align-items: center; }
+    .eye-btn {
+      width: 40px; height: 40px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); display: inline-flex; align-items: center;
+      justify-content: center; cursor: pointer; font-size: 16px; flex-shrink: 0;
+    }
     .verify-btn {
       padding: 10px 12px; border-radius: 12px; border: 1px solid var(--accent);
       background: var(--surface-2); color: var(--text); font-size: 12px;
@@ -115,6 +121,10 @@ HTML_PAGE = """<!DOCTYPE html>
     .verify-btn.ok { background: var(--accent); color: var(--accent-text); }
     .err-text { font-size: 12px; color: var(--danger); margin-top: 6px; font-weight: 600; }
     .ok-text { font-size: 12px; color: var(--accent); margin-top: 4px; font-weight: 600; }
+    .link-btn {
+      background: none; border: none; color: var(--muted); font-size: 11px;
+      text-decoration: underline; cursor: pointer; margin-top: 4px;
+    }
 
     /* MAIN APP */
     #mainAppContainer {
@@ -262,9 +272,13 @@ HTML_PAGE = """<!DOCTYPE html>
               <label class="field-label">पासवर्ड *</label>
               <div class="verify-row">
                 <input id="inPassword" type="password" class="ks-input" oninput="onCredentialInput()" required />
+                <button type="button" id="eyeBtn" class="eye-btn" onclick="togglePasswordVisibility()" title="पासवर्ड पहा/लपवा">👁️</button>
                 <button type="button" id="verifyBtn" class="verify-btn" onclick="verifyCredentials()">व्हेरिफाय</button>
               </div>
-              <div id="verifyMsg" class="hidden"></div>
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                <div id="verifyMsg" class="hidden"></div>
+                <button type="button" class="link-btn" onclick="resetPasswordForEmail()">नवीन पासवर्ड सेट करा</button>
+              </div>
             </div>
 
             <div class="field-group">
@@ -304,7 +318,7 @@ HTML_PAGE = """<!DOCTYPE html>
             <div id="farmerBanner" onclick="reopenLogin()" style="font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
           </div>
           <div style="display:flex;gap:6px;">
-            <button class="ks-icon-btn" onclick="reopenLogin()" title="प्रोफाइल / लॉगिन बदला">👤</button>
+            <button class="ks-icon-btn" onclick="reopenLogin()" title="लॉगिन पेज">👤</button>
             <button class="ks-icon-btn" onclick="clearChat()" title="संवाद साफ करा">🗑️</button>
             <button class="ks-icon-btn" id="themeBtn" onclick="toggleTheme()" title="थीम बदला">☀️</button>
           </div>
@@ -574,6 +588,33 @@ HTML_PAGE = """<!DOCTYPE html>
       return `${prefix}_${safe}`;
     }
 
+    function togglePasswordVisibility() {
+      const inp = document.getElementById('inPassword');
+      const btn = document.getElementById('eyeBtn');
+      const isPass = inp.type === 'password';
+      inp.type = isPass ? 'text' : 'password';
+      btn.textContent = isPass ? '🙈' : '👁️';
+    }
+
+    function resetPasswordForEmail() {
+      const em = document.getElementById('inEmail').value.trim().toLowerCase();
+      const pw = document.getElementById('inPassword').value;
+      if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
+        setVerifyStatus(false, 'आधी वैध ईमेल आयडी टाका.');
+        return;
+      }
+      if (!pw || pw.length < 6) {
+        setVerifyStatus(false, 'नवीन पासवर्ड (किमान ६ अक्षरे) टाका.');
+        return;
+      }
+      const existingRaw = localStorage.getItem(profileStorageKeyForEmail(em));
+      const existing = existingRaw ? JSON.parse(existingRaw) : { email: em };
+      existing.pwHash = hashPassword(pw);
+      localStorage.setItem(profileStorageKeyForEmail(em), JSON.stringify(existing));
+      setVerifyStatus(true, 'नवीन पासवर्ड सेट केला आहे.');
+      hideFormError();
+    }
+
     function populateStates(selected = '') {
       const states = ['महाराष्ट्र', ...Object.keys(OTHER_STATE_DISTRICTS)];
       const sel = document.getElementById('selState');
@@ -590,7 +631,7 @@ HTML_PAGE = """<!DOCTYPE html>
         return;
       }
       const list = stateVal === 'महाराष्ट्र' ? MH_DISTRICTS : (OTHER_STATE_DISTRICTS[stateVal] || ['मध्यवर्ती जिल्हा', 'उत्तर जिल्हा', 'दक्षिण जिल्हा']);
-      const opts = list.includes(selected) || !selected ? list : [selected, ...list];
+      const opts = selected && !list.includes(selected) ? [selected, ...list] : list;
       sel.innerHTML = '<option value="">-- जिल्हा निवडा --</option>' + opts.map(d =>
         `<option value="${d}" ${d === selected ? 'selected' : ''}>${d}</option>`
       ).join('');
@@ -605,7 +646,7 @@ HTML_PAGE = """<!DOCTYPE html>
         return;
       }
       const list = TALUKAS_BY_DISTRICT[districtVal] || [`${districtVal} पूर्व`, `${districtVal} पश्चिम`, `${districtVal} मध्य`];
-      const opts = list.includes(selected) || !selected ? list : [selected, ...list];
+      const opts = selected && !list.includes(selected) ? [selected, ...list] : list;
       sel.innerHTML = '<option value="">-- तालुका निवडा --</option>' + opts.map(t =>
         `<option value="${t}" ${t === selected ? 'selected' : ''}>${t}</option>`
       ).join('');
@@ -619,7 +660,7 @@ HTML_PAGE = """<!DOCTYPE html>
         return;
       }
       const list = VILLAGES_BY_TALUKA[talukaVal] || [`${talukaVal} गाव १`, `${talukaVal} गाव २`, `${talukaVal} गाव ३`];
-      const opts = list.includes(selected) || !selected ? list : [selected, ...list];
+      const opts = selected && !list.includes(selected) ? [selected, ...list] : list;
       sel.innerHTML = '<option value="">-- गाव निवडा --</option>' + opts.map(v =>
         `<option value="${v}" ${v === selected ? 'selected' : ''}>${v}</option>`
       ).join('');
@@ -688,7 +729,7 @@ HTML_PAGE = """<!DOCTYPE html>
       if (savedRaw) {
         const saved = JSON.parse(savedRaw);
         if (saved.pwHash && saved.pwHash !== candidateHash) {
-          setVerifyStatus(false, 'पासवर्ड चुकीचा आहे. योग्य पासवर्ड टाका.');
+          setVerifyStatus(false, 'पासवर्ड चुकीचा आहे. योग्य पासवर्ड टाका किंवा "नवीन पासवर्ड सेट करा" वापरा.');
           return false;
         }
       }
@@ -794,6 +835,8 @@ HTML_PAGE = """<!DOCTYPE html>
       hideFormError();
       document.getElementById('inEmail').value = currentEmail || '';
       document.getElementById('inPassword').value = '';
+      document.getElementById('inPassword').type = 'password';
+      document.getElementById('eyeBtn').textContent = '👁️';
       setVerifyStatus(false, '');
 
       populateStates(farmerProfile.state || '');
@@ -1033,7 +1076,7 @@ HTML_PAGE = """<!DOCTYPE html>
       } catch (e) {
         clearTimeout(timer);
         const reason = e && e.name === 'AbortError'
-          ? 'सर्व्हरला उत्तर देण्यास वेळ लागला (सर्व्हर सुरू होत असावा). कृपया पुन्हा प्रयत्न करा.'
+          ? 'सर्व्हरला उत्तर देण्यास वेळ लागला. कृपया पुन्हा प्रयत्न करा.'
           : 'नेटवर्क किंवा सर्व्हरशी संपर्क होऊ शकला नाही. कृपया पुन्हा प्रयत्न करा.';
         messages[typingIdx] = { sender: 'bot', text: reason };
       }
@@ -1269,14 +1312,8 @@ HTML_PAGE = """<!DOCTYPE html>
       const splash = document.getElementById('splashScreen');
       splash.classList.add('fade-out');
       setTimeout(() => splash.classList.add('hidden'), 460);
-
-      const completeProfile = currentEmail && farmerProfile.pwHash && farmerProfile.state && farmerProfile.district && farmerProfile.taluka && farmerProfile.village;
-      if (completeProfile) {
-        document.getElementById('mainAppContainer').classList.remove('hidden');
-      } else {
-        showLoginGate();
-      }
-    }, 1550);
+      showLoginGate();
+    }, 1500);
   </script>
 </body>
 </html>
