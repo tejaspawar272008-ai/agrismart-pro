@@ -611,7 +611,7 @@ HTML_PAGE = """<!DOCTYPE html>
       const existing = existingRaw ? JSON.parse(existingRaw) : { email: em };
       existing.pwHash = hashPassword(pw);
       localStorage.setItem(profileStorageKeyForEmail(em), JSON.stringify(existing));
-      setVerifyStatus(true, 'नवीन पासवर्ड सेट केला आहे.');
+      setVerifyStatus(true, 'नवीन पासवर्ड सेट व व्हेरिफाय झाला.');
       hideFormError();
     }
 
@@ -1312,7 +1312,13 @@ HTML_PAGE = """<!DOCTYPE html>
       const splash = document.getElementById('splashScreen');
       splash.classList.add('fade-out');
       setTimeout(() => splash.classList.add('hidden'), 460);
-      showLoginGate();
+
+      const completeProfile = currentEmail && farmerProfile.pwHash && farmerProfile.state && farmerProfile.district && farmerProfile.taluka && farmerProfile.village;
+      if (completeProfile) {
+        document.getElementById('mainAppContainer').classList.remove('hidden');
+      } else {
+        showLoginGate();
+      }
     }, 1500);
   </script>
 </body>
