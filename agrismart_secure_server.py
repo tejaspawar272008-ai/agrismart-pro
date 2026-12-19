@@ -54,14 +54,12 @@ HTML_PAGE = """<!DOCTYPE html>
       background: radial-gradient(circle at 50% 35%, #164e32 0%, #07130d 72%);
       color: #eefaf3; display: flex; flex-direction: column;
       align-items: center; justify-content: center; padding: 24px; text-align: center;
-      transition: opacity 0.35s ease;
     }
-    #splashScreen.fade-out { opacity: 0; pointer-events: none; }
     .splash-ring {
       width: 122px; height: 122px; border-radius: 34px;
       background: linear-gradient(145deg, #22c55e, #0f766e);
       padding: 3px; box-shadow: 0 18px 42px rgba(34, 197, 94, 0.35);
-      animation: splashPop 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: splashPop 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .splash-inner {
       width: 100%; height: 100%; border-radius: 31px;
@@ -79,7 +77,7 @@ HTML_PAGE = """<!DOCTYPE html>
     .splash-bar > div {
       height: 100%; width: 0%; border-radius: 999px;
       background: linear-gradient(90deg, #4ade80, #22c55e);
-      animation: loadBar 1.1s ease-in-out forwards;
+      animation: loadBar 0.9s ease-in-out forwards;
     }
     @keyframes loadBar {
       0% { width: 0%; }
@@ -90,7 +88,7 @@ HTML_PAGE = """<!DOCTYPE html>
     /* FULL LOGIN PAGE */
     #loginGate {
       width: 100%; padding: 18px 16px 32px;
-      display: flex; flex-direction: column; justify-content: center;
+      display: none; flex-direction: column; justify-content: center;
       background: var(--bg);
     }
     .login-card {
@@ -128,7 +126,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
     /* MAIN APP */
     #mainAppContainer {
-      display: flex; flex-direction: column; flex: 1; width: 100%;
+      display: none; flex-direction: column; flex: 1; width: 100%;
     }
     .ks-top {
       display: flex; align-items: center; justify-content: space-between;
@@ -243,7 +241,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
   <div id="appShell" class="ks-shell dark">
     <div class="ks-frame">
-      <div id="loginGate" class="hidden">
+      <div id="loginGate">
         <div class="login-card">
           <div class="logo-badge">
             <svg width="56" height="56" viewBox="0 0 80 80" fill="none">
@@ -307,7 +305,7 @@ HTML_PAGE = """<!DOCTYPE html>
         </div>
       </div>
 
-      <div id="mainAppContainer" class="hidden">
+      <div id="mainAppContainer">
         <header class="ks-top">
           <div style="min-width:0;">
             <div style="font-size:17px;font-weight:700;">किसान साथी — AI असिस्टंट</div>
@@ -328,7 +326,7 @@ HTML_PAGE = """<!DOCTYPE html>
                   <div style="font-weight:700;font-size:16px;">माझी शेती स्थिती</div>
                   <div id="autoLocationLine" style="font-size:12px;color:var(--muted);margin-top:2px;"></div>
                 </div>
-                <button class="ks-icon-btn" onclick="speakMarathi('माझी शेती स्थिती. आधी पीक निवडा, मग वाण निवडा. त्यानुसार कामांचे वेळापत्रक बदलेल.')">🔊</button>
+                <button class="ks-icon-btn" data-speak="माझी शेती स्थिती. आधी पीक निवडा, मग वाण निवडा. त्यानुसार कामांचे वेळापत्रक बदलेल." onclick="speakFromEl(this)">🔊</button>
               </div>
               <p style="font-size:13px;color:var(--muted);margin-top:6px;">
                 १. पीक निवडा २. वाण निवडा — सल्ला व वेळापत्रक आपोआप बदलेल.
@@ -626,6 +624,19 @@ HTML_PAGE = """<!DOCTYPE html>
       return list.length ? list : ALL_CROPS.slice(0, 6);
     }
 
+    function escapeAttr(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function speakFromEl(el) {
+      if (!el) return;
+      speakMarathi(el.getAttribute('data-speak') || '');
+    }
+
     const QUICK_CHIPS = ['पाने पिवळसर पडत आहेत', 'पानांवर ठिपके दिसत आहेत', 'आज फवारणी करावी का?', 'खत व्यवस्थापन सांगा'];
     const STAGES = ['पेरणी झाली', 'वाढत आहे', 'फुले आली', 'फळे धरली', 'तोडणीस तयार', 'काढणी झाली'];
 
@@ -701,7 +712,7 @@ HTML_PAGE = """<!DOCTYPE html>
         el.textContent = 'अजून विशेष स्थिती नोंदवलेली नाही. बागेची/पिकाची स्थिती सांगितल्यावर ती येथे कायमस्वरूपी सेव्ह होईल.';
         return;
       }
-      el.innerHTML = persistentNotes.map(n => `<div>• ${n}</div>`).join('');
+      el.innerHTML = persistentNotes.map(n => `<div>• ${escapeAttr(n)}</div>`).join('');
     }
 
     function togglePasswordVisibility() {
@@ -885,14 +896,27 @@ HTML_PAGE = """<!DOCTYPE html>
       saveCurrentProfile();
       loadProfileForEmail(currentEmail);
 
-      document.getElementById('loginGate').classList.add('hidden');
-      document.getElementById('mainAppContainer').classList.remove('hidden');
+      openMainAppView();
       renderRecords();
       messages.push({
         sender: 'bot',
         text: `स्वागत आहे! ${vi}, ता. ${ta}, जि. ${di}, ${st} या ठिकाणासाठी तुमचे खाते (${currentEmail}) सुरू झाले आहे.`
       });
       renderChat();
+    }
+
+    function openMainAppView() {
+      const loginEl = document.getElementById('loginGate');
+      const mainEl = document.getElementById('mainAppContainer');
+      if (loginEl) loginEl.style.display = 'none';
+      if (mainEl) mainEl.style.display = 'flex';
+    }
+
+    function openLoginView() {
+      const loginEl = document.getElementById('loginGate');
+      const mainEl = document.getElementById('mainAppContainer');
+      if (mainEl) mainEl.style.display = 'none';
+      if (loginEl) loginEl.style.display = 'flex';
     }
 
     function loadProfileForEmail(email) {
@@ -945,8 +969,7 @@ HTML_PAGE = """<!DOCTYPE html>
     }
 
     function showLoginGate() {
-      document.getElementById('mainAppContainer').classList.add('hidden');
-      document.getElementById('loginGate').classList.remove('hidden');
+      openLoginView();
       hideFormError();
       document.getElementById('inEmail').value = currentEmail || '';
       document.getElementById('inPassword').value = '';
@@ -1084,13 +1107,13 @@ HTML_PAGE = """<!DOCTYPE html>
       const grid = document.getElementById('cropGrid');
       grid.innerHTML = stateCrops.map(c => `
         <button class="ks-crop-tile ${farmerProfile.cropId === c.id ? 'active' : ''}" onclick="selectCrop('${c.id}')">
-          <img src="${c.image}" alt="${c.name}" />
-          <div style="padding:6px 4px;font-size:13px;font-weight:600;">${c.name}</div>
+          <img src="${c.image}" alt="${escapeAttr(c.name)}" />
+          <div style="padding:6px 4px;font-size:13px;font-weight:600;">${escapeAttr(c.name)}</div>
         </button>
       `).join('');
 
       document.getElementById('quickScroll').innerHTML = QUICK_CHIPS.map(q =>
-        `<button class="ks-chip" onclick="sendMsg('${q}')">${q}</button>`
+        `<button class="ks-chip" data-q="${escapeAttr(q)}" onclick="sendMsg(this.getAttribute('data-q'))">${escapeAttr(q)}</button>`
       ).join('');
       renderChat();
       renderMemoryBox();
@@ -1113,16 +1136,16 @@ HTML_PAGE = """<!DOCTYPE html>
       if (!c) return;
       const vNow = varietyVal || farmerProfile.variety || c.varieties[0];
       document.getElementById('varietyChips').innerHTML = c.varieties.map(v =>
-        `<button class="ks-chip ${vNow === v ? 'active' : ''}" onclick="selectVariety('${v}')">${v}</button>`
+        `<button class="ks-chip ${vNow === v ? 'active' : ''}" data-v="${escapeAttr(v)}" onclick="selectVariety(this.getAttribute('data-v'))">${escapeAttr(v)}</button>`
       ).join('');
       document.getElementById('scheduleTitle').textContent = c.name + ' — दिवसानुसार कामांचे वेळापत्रक';
       document.getElementById('scheduleList').innerHTML = c.schedule.map(s => `
         <div style="padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <div>
-            <div style="font-weight:700;font-size:13px;">${s.range}</div>
-            <div style="font-size:13px;margin-top:2px;">${s.task}</div>
+            <div style="font-weight:700;font-size:13px;">${escapeAttr(s.range)}</div>
+            <div style="font-size:13px;margin-top:2px;">${escapeAttr(s.task)}</div>
           </div>
-          <button class="ks-icon-btn" onclick="speakMarathi('${s.range}. ${s.task}')">🔊</button>
+          <button class="ks-icon-btn" data-speak="${escapeAttr(s.range + '. ' + s.task)}" onclick="speakFromEl(this)">🔊</button>
         </div>
       `).join('');
     }
@@ -1227,7 +1250,7 @@ HTML_PAGE = """<!DOCTYPE html>
       document.getElementById('chatList').innerHTML = messages.map((m, i) => `
         <div class="${m.sender === 'user' ? 'ks-msg-user' : 'ks-msg-bot'}">
           ${m.image ? `<img src="${m.image}" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-bottom:8px;" />` : ''}
-          <div>${m.text}</div>
+          <div>${escapeAttr(m.text)}</div>
           ${m.sender === 'bot' ? `<div style="margin-top:6px;text-align:right;"><button class="ks-icon-btn" style="width:30px;height:30px;" onclick="speakMarathi(messages[${i}].text)">🔊</button></div>` : ''}
         </div>
       `).join('');
@@ -1270,8 +1293,8 @@ HTML_PAGE = """<!DOCTYPE html>
       document.getElementById('cropsMenuSub').textContent = `${stName} राज्यातील सर्व पिकांमधून कधीही पीक निवडा किंवा फोटोवर क्लिक करून माहिती पाहा.`;
       document.getElementById('cropsFullList').innerHTML = list.map(c => `
         <button class="ks-crop-tile ${farmerProfile.cropId === c.id ? 'active' : ''}" onclick="openCropModal('${c.id}')">
-          <img src="${c.image}" alt="${c.name}" />
-          <div style="padding:7px 4px;font-size:13px;font-weight:700;">${c.name}</div>
+          <img src="${c.image}" alt="${escapeAttr(c.name)}" />
+          <div style="padding:7px 4px;font-size:13px;font-weight:700;">${escapeAttr(c.name)}</div>
         </button>
       `).join('');
     }
@@ -1287,7 +1310,7 @@ HTML_PAGE = """<!DOCTYPE html>
       if (!c) return;
       document.getElementById('cropModalContent').innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div style="font-weight:700;font-size:18px;">${c.name} — संपूर्ण माहिती</div>
+          <div style="font-weight:700;font-size:18px;">${escapeAttr(c.name)} — संपूर्ण माहिती</div>
           <button class="ks-icon-btn" onclick="document.getElementById('cropModal').classList.add('hidden')">✖</button>
         </div>
         <img src="${c.image}" style="width:100%;height:150px;object-fit:cover;border-radius:12px;margin-top:10px;" />
@@ -1295,26 +1318,26 @@ HTML_PAGE = """<!DOCTYPE html>
           <button class="ks-primary-btn" onclick="pickThisCropFromModal('${c.id}')">✓ हे पीक निवडा व वेळापत्रक पहा</button>
         </div>
         <div style="font-size:13px;margin-top:10px;display:flex;flex-direction:column;gap:4px;">
-          <div><strong>हंगाम:</strong> ${c.season}</div>
-          <div><strong>माती:</strong> ${c.soil}</div>
-          <div><strong>पाणी / सिंचन:</strong> ${c.irrigation}</div>
-          <div><strong>मुदत:</strong> ${c.duration}</div>
-          <div><strong>काढणी:</strong> ${c.harvest}</div>
-          <div><strong>पॅकिंग:</strong> ${c.packing}</div>
-          <div><strong>वाण:</strong> ${c.varieties.join(', ')}</div>
+          <div><strong>हंगाम:</strong> ${escapeAttr(c.season)}</div>
+          <div><strong>माती:</strong> ${escapeAttr(c.soil)}</div>
+          <div><strong>पाणी / सिंचन:</strong> ${escapeAttr(c.irrigation)}</div>
+          <div><strong>मुदत:</strong> ${escapeAttr(c.duration)}</div>
+          <div><strong>काढणी:</strong> ${escapeAttr(c.harvest)}</div>
+          <div><strong>पॅकिंग:</strong> ${escapeAttr(c.packing)}</div>
+          <div><strong>वाण:</strong> ${escapeAttr(c.varieties.join(', '))}</div>
         </div>
         <div style="font-weight:700;font-size:14px;margin-top:12px;">काळजी / सल्ला</div>
         <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
           ${c.carePoints.map(pt => `
             <div style="padding:8px;border-radius:10px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;">
-              <span>• ${pt}</span>
-              <button class="ks-icon-btn" onclick="speakMarathi('${pt}')">🔊</button>
+              <span>• ${escapeAttr(pt)}</span>
+              <button class="ks-icon-btn" data-speak="${escapeAttr(pt)}" onclick="speakFromEl(this)">🔊</button>
             </div>
           `).join('')}
         </div>
         <div style="display:flex;gap:8px;margin-top:12px;">
           <input id="modalAsk" class="ks-input" />
-          <button class="ks-icon-btn" style="background:var(--accent);color:var(--accent-text);" onclick="askFromModal('${c.name}')">➤</button>
+          <button class="ks-icon-btn" style="background:var(--accent);color:var(--accent-text);" data-crop="${escapeAttr(c.name)}" onclick="askFromModal(this.getAttribute('data-crop'))">➤</button>
         </div>
       `;
       document.getElementById('cropModal').classList.remove('hidden');
@@ -1352,10 +1375,11 @@ HTML_PAGE = """<!DOCTYPE html>
             return `<div style="display:flex;justify-content:space-between;padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:13px;"><strong>${days[idx]}</strong><span>${mn}° / ${mx}°</span><span>${rp}%</span></div>`;
           }).join('');
 
+          const speakSummary = `सध्याचे तापमान ${temp} अंश सेल्सिअस, आर्द्रता ${hum} टक्के आणि पावसाची शक्यता ${rain} टक्के आहे.`;
           body.innerHTML = `
             <div style="padding:14px;border-radius:14px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;">
               <div style="font-size:34px;font-weight:700;">${temp}°C</div>
-              <button class="ks-icon-btn" onclick="speakMarathi('सध्याचे तापमान ${temp} अंश सेल्सिअस, आर्द्रता ${hum} टक्के आणि पावसाची शक्यता ${rain} टक्के आहे.')">🔊</button>
+              <button class="ks-icon-btn" data-speak="${escapeAttr(speakSummary)}" onclick="speakFromEl(this)">🔊</button>
             </div>
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;">
               <div class="ks-card" style="padding:10px;"><div style="font-size:12px;color:var(--muted);">आर्द्रता</div><div style="font-weight:700;">${hum}%</div></div>
@@ -1405,7 +1429,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
     function renderStageChips() {
       document.getElementById('stageChips').innerHTML = STAGES.map(st =>
-        `<button type="button" class="ks-chip ${selectedStage === st ? 'active' : ''}" onclick="selectedStage='${st}';renderStageChips();">${st}</button>`
+        `<button type="button" class="ks-chip ${selectedStage === st ? 'active' : ''}" data-st="${escapeAttr(st)}" onclick="selectedStage=this.getAttribute('data-st');renderStageChips();">${escapeAttr(st)}</button>`
       ).join('');
     }
 
@@ -1447,9 +1471,9 @@ HTML_PAGE = """<!DOCTYPE html>
       }
       box.innerHTML = list.map(r => `
         <div style="padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);">
-          <div style="font-weight:700;">${r.farmName} — ${r.area} ${r.unit}</div>
-          <div style="font-size:13px;color:var(--muted);">${r.village} • पीक: ${r.crop} (${r.stage})</div>
-          ${r.notes ? `<div style="font-size:13px;margin-top:4px;">${r.notes}</div>` : ''}
+          <div style="font-weight:700;">${escapeAttr(r.farmName)} — ${escapeAttr(r.area)} ${escapeAttr(r.unit)}</div>
+          <div style="font-size:13px;color:var(--muted);">${escapeAttr(r.village)} • पीक: ${escapeAttr(r.crop)} (${escapeAttr(r.stage)})</div>
+          ${r.notes ? `<div style="font-size:13px;margin-top:4px;">${escapeAttr(r.notes)}</div>` : ''}
         </div>
       `).join('');
     }
@@ -1458,12 +1482,12 @@ HTML_PAGE = """<!DOCTYPE html>
     function finishSplashAndOpen() {
       if (splashDone) return;
       splashDone = true;
+      const splash = document.getElementById('splashScreen');
+      if (splash) {
+        splash.style.display = 'none';
+        splash.remove();
+      }
       try {
-        const splash = document.getElementById('splashScreen');
-        if (splash) {
-          splash.style.display = 'none';
-          splash.classList.add('hidden');
-        }
         const completeProfile = Boolean(
           currentEmail &&
           farmerProfile.pwHash &&
@@ -1473,8 +1497,7 @@ HTML_PAGE = """<!DOCTYPE html>
           farmerProfile.village
         );
         if (completeProfile) {
-          document.getElementById('loginGate').classList.add('hidden');
-          document.getElementById('mainAppContainer').classList.remove('hidden');
+          openMainAppView();
         } else {
           showLoginGate();
         }
@@ -1483,12 +1506,11 @@ HTML_PAGE = """<!DOCTYPE html>
       }
     }
 
+    setTimeout(finishSplashAndOpen, 950);
+
     try { loadProfileForEmail(currentEmail); } catch (e) {}
     try { renderCropsTab(); } catch (e) {}
     try { detectAutoLocation(); } catch (e) {}
-
-    setTimeout(finishSplashAndOpen, 1150);
-    window.addEventListener('load', () => setTimeout(finishSplashAndOpen, 600));
   </script>
 </body>
 </html>
