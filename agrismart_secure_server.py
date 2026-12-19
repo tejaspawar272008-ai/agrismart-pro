@@ -8,7 +8,7 @@ from flask import Flask, Response, request, jsonify
 app = Flask(__name__)
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash").strip()
+PREFERRED_MODEL = os.environ.get("GEMINI_MODEL", "").strip()
 
 HTML_PAGE = """<!DOCTYPE html>
 <html lang="mr">
@@ -141,8 +141,8 @@ HTML_PAGE = """<!DOCTYPE html>
     <div class="ks-frame">
       <header class="ks-top">
         <div>
-          <div style="font-size:18px;font-weight:700;">किसान साथी</div>
-          <div style="font-size:12px;color:var(--muted);">शेतीचा तुमचा डिजिटल मित्र</div>
+          <div style="font-size:18px;font-weight:700;">किसान साथी — AI असिस्टंट</div>
+          <div style="font-size:12px;color:var(--muted);">कोणताही प्रश्न किंवा फोटो विचारा</div>
         </div>
         <div style="display:flex;gap:8px;">
           <button class="ks-icon-btn" onclick="clearChat()" title="संवाद साफ करा">🗑️</button>
@@ -259,7 +259,7 @@ HTML_PAGE = """<!DOCTYPE html>
       <div id="composerDock" class="ks-dock">
         <div id="quickScroll" class="ks-quick-scroll"></div>
         <div class="ks-input-row">
-          <input id="chatInput" class="ks-input" placeholder="प्रश्न लिहा किंवा बोला..." onkeydown="if(event.key==='Enter') sendMsg()" />
+          <input id="chatInput" class="ks-input" placeholder="कोणताही प्रश्न लिहा, बोला किंवा फोटो टाका..." onkeydown="if(event.key==='Enter') sendMsg()" />
           <button class="ks-icon-btn" onclick="startVoice()" title="बोला">🎤</button>
           <button class="ks-icon-btn" onclick="document.getElementById('camInput').click()" title="कॅमेरा">📷</button>
           <button class="ks-icon-btn" onclick="document.getElementById('galInput').click()" title="गॅलरी">🖼️</button>
@@ -355,7 +355,7 @@ HTML_PAGE = """<!DOCTYPE html>
     let attachedImage = null;
     let selectedUnit = 'एकर';
     let selectedStage = 'पेरणी झाली';
-    let messages = [{ sender: 'bot', text: 'नमस्कार! मी किसान साथी आहे. वर पीक व वाण निवडा किंवा खाली प्रश्न लिहा/बोला.' }];
+    let messages = [{ sender: 'bot', text: 'नमस्कार! मी तुमचा AI असिस्टंट आहे. कोणताही प्रश्न लिहा/बोला किंवा कोणताही फोटो टाकून माहिती विचारा.' }];
 
     function speakMarathi(text) {
       if (!('speechSynthesis' in window)) return;
@@ -429,19 +429,42 @@ HTML_PAGE = """<!DOCTYPE html>
       renderVarietyAndSchedule();
     }
 
+    async function shrinkDataUrl(dataUrl) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 1024;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return resolve(dataUrl);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
     async function sendMsg(custom) {
       const inp = document.getElementById('chatInput');
       const txt = (custom || inp.value).trim();
-      const imgToSend = attachedImage;
-      if (!txt && !imgToSend) return;
+      const rawImg = attachedImage;
+      if (!txt && !rawImg) return;
 
-      const finalTxt = txt || 'फोटो पाहून सविस्तर माहिती सांगा.';
+      const finalTxt = txt || 'हा फोटो पाहून काय दिसते ते आणि सविस्तर माहिती सांगा.';
+      const imgToSend = rawImg ? await shrinkDataUrl(rawImg) : null;
+
       const historyPayload = messages.slice(-8).map(m => ({
         role: m.sender === 'user' ? 'user' : 'model',
         text: m.text
       }));
 
-      messages.push({ sender: 'user', text: finalTxt, image: imgToSend });
+      messages.push({ sender: 'user', text: finalTxt, image: rawImg });
       const typingIdx = messages.push({ sender: 'bot', text: 'तपासत आहे...' }) - 1;
       if (!custom) inp.value = '';
       removeImage();
@@ -468,7 +491,7 @@ HTML_PAGE = """<!DOCTYPE html>
     }
 
     function clearChat() {
-      messages = [{ sender: 'bot', text: 'संवाद साफ केला आहे. नवीन प्रश्न विचारा.' }];
+      messages = [{ sender: 'bot', text: 'संवाद साफ केला आहे. नवीन प्रश्न किंवा फोटो टाका.' }];
       renderChat();
     }
 
@@ -696,19 +719,49 @@ def parse_data_url(data_url: str):
     b64_data = re.sub(r"\s+", "", match.group(2))
     return mime_type, b64_data
 
+def discover_models(api_key: str):
+    candidates = []
+    if PREFERRED_MODEL:
+        candidates.append(PREFERRED_MODEL.replace("models/", ""))
+    try:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
+        req = urllib.request.Request(url, method="GET")
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            for m in data.get("models") or []:
+                methods = m.get("supportedGenerationMethods") or []
+                name = str(m.get("name") or "").replace("models/", "")
+                if "generateContent" in methods and name:
+                    if "flash" in name or "pro" in name or "gemini" in name:
+                        if name not in candidates:
+                            candidates.append(name)
+    except Exception:
+        pass
+    for fallback in ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"]:
+        if fallback not in candidates:
+            candidates.append(fallback)
+    return candidates
+
 def call_gemini(question: str, image_data_url: str, history: list, crop: str, variety: str) -> str:
     if not GEMINI_API_KEY:
         return (
-            "GEMINI_API_KEY मिळाली नाही. Render च्या Environment विभागात GEMINI_API_KEY "
-            "नीट सेव्ह करून सर्व्हर रीस्टार्ट करा."
+            "GEMINI_API_KEY मिळाली नाही. Render च्या Environment मध्ये GEMINI_API_KEY जोडा "
+            "आणि सर्व्हर रीस्टार्ट करा."
         )
 
+    context_bits = []
+    if crop:
+        context_bits.append(f"सध्या निवडलेले पीक: {crop}")
+    if variety:
+        context_bits.append(f"वाण: {variety}")
+    ctx_str = (" (" + ", ".join(context_bits) + ")") if context_bits else ""
+
     system_instruction = (
-        "तू 'किसान साथी' हा मराठीतील शेती मित्र आणि सहाय्यक आहात. शेतकऱ्याने विचारलेल्या "
-        "प्रश्नांची आणि पाठवलेल्या फोटोची थेट, स्पष्ट, उपयुक्त व सोप्या मराठीत उत्तरे द्या. "
-        "फोटोमध्ये दिसणाऱ्या गोष्टी (उदा. मणी/घडाची साईज, रंग, रोग, पान, फळ किंवा कोणतीही वस्तू) "
-        "काळजीपूर्वक पाहून सांगा; हाताशी तुलना करून अंदाजे साईज/स्थिती स्पष्ट करा. "
-        f"सध्या निवडलेले पीक: {crop or 'नमूद नाही'}, वाण: {variety or 'नमूद नाही'}."
+        "तू एक सर्वसमावेशक, हुशार आणि मदतीला तत्पर AI असिस्टंट आहात. वापरकर्त्याने जगातील कोणत्याही "
+        "विषयावर कोणताही प्रश्न विचारला किंवा कोणताही फोटो पाठवला (मग तो शेती, पीक, फळ/मणी/साईज, "
+        "रोग, विज्ञान, तंत्रज्ञान, दैनंदिन जीवन किंवा कोणतीही वस्तू/चित्र असो), तर फोटो व प्रश्न काळजीपूर्वक "
+        "पाहून स्पष्ट, अचूक आणि सोप्या मराठीत थेट उत्तर द्या. फोटोमध्ये काय दिसते, त्याची साईज/स्थिती "
+        "काय वाटते आणि त्याबद्दल उपयुक्त माहिती काय आहे हे नीट समजावून सांगा." + ctx_str
     )
 
     contents = []
@@ -718,10 +771,10 @@ def call_gemini(question: str, image_data_url: str, history: list, crop: str, va
                 continue
             role = "model" if item.get("role") == "model" else "user"
             msg_text = str(item.get("text") or "").strip()
-            if msg_text:
+            if msg_text and msg_text != "तपासत आहे...":
                 contents.append({"role": role, "parts": [{"text": msg_text}]})
 
-    user_parts = [{"text": question or "फोटो पाहून माहिती सांगा."}]
+    user_parts = [{"text": question or "हा फोटो पाहून काय दिसते ते आणि सविस्तर माहिती सांगा."}]
     mime_type, b64_data = parse_data_url(image_data_url)
     if mime_type and b64_data:
         user_parts.append({
@@ -738,36 +791,42 @@ def call_gemini(question: str, image_data_url: str, history: list, crop: str, va
         "contents": contents,
     }).encode("utf-8")
 
-    url = (
-        f"https://generativelanguage.googleapis.com/v1beta/models/"
-        f"{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
-    )
-    req = urllib.request.Request(
-        url,
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-            candidates = body.get("candidates") or []
-            if candidates:
-                c_parts = (candidates[0].get("content") or {}).get("parts") or []
-                texts = [p.get("text", "") for p in c_parts if p.get("text")]
-                if texts:
-                    return "\n".join(texts).strip()
-        return "उत्तर तयार करता आले नाही. कृपया पुन्हा प्रयत्न करा."
-    except urllib.error.HTTPError as err:
-        err_detail = ""
+    last_error = "संपर्क होऊ शकला नाही."
+    for model_name in discover_models(GEMINI_API_KEY):
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model_name}:generateContent?key={GEMINI_API_KEY}"
+        )
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
         try:
-            err_detail = err.read().decode("utf-8", errors="ignore")
-        except Exception:
-            err_detail = ""
-        return f"Gemini API त्रुटी ({err.code}). कृपया API की किंवा मॉडेल तपासा. {err_detail[:120]}"
-    except Exception:
-        return "Gemini शी संपर्क करताना तात्पुरती अडचण आली. कृपया पुन्हा प्रयत्न करा."
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                body = json.loads(resp.read().decode("utf-8"))
+                candidates = body.get("candidates") or []
+                if candidates:
+                    c_parts = (candidates[0].get("content") or {}).get("parts") or []
+                    texts = [p.get("text", "") for p in c_parts if p.get("text")]
+                    if texts:
+                        return "\n".join(texts).strip()
+        except urllib.error.HTTPError as err:
+            err_msg = ""
+            try:
+                err_msg = err.read().decode("utf-8", errors="ignore")
+            except Exception:
+                err_msg = ""
+            last_error = f"HTTP {err.code} ({model_name}): {err_msg[:180]}"
+            if err.code in (400, 401, 403, 429):
+                return f"Gemini API अडचण — {last_error}"
+            continue
+        except Exception as exc:
+            last_error = f"नेटवर्क/सर्व्हर त्रुटी ({model_name}): {str(exc)[:140]}"
+            continue
+
+    return f"Gemini प्रतिसाद मिळाला नाही — {last_error}"
 
 @app.route("/api/ask", methods=["POST"])
 def api_ask():
