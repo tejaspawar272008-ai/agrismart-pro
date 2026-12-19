@@ -1,7 +1,14 @@
 import os
-from flask import Flask, Response
+import re
+import json
+import urllib.request
+import urllib.error
+from flask import Flask, Response, request, jsonify
 
 app = Flask(__name__)
+
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.8-flash").strip()
 
 HTML_PAGE = """<!DOCTYPE html>
 <html lang="mr">
@@ -87,7 +94,7 @@ HTML_PAGE = """<!DOCTYPE html>
       align-self: flex-start; background: var(--bubble-bot);
       border: 1px solid var(--border); padding: 12px 14px;
       border-radius: 14px 14px 14px 4px; max-width: 92%;
-      font-size: 14px; line-height: 1.55;
+      font-size: 14px; line-height: 1.55; white-space: pre-line;
     }
     .ks-dock {
       position: fixed; bottom: 62px; left: 50%; transform: translateX(-50%);
@@ -144,7 +151,6 @@ HTML_PAGE = """<!DOCTYPE html>
       </header>
 
       <main class="ks-main">
-        <!-- HOME TAB -->
         <section id="tab-home">
           <div class="ks-card">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -173,7 +179,6 @@ HTML_PAGE = """<!DOCTYPE html>
           <div id="chatList" class="ks-chat-list" style="margin-top:14px;"></div>
         </section>
 
-        <!-- CROPS TAB -->
         <section id="tab-crops" class="hidden">
           <div class="ks-card">
             <div style="font-weight:700;font-size:16px;">पिके व बाजारभाव</div>
@@ -189,7 +194,6 @@ HTML_PAGE = """<!DOCTYPE html>
           </div>
         </section>
 
-        <!-- WEATHER TAB -->
         <section id="tab-weather" class="hidden">
           <div class="ks-card">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -203,7 +207,6 @@ HTML_PAGE = """<!DOCTYPE html>
           </div>
         </section>
 
-        <!-- RECORDS TAB -->
         <section id="tab-records" class="hidden">
           <div class="ks-card">
             <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -253,7 +256,6 @@ HTML_PAGE = """<!DOCTYPE html>
         </section>
       </main>
 
-      <!-- COMPOSER DOCK -->
       <div id="composerDock" class="ks-dock">
         <div id="quickScroll" class="ks-quick-scroll"></div>
         <div class="ks-input-row">
@@ -267,7 +269,6 @@ HTML_PAGE = """<!DOCTYPE html>
         </div>
       </div>
 
-      <!-- BOTTOM NAV -->
       <nav class="ks-nav">
         <button class="ks-nav-item active" id="nav-home" onclick="switchTab('home')"><span>🏠</span><span>मुख्य</span></button>
         <button class="ks-nav-item" id="nav-crops" onclick="switchTab('crops')"><span>🌱</span><span>पिके</span></button>
@@ -277,7 +278,6 @@ HTML_PAGE = """<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- CROP DETAIL MODAL -->
   <div id="cropModal" class="modal-bg hidden">
     <div id="cropModalContent" class="ks-card modal-box"></div>
   </div>
@@ -429,23 +429,41 @@ HTML_PAGE = """<!DOCTYPE html>
       renderVarietyAndSchedule();
     }
 
-    function buildAdvice(q) {
-      const target = selectedCrop ? `${selectedCrop.name} (${selectedVariety})` : 'पीक';
-      if (q.includes('पिवळसर')) return `${target} साठी पाने पिवळसर पडणे म्हणजे बहुधा नत्र (युरिया) किंवा सूक्ष्म अन्नद्रव्यांची कमतरता किंवा जास्त पाणी असू शकते. जमीन तपासून योग्य ओलावा ठेवा व कृषी तज्ज्ञांचा सल्ला घ्या.`;
-      if (q.includes('ठिपके')) return `${target} च्या पानांवर ठिपके दिसत असल्यास बुरशीजन्य किंवा जिवाणूजन्य रोगाची शक्यता असते. बाधित पाने तपासून प्रमाणित बुरशीनाशकासाठी कृषी तज्ज्ञांचा सल्ला घ्या.`;
-      if (q.includes('फवारणी')) return `${target} वर फवारणी करण्यापूर्वी वाऱ्याचा वेग, तापमान आणि पावसाची शक्यता तपासा. सकाळी किंवा संध्याकाळी फवारणी करणे अधिक योग्य ठरते.`;
-      return `${target} साठी "${q}" या प्रश्नानुसार पिकाची सद्यस्थिती, जमिनीचा ओलावा व हवामान पाहून पुढील कृती करा.`;
-    }
-
-    function sendMsg(custom) {
+    async function sendMsg(custom) {
       const inp = document.getElementById('chatInput');
       const txt = (custom || inp.value).trim();
-      if (!txt && !attachedImage) return;
-      const finalTxt = txt || 'फोटो पाठवला आहे, पिकाची स्थिती तपासा.';
-      messages.push({ sender: 'user', text: finalTxt, image: attachedImage });
-      messages.push({ sender: 'bot', text: buildAdvice(finalTxt) });
+      const imgToSend = attachedImage;
+      if (!txt && !imgToSend) return;
+
+      const finalTxt = txt || 'फोटो पाहून सविस्तर माहिती सांगा.';
+      const historyPayload = messages.slice(-8).map(m => ({
+        role: m.sender === 'user' ? 'user' : 'model',
+        text: m.text
+      }));
+
+      messages.push({ sender: 'user', text: finalTxt, image: imgToSend });
+      const typingIdx = messages.push({ sender: 'bot', text: 'तपासत आहे...' }) - 1;
       if (!custom) inp.value = '';
       removeImage();
+      renderChat();
+
+      try {
+        const res = await fetch('/api/ask', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            question: finalTxt,
+            image: imgToSend,
+            history: historyPayload,
+            crop: selectedCrop ? selectedCrop.name : '',
+            variety: selectedVariety || ''
+          })
+        });
+        const data = await res.json();
+        messages[typingIdx] = { sender: 'bot', text: data.reply || 'उत्तर मिळाले नाही.' };
+      } catch (e) {
+        messages[typingIdx] = { sender: 'bot', text: 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया पुन्हा प्रयत्न करा.' };
+      }
       renderChat();
     }
 
@@ -668,6 +686,100 @@ HTML_PAGE = """<!DOCTYPE html>
 </html>
 """
 
+def parse_data_url(data_url: str):
+    if not data_url or not isinstance(data_url, str):
+        return None, None
+    match = re.match(r"^data:([a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+);base64,(.+)$", data_url, re.DOTALL)
+    if not match:
+        return None, None
+    mime_type = match.group(1).strip()
+    b64_data = re.sub(r"\s+", "", match.group(2))
+    return mime_type, b64_data
+
+def call_gemini(question: str, image_data_url: str, history: list, crop: str, variety: str) -> str:
+    if not GEMINI_API_KEY:
+        return (
+            "GEMINI_API_KEY मिळाली नाही. Render च्या Environment विभागात GEMINI_API_KEY "
+            "नीट सेव्ह करून सर्व्हर रीस्टार्ट करा."
+        )
+
+    system_instruction = (
+        "तू 'किसान साथी' हा मराठीतील शेती मित्र आणि सहाय्यक आहात. शेतकऱ्याने विचारलेल्या "
+        "प्रश्नांची आणि पाठवलेल्या फोटोची थेट, स्पष्ट, उपयुक्त व सोप्या मराठीत उत्तरे द्या. "
+        "फोटोमध्ये दिसणाऱ्या गोष्टी (उदा. मणी/घडाची साईज, रंग, रोग, पान, फळ किंवा कोणतीही वस्तू) "
+        "काळजीपूर्वक पाहून सांगा; हाताशी तुलना करून अंदाजे साईज/स्थिती स्पष्ट करा. "
+        f"सध्या निवडलेले पीक: {crop or 'नमूद नाही'}, वाण: {variety or 'नमूद नाही'}."
+    )
+
+    contents = []
+    if isinstance(history, list):
+        for item in history[-6:]:
+            if not isinstance(item, dict):
+                continue
+            role = "model" if item.get("role") == "model" else "user"
+            msg_text = str(item.get("text") or "").strip()
+            if msg_text:
+                contents.append({"role": role, "parts": [{"text": msg_text}]})
+
+    user_parts = [{"text": question or "फोटो पाहून माहिती सांगा."}]
+    mime_type, b64_data = parse_data_url(image_data_url)
+    if mime_type and b64_data:
+        user_parts.append({
+            "inline_data": {
+                "mime_type": mime_type,
+                "data": b64_data,
+            }
+        })
+
+    contents.append({"role": "user", "parts": user_parts})
+
+    payload = json.dumps({
+        "systemInstruction": {"parts": [{"text": system_instruction}]},
+        "contents": contents,
+    }).encode("utf-8")
+
+    url = (
+        f"https://generativelanguage.googleapis.com/v1beta/models/"
+        f"{GEMINI_MODEL}:generateContent?key={GEMINI_API_KEY}"
+    )
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+            candidates = body.get("candidates") or []
+            if candidates:
+                c_parts = (candidates[0].get("content") or {}).get("parts") or []
+                texts = [p.get("text", "") for p in c_parts if p.get("text")]
+                if texts:
+                    return "\n".join(texts).strip()
+        return "उत्तर तयार करता आले नाही. कृपया पुन्हा प्रयत्न करा."
+    except urllib.error.HTTPError as err:
+        err_detail = ""
+        try:
+            err_detail = err.read().decode("utf-8", errors="ignore")
+        except Exception:
+            err_detail = ""
+        return f"Gemini API त्रुटी ({err.code}). कृपया API की किंवा मॉडेल तपासा. {err_detail[:120]}"
+    except Exception:
+        return "Gemini शी संपर्क करताना तात्पुरती अडचण आली. कृपया पुन्हा प्रयत्न करा."
+
+@app.route("/api/ask", methods=["POST"])
+def api_ask():
+    data = request.get_json(silent=True) or {}
+    question = str(data.get("question") or "").strip()
+    image_data_url = str(data.get("image") or "")
+    history = data.get("history") if isinstance(data.get("history"), list) else []
+    crop = str(data.get("crop") or "")
+    variety = str(data.get("variety") or "")
+    reply = call_gemini(question, image_data_url, history, crop, variety)
+    return jsonify({"reply": reply})
+
 @app.route("/")
 def index():
     return Response(HTML_PAGE, mimetype="text/html")
@@ -679,4 +791,3 @@ def health():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 10000))
     app.run(host="0.0.0.0", port=port)
-  
