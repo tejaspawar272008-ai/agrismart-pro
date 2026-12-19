@@ -114,8 +114,12 @@ HTML_PAGE = """<!DOCTYPE html>
     }
     .verify-btn.ok { background: var(--accent); color: var(--accent-text); }
     .err-text { font-size: 12px; color: var(--danger); margin-top: 6px; font-weight: 600; }
+    .ok-text { font-size: 12px; color: var(--accent); margin-top: 4px; font-weight: 600; }
 
     /* MAIN APP */
+    #mainAppContainer {
+      display: flex; flex-direction: column; flex: 1; width: 100%;
+    }
     .ks-top {
       display: flex; align-items: center; justify-content: space-between;
       padding: 12px 14px; background: var(--surface);
@@ -260,7 +264,7 @@ HTML_PAGE = """<!DOCTYPE html>
                 <input id="inPassword" type="password" class="ks-input" oninput="onCredentialInput()" required />
                 <button type="button" id="verifyBtn" class="verify-btn" onclick="verifyCredentials()">व्हेरिफाय</button>
               </div>
-              <div id="verifyMsg" style="font-size:11px;color:var(--muted);margin-top:4px;"></div>
+              <div id="verifyMsg" class="hidden"></div>
             </div>
 
             <div class="field-group">
@@ -561,6 +565,10 @@ HTML_PAGE = """<!DOCTYPE html>
       return (h >>> 0).toString(16);
     }
 
+    function profileStorageKeyForEmail(email) {
+      return `ks_profile_${(email || '').toLowerCase().trim().replace(/[^a-z0-9@._-]/g, '_')}`;
+    }
+
     function emailKey(prefix) {
       const safe = (currentEmail || 'guest').toLowerCase().trim().replace(/[^a-z0-9@._-]/g, '_');
       return `${prefix}_${safe}`;
@@ -629,12 +637,23 @@ HTML_PAGE = """<!DOCTYPE html>
       populateVillages(document.getElementById('selTaluka').value, '');
     }
 
-    function onCredentialInput() {
-      isVerified = false;
+    function setVerifyStatus(ok, text) {
+      isVerified = !!ok;
       const vBtn = document.getElementById('verifyBtn');
-      vBtn.classList.remove('ok');
-      vBtn.textContent = 'व्हेरिफाय';
-      document.getElementById('verifyMsg').textContent = '';
+      const msgEl = document.getElementById('verifyMsg');
+      vBtn.classList.toggle('ok', isVerified);
+      vBtn.textContent = isVerified ? '✓ व्हेरिफाय' : 'व्हेरिफाय';
+      if (!text) {
+        msgEl.textContent = '';
+        msgEl.className = 'hidden';
+        return;
+      }
+      msgEl.textContent = text;
+      msgEl.className = isVerified ? 'ok-text' : 'err-text';
+    }
+
+    function onCredentialInput() {
+      setVerifyStatus(false, '');
       hideFormError();
     }
 
@@ -653,42 +672,28 @@ HTML_PAGE = """<!DOCTYPE html>
     function verifyCredentials() {
       const em = document.getElementById('inEmail').value.trim().toLowerCase();
       const pw = document.getElementById('inPassword').value;
-      const msgEl = document.getElementById('verifyMsg');
-      const vBtn = document.getElementById('verifyBtn');
 
       if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) {
-        isVerified = false;
-        vBtn.classList.remove('ok');
-        vBtn.textContent = 'व्हेरिफाय';
-        msgEl.textContent = 'वैध ईमेल आयडी आवश्यक आहे.';
+        setVerifyStatus(false, 'वैध ईमेल आयडी टाका.');
         return false;
       }
-      if (!pw || pw.length < 4) {
-        isVerified = false;
-        vBtn.classList.remove('ok');
-        vBtn.textContent = 'व्हेरिफाय';
-        msgEl.textContent = 'किमान ४ अक्षरांचा पासवर्ड टाका.';
+      if (!pw || pw.length < 6) {
+        setVerifyStatus(false, 'पासवर्ड किमान ६ अक्षरांचा असणे आवश्यक आहे.');
         return false;
       }
 
-      const savedRaw = localStorage.getItem(`ks_profile_${em.replace(/[^a-z0-9@._-]/g, '_')}`);
+      const savedRaw = localStorage.getItem(profileStorageKeyForEmail(em));
       const candidateHash = hashPassword(pw);
 
       if (savedRaw) {
         const saved = JSON.parse(savedRaw);
         if (saved.pwHash && saved.pwHash !== candidateHash) {
-          isVerified = false;
-          vBtn.classList.remove('ok');
-          vBtn.textContent = 'व्हेरिफाय';
-          msgEl.textContent = 'पासवर्ड चुकीचा आहे.';
+          setVerifyStatus(false, 'पासवर्ड चुकीचा आहे. योग्य पासवर्ड टाका.');
           return false;
         }
       }
 
-      isVerified = true;
-      vBtn.classList.add('ok');
-      vBtn.textContent = '✓ व्हेरिफाय';
-      msgEl.textContent = 'पडताळणी पूर्ण झाली.';
+      setVerifyStatus(true, 'पडताळणी पूर्ण झाली.');
       hideFormError();
       return true;
     }
@@ -710,19 +715,19 @@ HTML_PAGE = """<!DOCTYPE html>
       }
 
       if (!verifyCredentials()) {
-        showFormError('ईमेल किंवा पासवर्ड चुकीचा आहे. योग्य माहिती तपासून व्हेरिफाय करा.');
+        showFormError('ईमेल किंवा पासवर्ड बरोबर नाही. योग्य पासवर्ड टाकून व्हेरिफाय करा.');
         return;
       }
 
       currentEmail = em;
       localStorage.setItem('ks_active_email', currentEmail);
-      const existingRaw = localStorage.getItem(emailKey('ks_profile'));
+      const existingRaw = localStorage.getItem(profileStorageKeyForEmail(currentEmail));
       const existing = existingRaw ? JSON.parse(existingRaw) : {};
 
       farmerProfile = {
         ...existing,
         email: currentEmail,
-        pwHash: hashPassword(pw),
+        pwHash: existing.pwHash || hashPassword(pw),
         state: st,
         district: di,
         taluka: ta,
@@ -736,7 +741,7 @@ HTML_PAGE = """<!DOCTYPE html>
       renderRecords();
       messages.push({
         sender: 'bot',
-        text: `स्वागत आहे! ${vi}, ता. ${ta}, जि. ${di}, ${st} या ठिकाणासाठी तुमचे खाते (${currentEmail}) सक्रिय झाले आहे.`
+        text: `स्वागत आहे! ${vi}, ता. ${ta}, जि. ${di}, ${st} या ठिकाणासाठी तुमचे खाते (${currentEmail}) सुरू झाले आहे.`
       });
       renderChat();
     }
@@ -744,7 +749,7 @@ HTML_PAGE = """<!DOCTYPE html>
     function loadProfileForEmail(email) {
       currentEmail = (email || '').trim().toLowerCase();
       if (currentEmail) localStorage.setItem('ks_active_email', currentEmail);
-      const raw = currentEmail ? localStorage.getItem(emailKey('ks_profile')) : null;
+      const raw = currentEmail ? localStorage.getItem(profileStorageKeyForEmail(currentEmail)) : null;
       if (raw) {
         farmerProfile = { ...farmerProfile, ...JSON.parse(raw) };
       } else {
@@ -769,7 +774,7 @@ HTML_PAGE = """<!DOCTYPE html>
     function saveCurrentProfile() {
       if (!currentEmail) return;
       farmerProfile.email = currentEmail;
-      localStorage.setItem(emailKey('ks_profile'), JSON.stringify(farmerProfile));
+      localStorage.setItem(profileStorageKeyForEmail(currentEmail), JSON.stringify(farmerProfile));
       updateFarmerUI();
     }
 
@@ -789,11 +794,7 @@ HTML_PAGE = """<!DOCTYPE html>
       hideFormError();
       document.getElementById('inEmail').value = currentEmail || '';
       document.getElementById('inPassword').value = '';
-      isVerified = false;
-      const vBtn = document.getElementById('verifyBtn');
-      vBtn.classList.remove('ok');
-      vBtn.textContent = 'व्हेरिफाय';
-      document.getElementById('verifyMsg').textContent = '';
+      setVerifyStatus(false, '');
 
       populateStates(farmerProfile.state || '');
       populateDistricts(farmerProfile.state || '', farmerProfile.district || '');
@@ -1004,10 +1005,14 @@ HTML_PAGE = """<!DOCTYPE html>
       removeImage();
       renderChat();
 
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 45000);
+
       try {
         const res = await fetch('/api/ask', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             question: finalTxt,
             image: imgToSend,
@@ -1018,10 +1023,19 @@ HTML_PAGE = """<!DOCTYPE html>
             region: regionStr
           })
         });
-        const data = await res.json();
-        messages[typingIdx] = { sender: 'bot', text: data.reply || 'उत्तर मिळाले नाही.' };
+        clearTimeout(timer);
+        if (!res.ok) {
+          messages[typingIdx] = { sender: 'bot', text: `सर्व्हर त्रुटी (${res.status}). कृपया पुन्हा प्रयत्न करा.` };
+        } else {
+          const data = await res.json();
+          messages[typingIdx] = { sender: 'bot', text: data.reply || 'उत्तर मिळाले नाही.' };
+        }
       } catch (e) {
-        messages[typingIdx] = { sender: 'bot', text: 'सर्व्हरशी संपर्क होऊ शकला नाही. कृपया पुन्हा प्रयत्न करा.' };
+        clearTimeout(timer);
+        const reason = e && e.name === 'AbortError'
+          ? 'सर्व्हरला उत्तर देण्यास वेळ लागला (सर्व्हर सुरू होत असावा). कृपया पुन्हा प्रयत्न करा.'
+          : 'नेटवर्क किंवा सर्व्हरशी संपर्क होऊ शकला नाही. कृपया पुन्हा प्रयत्न करा.';
+        messages[typingIdx] = { sender: 'bot', text: reason };
       }
       renderChat();
     }
