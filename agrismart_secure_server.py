@@ -224,7 +224,6 @@ HTML_PAGE = """<!DOCTYPE html>
   </style>
 </head>
 <body>
-  <!-- SPLASH ANIMATION OVERLAY -->
   <div id="splashScreen">
     <div class="splash-ring">
       <div class="splash-inner">
@@ -244,8 +243,6 @@ HTML_PAGE = """<!DOCTYPE html>
 
   <div id="appShell" class="ks-shell dark">
     <div class="ks-frame">
-
-      <!-- FULL-SCREEN LOGIN PAGE -->
       <div id="loginGate" class="hidden">
         <div class="login-card">
           <div class="logo-badge">
@@ -310,7 +307,6 @@ HTML_PAGE = """<!DOCTYPE html>
         </div>
       </div>
 
-      <!-- MAIN APPLICATION -->
       <div id="mainAppContainer" class="hidden">
         <header class="ks-top">
           <div style="min-width:0;">
@@ -666,17 +662,9 @@ HTML_PAGE = """<!DOCTYPE html>
       ).join('');
     }
 
-    function onStateChange() {
-      populateDistricts(document.getElementById('selState').value, '');
-    }
-
-    function onDistrictChange() {
-      populateTalukas(document.getElementById('selDistrict').value, '');
-    }
-
-    function onTalukaChange() {
-      populateVillages(document.getElementById('selTaluka').value, '');
-    }
+    function onStateChange() { populateDistricts(document.getElementById('selState').value, ''); }
+    function onDistrictChange() { populateTalukas(document.getElementById('selDistrict').value, ''); }
+    function onTalukaChange() { populateVillages(document.getElementById('selTaluka').value, ''); }
 
     function setVerifyStatus(ok, text) {
       isVerified = !!ok;
@@ -845,9 +833,7 @@ HTML_PAGE = """<!DOCTYPE html>
       populateVillages(farmerProfile.taluka || '', farmerProfile.village || '');
     }
 
-    function reopenLogin() {
-      showLoginGate();
-    }
+    function reopenLogin() { showLoginGate(); }
 
     function matchOption(selectEl, candidates) {
       if (!selectEl) return '';
@@ -1459,16 +1445,19 @@ def call_gemini(question: str, image_data_url: str, history: list, crop: str, va
 
 @app.route("/api/ask", methods=["POST"])
 def api_ask():
-    data = request.get_json(silent=True) or {}
-    question = str(data.get("question") or "").strip()
-    image_data_url = str(data.get("image") or "")
-    history = data.get("history") if isinstance(data.get("history"), list) else []
-    crop = str(data.get("crop") or "")
-    variety = str(data.get("variety") or "")
-    stage = str(data.get("stage") or "")
-    region = str(data.get("region") or "")
-    reply = call_gemini(question, image_data_url, history, crop, variety, stage, region)
-    return jsonify({"reply": reply})
+    try:
+        data = request.get_json(silent=True) or {}
+        question = str(data.get("question") or "").strip()
+        image_data_url = str(data.get("image") or "")
+        history = data.get("history") if isinstance(data.get("history"), list) else []
+        crop = str(data.get("crop") or "")
+        variety = str(data.get("variety") or "")
+        stage = str(data.get("stage") or "")
+        region = str(data.get("region") or "")
+        reply = call_gemini(question, image_data_url, history, crop, variety, stage, region)
+        return jsonify({"reply": reply})
+    except Exception as exc:
+        return jsonify({"reply": f"सर्व्हरवर अंतर्गत त्रुटी आली: {str(exc)[:180]}"})
 
 @app.route("/")
 def index():
