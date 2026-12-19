@@ -46,14 +46,15 @@ HTML_PAGE = """<!DOCTYPE html>
     }
     .ks-top {
       display: flex; align-items: center; justify-content: space-between;
-      padding: 14px 16px; background: var(--surface);
+      padding: 12px 14px; background: var(--surface);
       border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 20;
+      gap: 8px;
     }
     .ks-icon-btn {
-      width: 38px; height: 38px; border-radius: 10px;
+      width: 36px; height: 36px; border-radius: 10px;
       border: 1px solid var(--border); background: var(--surface-2);
       color: var(--text); display: inline-flex; align-items: center;
-      justify-content: center; cursor: pointer; font-size: 16px; flex-shrink: 0;
+      justify-content: center; cursor: pointer; font-size: 15px; flex-shrink: 0;
     }
     .ks-main {
       flex: 1; padding: 14px 14px 190px;
@@ -125,13 +126,18 @@ HTML_PAGE = """<!DOCTYPE html>
       border: none; background: var(--accent); color: var(--accent-text);
       font-weight: 700; font-size: 14px; cursor: pointer;
     }
+    .ks-secondary-btn {
+      padding: 8px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-size: 12px; cursor: pointer;
+    }
     .hidden { display: none !important; }
     .modal-bg {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      position: fixed; inset: 0; background: rgba(0,0,0,0.78);
       z-index: 45; display: flex; justify-content: center; align-items: flex-end;
     }
     .modal-box {
-      width: 100%; max-width: 480px; max-height: 85vh;
+      width: 100%; max-width: 480px; max-height: 88vh;
       overflow-y: auto; border-radius: 20px 20px 0 0;
     }
   </style>
@@ -140,11 +146,14 @@ HTML_PAGE = """<!DOCTYPE html>
   <div id="appShell" class="ks-shell dark">
     <div class="ks-frame">
       <header class="ks-top">
-        <div>
-          <div style="font-size:18px;font-weight:700;">किसान साथी — AI असिस्टंट</div>
-          <div style="font-size:12px;color:var(--muted);">कोणताही प्रश्न किंवा फोटो विचारा</div>
+        <div style="min-width:0;">
+          <div style="font-size:17px;font-weight:700;">किसान साथी — AI असिस्टंट</div>
+          <div id="farmerBanner" onclick="openLoginModal()" style="font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ईमेल लॉगिन करा (ऑटो प्रोफाइल व गाव)
+          </div>
         </div>
-        <div style="display:flex;gap:8px;">
+        <div style="display:flex;gap:6px;">
+          <button class="ks-icon-btn" onclick="openLoginModal()" title="ईमेल प्रोफाइल">👤</button>
           <button class="ks-icon-btn" onclick="clearChat()" title="संवाद साफ करा">🗑️</button>
           <button class="ks-icon-btn" id="themeBtn" onclick="toggleTheme()" title="थीम बदला">☀️</button>
         </div>
@@ -153,9 +162,15 @@ HTML_PAGE = """<!DOCTYPE html>
       <main class="ks-main">
         <section id="tab-home">
           <div class="ks-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <div style="font-weight:700;font-size:16px;">माझी शेती स्थिती</div>
-              <button class="ks-icon-btn" onclick="speakMarathi('माझी शेती स्थिती. आधी पीक निवडा, मग वाण निवडा. त्यानुसार कामांचे वेळापत्रक बदलेल.')">🔊</button>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div>
+                <div style="font-weight:700;font-size:16px;">माझी शेती स्थिती</div>
+                <div id="autoLocationLine" style="font-size:12px;color:var(--muted);margin-top:2px;">📍 गाव/भाग शोधत आहे...</div>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="ks-icon-btn" onclick="detectAutoLocation(true)" title="ऑटो लोकेशन पुन्हा घ्या">📍</button>
+                <button class="ks-icon-btn" onclick="speakMarathi('माझी शेती स्थिती. आधी पीक निवडा, मग वाण निवडा. त्यानुसार कामांचे वेळापत्रक बदलेल.')">🔊</button>
+              </div>
             </div>
             <p style="font-size:13px;color:var(--muted);margin-top:6px;">
               १. पीक निवडा २. वाण निवडा — सल्ला व वेळापत्रक आपोआप बदलेल.
@@ -170,13 +185,13 @@ HTML_PAGE = """<!DOCTYPE html>
             </div>
           </div>
 
-          <div id="previewBox" class="ks-card hidden" style="display:flex;align-items:center;gap:10px;margin-top:14px;">
+          <div id="previewBox" class="ks-card hidden" style="display:flex;align-items:center;gap:10px;">
             <img id="previewImg" src="" alt="फोटो" style="width:58px;height:58px;border-radius:10px;object-fit:cover;" />
             <div style="flex:1;font-size:13px;">फोटो जोडला आहे. प्रश्न पाठवा.</div>
             <button class="ks-icon-btn" onclick="removeImage()">✖</button>
           </div>
 
-          <div id="chatList" class="ks-chat-list" style="margin-top:14px;"></div>
+          <div id="chatList" class="ks-chat-list"></div>
         </section>
 
         <section id="tab-crops" class="hidden">
@@ -185,7 +200,7 @@ HTML_PAGE = """<!DOCTYPE html>
             <p style="font-size:13px;color:var(--muted);margin-top:4px;">कोणत्याही पिकावर क्लिक करून संपूर्ण माहिती व सल्ला पाहा.</p>
             <div id="cropsFullList" style="display:flex;flex-direction:column;gap:12px;margin-top:12px;"></div>
           </div>
-          <div class="ks-card" style="margin-top:14px;">
+          <div class="ks-card">
             <div style="font-weight:700;font-size:15px;margin-bottom:8px;">बाजारभाव स्थिती</div>
             <div style="padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:13px;">
               <div id="marketMsg">या बाजारासाठी आत्ताचे दर उपलब्ध झाले नाहीत. नंतर पुन्हा प्रयत्न करा किंवा जवळचा अन्य बाजार निवडा.</div>
@@ -210,7 +225,10 @@ HTML_PAGE = """<!DOCTYPE html>
         <section id="tab-records" class="hidden">
           <div class="ks-card">
             <div style="display:flex;justify-content:space-between;align-items:center;">
-              <div style="font-weight:700;font-size:17px;">जमीन नोंदी</div>
+              <div>
+                <div style="font-weight:700;font-size:17px;">जमीन नोंदी</div>
+                <div id="recordOwnerSub" style="font-size:12px;color:var(--muted);">ईमेल प्रोफाइलनुसार सेव्ह</div>
+              </div>
               <button class="ks-chip active" onclick="toggleRecordForm()">+ नवी नोंद</button>
             </div>
 
@@ -229,7 +247,7 @@ HTML_PAGE = """<!DOCTYPE html>
                 </div>
               </div>
               <div>
-                <label style="font-size:13px;">ठिकाण / गाव</label>
+                <label style="font-size:13px;">ठिकाण / गाव (ऑटो भरले जाते)</label>
                 <input id="fVillage" class="ks-input" placeholder="उदा. गाव, तालुका" style="margin-top:4px;" />
               </div>
               <div>
@@ -246,7 +264,7 @@ HTML_PAGE = """<!DOCTYPE html>
               </div>
               <button type="submit" class="ks-primary-btn">जतन करा</button>
               <div style="padding:10px;border-radius:10px;background:var(--surface-2);font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <span>या नोंदींमध्ये कोणतीही खाजगी माहिती (आधार, बँक, पॅन इ.) लिहू नका.</span>
+                <span>या नोंदींमध्ये कोणतीही खाजगी माहिती लिहू नका.</span>
                 <button type="button" class="ks-icon-btn" onclick="speakMarathi('या नोंदींमध्ये कोणतीही खाजगी माहिती लिहू नका.')">🔊</button>
               </div>
             </form>
@@ -278,6 +296,42 @@ HTML_PAGE = """<!DOCTYPE html>
     </div>
   </div>
 
+  <!-- LOGIN / FARMER AUTO PROFILE MODAL -->
+  <div id="loginModal" class="modal-bg hidden">
+    <div class="ks-card modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="font-weight:700;font-size:17px;">ईमेल लॉगिन व शेतकरी प्रोफाइल</div>
+        <button class="ks-icon-btn" onclick="closeLoginModal()">✖</button>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin-top:6px;">
+        ईमेल टाकताच नाव व गाव आपोआप घेतले जाईल. त्याच ईमेलने पुन्हा लॉगिन केल्यावर तुमचा डेटा तसाच राहील.
+      </p>
+      <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px;">
+        <div>
+          <label style="font-size:13px;">ईमेल आयडी *</label>
+          <input id="loginEmail" type="email" class="ks-input" placeholder="उदा. ramesh.patil@gmail.com" oninput="autoFillFromEmail()" style="margin-top:4px;" />
+        </div>
+        <div>
+          <label style="font-size:13px;">शेतकऱ्याचे नाव (ईमेलवरून ऑटो)</label>
+          <input id="loginName" class="ks-input" placeholder="नाव" style="margin-top:4px;" />
+        </div>
+        <div>
+          <label style="font-size:13px;">गाव / भाग (लोकेशनवरून ऑटो)</label>
+          <div style="display:flex;gap:8px;margin-top:4px;">
+            <input id="loginVillage" class="ks-input" placeholder="गाव / तालुका / जिल्हा" />
+            <button type="button" class="ks-secondary-btn" onclick="detectAutoLocation(true)">📍 ऑटो</button>
+          </div>
+        </div>
+        <div>
+          <label style="font-size:13px;">बागेची / पिकाची स्टेज</label>
+          <div id="profileStageChips" class="ks-chip-row"></div>
+        </div>
+        <button type="button" class="ks-primary-btn" style="margin-top:6px;" onclick="saveLoginProfile()">लॉगिन व सेव्ह करा</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- CROP DETAIL MODAL -->
   <div id="cropModal" class="modal-bg hidden">
     <div id="cropModalContent" class="ks-card modal-box"></div>
   </div>
@@ -350,25 +404,168 @@ HTML_PAGE = """<!DOCTYPE html>
     const STAGES = ['पेरणी झाली', 'वाढत आहे', 'फुले आली', 'फळे धरली', 'तोडणीस तयार', 'काढणी झाली'];
 
     let darkMode = true;
-    let selectedCrop = null;
-    let selectedVariety = '';
+    let currentEmail = localStorage.getItem('ks_active_email') || '';
+    let farmerProfile = { email: '', name: '', village: '', stage: 'वाढत आहे', cropId: '', variety: '' };
     let attachedImage = null;
     let selectedUnit = 'एकर';
     let selectedStage = 'पेरणी झाली';
-    let messages = [{ sender: 'bot', text: 'नमस्कार! मी तुमचा AI असिस्टंट आहे. कोणताही प्रश्न लिहा/बोला किंवा कोणताही फोटो टाकून माहिती विचारा.' }];
+    let detectedPlace = '';
+    let messages = [{ sender: 'bot', text: 'नमस्कार! मी तुमचा AI असिस्टंट आहे. कोणताही प्रश्न विचारा किंवा फोटो टाका. गरजेनुसार मी तुमच्या भागाची व स्टेजची माहिती घेऊन मार्गदर्शन करीन.' }];
+
+    function emailKey(prefix) {
+      const safe = (currentEmail || 'guest').toLowerCase().trim().replace(/[^a-z0-9@._-]/g, '_');
+      return `${prefix}_${safe}`;
+    }
+
+    function loadProfileForEmail(email) {
+      currentEmail = (email || '').trim().toLowerCase();
+      if (currentEmail) localStorage.setItem('ks_active_email', currentEmail);
+      const raw = localStorage.getItem(emailKey('ks_profile'));
+      if (raw) {
+        farmerProfile = { ...farmerProfile, ...JSON.parse(raw) };
+      } else {
+        farmerProfile = {
+          email: currentEmail,
+          name: guessNameFromEmail(currentEmail),
+          village: detectedPlace || '',
+          stage: 'वाढत आहे',
+          cropId: '',
+          variety: ''
+        };
+      }
+      if (farmerProfile.cropId) {
+        const c = CROPS.find(x => x.id === farmerProfile.cropId);
+        if (c) {
+          document.getElementById('cropLabel').textContent = '१. पीक निवडा — ' + c.name;
+          document.getElementById('varietySection').classList.remove('hidden');
+          renderVarietyAndSchedule(c, farmerProfile.variety || c.varieties[0]);
+        }
+      }
+      updateFarmerUI();
+      renderHome();
+      renderRecords();
+    }
+
+    function saveCurrentProfile() {
+      localStorage.setItem(emailKey('ks_profile'), JSON.stringify(farmerProfile));
+      updateFarmerUI();
+    }
+
+    function guessNameFromEmail(email) {
+      if (!email || !email.includes('@')) return '';
+      const local = email.split('@')[0].replace(/[._-]+/g, ' ');
+      return local.replace(/\b\w/g, ch => ch.toUpperCase()).trim();
+    }
+
+    function autoFillFromEmail() {
+      const em = document.getElementById('loginEmail').value.trim();
+      const nameInp = document.getElementById('loginName');
+      if (em && !nameInp.value.trim()) {
+        nameInp.value = guessNameFromEmail(em);
+      }
+      const vilInp = document.getElementById('loginVillage');
+      if (detectedPlace && !vilInp.value.trim()) {
+        vilInp.value = detectedPlace;
+      }
+    }
+
+    function updateFarmerUI() {
+      const banner = document.getElementById('farmerBanner');
+      const ownerSub = document.getElementById('recordOwnerSub');
+      if (currentEmail) {
+        const label = farmerProfile.name ? `${farmerProfile.name} (${currentEmail})` : currentEmail;
+        banner.textContent = `👤 ${label} • स्टेज: ${farmerProfile.stage || 'वाढत आहे'}`;
+        ownerSub.textContent = `${label} च्या नावावर सेव्ह`;
+      } else {
+        banner.textContent = 'ईमेल लॉगिन करा (ऑटो प्रोफाइल व गाव)';
+        ownerSub.textContent = 'ईमेल लॉगिन केल्यास डेटा खात्याशी जोडला राहील';
+      }
+      const placeText = farmerProfile.village || detectedPlace || 'गाव शोधले जात आहे...';
+      document.getElementById('autoLocationLine').textContent = `📍 भाग/गाव: ${placeText} • स्टेज: ${farmerProfile.stage || 'वाढत आहे'}`;
+      const fVil = document.getElementById('fVillage');
+      if (fVil && !fVil.value.trim() && (farmerProfile.village || detectedPlace)) {
+        fVil.value = farmerProfile.village || detectedPlace;
+      }
+    }
+
+    function openLoginModal() {
+      document.getElementById('loginEmail').value = currentEmail || '';
+      document.getElementById('loginName').value = farmerProfile.name || guessNameFromEmail(currentEmail);
+      document.getElementById('loginVillage').value = farmerProfile.village || detectedPlace || '';
+      renderProfileStageChips();
+      document.getElementById('loginModal').classList.remove('hidden');
+    }
+
+    function closeLoginModal() {
+      document.getElementById('loginModal').classList.add('hidden');
+    }
+
+    function renderProfileStageChips() {
+      document.getElementById('profileStageChips').innerHTML = STAGES.map(st =>
+        `<button type="button" class="ks-chip ${(farmerProfile.stage || 'वाढत आहे') === st ? 'active' : ''}" onclick="farmerProfile.stage='${st}';renderProfileStageChips();">${st}</button>`
+      ).join('');
+    }
+
+    function saveLoginProfile() {
+      const em = document.getElementById('loginEmail').value.trim().toLowerCase();
+      if (!em || !em.includes('@')) {
+        alert('कृपया योग्य ईमेल आयडी टाका.');
+        return;
+      }
+      currentEmail = em;
+      localStorage.setItem('ks_active_email', currentEmail);
+      farmerProfile.email = currentEmail;
+      farmerProfile.name = document.getElementById('loginName').value.trim() || guessNameFromEmail(currentEmail);
+      farmerProfile.village = document.getElementById('loginVillage').value.trim() || detectedPlace || '';
+      saveCurrentProfile();
+      closeLoginModal();
+      renderRecords();
+      messages.push({
+        sender: 'bot',
+        text: `स्वागत आहे ${farmerProfile.name || currentEmail}! तुमचे प्रोफाइल व गाव (${farmerProfile.village || 'ऑटो लोकेशन'}) जतन केले आहे.`
+      });
+      renderChat();
+    }
+
+    async function detectAutoLocation(forceUpdateVillage = false) {
+      if (!navigator.geolocation) {
+        document.getElementById('autoLocationLine').textContent = '📍 लोकेशन उपलब्ध नाही';
+        return;
+      }
+      document.getElementById('autoLocationLine').textContent = '📍 लोकेशनवरून गाव शोधत आहे...';
+      navigator.geolocation.getCurrentPosition(async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        let placeName = `${lat.toFixed(2)}, ${lon.toFixed(2)}`;
+        try {
+          const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=mr,en`);
+          const j = await r.json();
+          const addr = j.address || {};
+          const parts = [addr.village || addr.town || addr.suburb || addr.city, addr.county || addr.state_district, addr.state].filter(Boolean);
+          if (parts.length) placeName = parts.slice(0, 3).join(', ');
+        } catch (e) {}
+        detectedPlace = placeName;
+        if (forceUpdateVillage || !farmerProfile.village) {
+          farmerProfile.village = placeName;
+          saveCurrentProfile();
+        }
+        updateFarmerUI();
+      }, () => {
+        document.getElementById('autoLocationLine').textContent = '📍 लोकेशन परवानगी दिल्यास गाव ऑटो येईल';
+      }, { timeout: 8000 });
+    }
 
     function pickSmoothVoice() {
       if (!('speechSynthesis' in window)) return null;
       const voices = window.speechSynthesis.getVoices() || [];
       if (!voices.length) return null;
       const mrVoices = voices.filter(v => (v.lang || '').toLowerCase().startsWith('mr'));
-      const hiOrInVoices = voices.filter(v => {
+      const inVoices = voices.filter(v => {
         const l = (v.lang || '').toLowerCase();
         return l.startsWith('hi') || l.includes('-in');
       });
-      const pool = mrVoices.length ? mrVoices : (hiOrInVoices.length ? hiOrInVoices : voices);
-      const preferred = pool.find(v => /google|natural|neural|female|india|lekha|swara/i.test(v.name));
-      return preferred || pool[0];
+      const pool = mrVoices.length ? mrVoices : (inVoices.length ? inVoices : voices);
+      return pool.find(v => /google|natural|neural|female|india|lekha|swara/i.test(v.name)) || pool[0];
     }
 
     function speakMarathi(text) {
@@ -413,7 +610,7 @@ HTML_PAGE = """<!DOCTYPE html>
     function renderHome() {
       const grid = document.getElementById('cropGrid');
       grid.innerHTML = CROPS.map(c => `
-        <button class="ks-crop-tile ${selectedCrop && selectedCrop.id === c.id ? 'active' : ''}" onclick="selectCrop('${c.id}')">
+        <button class="ks-crop-tile ${farmerProfile.cropId === c.id ? 'active' : ''}" onclick="selectCrop('${c.id}')">
           <img src="${c.image}" alt="${c.name}" />
           <div style="padding:6px 4px;font-size:13px;font-weight:600;">${c.name}</div>
         </button>
@@ -426,21 +623,26 @@ HTML_PAGE = """<!DOCTYPE html>
     }
 
     function selectCrop(id) {
-      selectedCrop = CROPS.find(c => c.id === id);
-      selectedVariety = selectedCrop.varieties[0];
-      document.getElementById('cropLabel').textContent = '१. पीक निवडा — ' + selectedCrop.name;
+      const c = CROPS.find(x => x.id === id);
+      if (!c) return;
+      farmerProfile.cropId = c.id;
+      farmerProfile.variety = c.varieties[0];
+      saveCurrentProfile();
+      document.getElementById('cropLabel').textContent = '१. पीक निवडा — ' + c.name;
       document.getElementById('varietySection').classList.remove('hidden');
       renderHome();
-      renderVarietyAndSchedule();
+      renderVarietyAndSchedule(c, farmerProfile.variety);
     }
 
-    function renderVarietyAndSchedule() {
-      if (!selectedCrop) return;
-      document.getElementById('varietyChips').innerHTML = selectedCrop.varieties.map(v =>
-        `<button class="ks-chip ${selectedVariety === v ? 'active' : ''}" onclick="selectVariety('${v}')">${v}</button>`
+    function renderVarietyAndSchedule(cropObj, varietyVal) {
+      const c = cropObj || CROPS.find(x => x.id === farmerProfile.cropId);
+      if (!c) return;
+      const vNow = varietyVal || farmerProfile.variety || c.varieties[0];
+      document.getElementById('varietyChips').innerHTML = c.varieties.map(v =>
+        `<button class="ks-chip ${vNow === v ? 'active' : ''}" onclick="selectVariety('${v}')">${v}</button>`
       ).join('');
-      document.getElementById('scheduleTitle').textContent = selectedCrop.name + ' — दिवसानुसार कामांचे वेळापत्रक';
-      document.getElementById('scheduleList').innerHTML = selectedCrop.schedule.map(s => `
+      document.getElementById('scheduleTitle').textContent = c.name + ' — दिवसानुसार कामांचे वेळापत्रक';
+      document.getElementById('scheduleList').innerHTML = c.schedule.map(s => `
         <div style="padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <div>
             <div style="font-weight:700;font-size:13px;">${s.range}</div>
@@ -452,7 +654,8 @@ HTML_PAGE = """<!DOCTYPE html>
     }
 
     function selectVariety(v) {
-      selectedVariety = v;
+      farmerProfile.variety = v;
+      saveCurrentProfile();
       renderVarietyAndSchedule();
     }
 
@@ -485,6 +688,7 @@ HTML_PAGE = """<!DOCTYPE html>
 
       const finalTxt = txt || 'हा फोटो पाहून काय दिसते ते आणि सविस्तर माहिती सांगा.';
       const imgToSend = rawImg ? await shrinkDataUrl(rawImg) : null;
+      const activeCrop = CROPS.find(x => x.id === farmerProfile.cropId);
 
       const historyPayload = messages.slice(-8).map(m => ({
         role: m.sender === 'user' ? 'user' : 'model',
@@ -505,8 +709,11 @@ HTML_PAGE = """<!DOCTYPE html>
             question: finalTxt,
             image: imgToSend,
             history: historyPayload,
-            crop: selectedCrop ? selectedCrop.name : '',
-            variety: selectedVariety || ''
+            crop: activeCrop ? activeCrop.name : '',
+            variety: farmerProfile.variety || '',
+            stage: farmerProfile.stage || '',
+            village: farmerProfile.village || detectedPlace || '',
+            farmerName: farmerProfile.name || ''
           })
         });
         const data = await res.json();
@@ -677,6 +884,10 @@ HTML_PAGE = """<!DOCTYPE html>
 
     function toggleRecordForm() {
       document.getElementById('recordForm').classList.toggle('hidden');
+      const fVil = document.getElementById('fVillage');
+      if (!fVil.value.trim() && (farmerProfile.village || detectedPlace)) {
+        fVil.value = farmerProfile.village || detectedPlace;
+      }
       renderStageChips();
     }
 
@@ -699,21 +910,22 @@ HTML_PAGE = """<!DOCTYPE html>
         farmName: document.getElementById('fName').value.trim(),
         area: document.getElementById('fArea').value.trim(),
         unit: selectedUnit,
-        village: document.getElementById('fVillage').value.trim() || 'नमूद नाही',
+        village: document.getElementById('fVillage').value.trim() || farmerProfile.village || detectedPlace || 'नमूद नाही',
         crop: document.getElementById('fCrop').value.trim() || 'पीक',
         stage: selectedStage,
         notes: document.getElementById('fNotes').value.trim()
       };
-      const list = JSON.parse(localStorage.getItem('kisan_records_py') || '[]');
+      const k = emailKey('kisan_records_py');
+      const list = JSON.parse(localStorage.getItem(k) || '[]');
       list.unshift(rec);
-      localStorage.setItem('kisan_records_py', JSON.stringify(list));
+      localStorage.setItem(k, JSON.stringify(list));
       e.target.reset();
       document.getElementById('recordForm').classList.add('hidden');
       renderRecords();
     }
 
     function renderRecords() {
-      const list = JSON.parse(localStorage.getItem('kisan_records_py') || '[]');
+      const list = JSON.parse(localStorage.getItem(emailKey('kisan_records_py')) || '[]');
       const box = document.getElementById('recordsList');
       if (!list.length) {
         box.innerHTML = '<div style="font-size:13px;color:var(--muted);">अजून कोणतीही नोंद नाही. "+ नवी नोंद" दाबून नोंद करा.</div>';
@@ -728,9 +940,9 @@ HTML_PAGE = """<!DOCTYPE html>
       `).join('');
     }
 
-    renderHome();
+    loadProfileForEmail(currentEmail);
     renderCropsTab();
-    renderRecords();
+    detectAutoLocation(false);
   </script>
 </body>
 </html>
@@ -778,26 +990,32 @@ def discover_models(api_key: str):
             candidates.append(fallback)
     return candidates
 
-def call_gemini(question: str, image_data_url: str, history: list, crop: str, variety: str) -> str:
+def call_gemini(question: str, image_data_url: str, history: list, crop: str, variety: str, stage: str, village: str, farmer_name: str) -> str:
     if not GEMINI_API_KEY:
         return (
             "GEMINI_API_KEY मिळाली नाही. Render च्या Environment मध्ये GEMINI_API_KEY जोडा "
             "आणि सर्व्हर रीस्टार्ट करा."
         )
 
-    context_bits = []
+    ctx_bits = []
+    if farmer_name:
+        ctx_bits.append(f"शेतकरी: {farmer_name}")
+    if village:
+        ctx_bits.append(f"भाग/गाव: {village}")
     if crop:
-        context_bits.append(f"सध्या निवडलेले पीक: {crop}")
+        ctx_bits.append(f"पीक: {crop}")
     if variety:
-        context_bits.append(f"वाण: {variety}")
-    ctx_str = (" (" + ", ".join(context_bits) + ")") if context_bits else ""
+        ctx_bits.append(f"वाण: {variety}")
+    if stage:
+        ctx_bits.append(f"सद्य स्टेज: {stage}")
+    ctx_str = (" शेतकऱ्याची माहिती: " + ", ".join(ctx_bits) + ".") if ctx_bits else ""
 
     system_instruction = (
-        "तू एक सर्वसमावेशक, हुशार आणि मदतीला तत्पर AI असिस्टंट आहात. वापरकर्त्याने जगातील कोणत्याही "
-        "विषयावर कोणताही प्रश्न विचारला किंवा कोणताही फोटो पाठवला (मग तो शेती, पीक, फळ/मणी/साईज, "
-        "रोग, विज्ञान, तंत्रज्ञान, दैनंदिन जीवन किंवा कोणतीही वस्तू/चित्र असो), तर फोटो व प्रश्न काळजीपूर्वक "
-        "पाहून स्पष्ट, अचूक आणि सोप्या मराठीत थेट उत्तर द्या. फोटोमध्ये काय दिसते, त्याची साईज/स्थिती "
-        "काय वाटते आणि त्याबद्दल उपयुक्त माहिती काय आहे हे नीट समजावून सांगा." + ctx_str
+        "तू एक सर्वसमावेशक, हुशार आणि मदतीला तत्पर AI असिस्टंट व 'पीक डॉक्टर' आहात. "
+        "कोणताही प्रश्न किंवा कोणताही फोटो आल्यास स्पष्ट, अचूक आणि सोप्या मराठीत थेट उत्तर द्या. "
+        "शेतकऱ्याच्या भागाचा आणि पिकाच्या स्टेजचा संदर्भ घेऊन उपयोगी मार्गदर्शन करा; आणि आवश्यक "
+        "वाटल्यास शेवटी एक-दोन सोपे प्रश्न विचारून अधिक अचूक मदत करा (उदा. बागेची स्टेज किंवा भाग कोणता आहे?)."
+        + ctx_str
     )
 
     contents = []
@@ -872,7 +1090,10 @@ def api_ask():
     history = data.get("history") if isinstance(data.get("history"), list) else []
     crop = str(data.get("crop") or "")
     variety = str(data.get("variety") or "")
-    reply = call_gemini(question, image_data_url, history, crop, variety)
+    stage = str(data.get("stage") or "")
+    village = str(data.get("village") or "")
+    farmer_name = str(data.get("farmerName") or "")
+    reply = call_gemini(question, image_data_url, history, crop, variety, stage, village, farmer_name)
     return jsonify({"reply": reply})
 
 @app.route("/")
