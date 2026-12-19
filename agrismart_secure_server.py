@@ -54,22 +54,22 @@ HTML_PAGE = """<!DOCTYPE html>
       background: radial-gradient(circle at 50% 35%, #164e32 0%, #07130d 72%);
       color: #eefaf3; display: flex; flex-direction: column;
       align-items: center; justify-content: center; padding: 24px; text-align: center;
-      transition: opacity 0.4s ease, transform 0.4s ease;
+      transition: opacity 0.35s ease;
     }
-    #splashScreen.fade-out { opacity: 0; transform: scale(1.03); pointer-events: none; }
+    #splashScreen.fade-out { opacity: 0; pointer-events: none; }
     .splash-ring {
       width: 122px; height: 122px; border-radius: 34px;
       background: linear-gradient(145deg, #22c55e, #0f766e);
       padding: 3px; box-shadow: 0 18px 42px rgba(34, 197, 94, 0.35);
-      animation: splashPop 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      animation: splashPop 0.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
     .splash-inner {
       width: 100%; height: 100%; border-radius: 31px;
       background: #0b2217; display: flex; align-items: center; justify-content: center;
     }
     @keyframes splashPop {
-      0% { transform: scale(0.55) rotate(-8deg); opacity: 0; }
-      70% { transform: scale(1.06) rotate(2deg); opacity: 1; }
+      0% { transform: scale(0.6) rotate(-6deg); opacity: 0; }
+      75% { transform: scale(1.04) rotate(1deg); opacity: 1; }
       100% { transform: scale(1) rotate(0deg); opacity: 1; }
     }
     .splash-bar {
@@ -79,17 +79,17 @@ HTML_PAGE = """<!DOCTYPE html>
     .splash-bar > div {
       height: 100%; width: 0%; border-radius: 999px;
       background: linear-gradient(90deg, #4ade80, #22c55e);
-      animation: loadBar 1.3s ease-in-out forwards;
+      animation: loadBar 1.1s ease-in-out forwards;
     }
     @keyframes loadBar {
       0% { width: 0%; }
-      65% { width: 80%; }
+      65% { width: 82%; }
       100% { width: 100%; }
     }
 
     /* FULL LOGIN PAGE */
     #loginGate {
-      min-height: 100vh; width: 100%; padding: 18px 16px 32px;
+      width: 100%; padding: 18px 16px 32px;
       display: flex; flex-direction: column; justify-content: center;
       background: var(--bg);
     }
@@ -1454,12 +1454,15 @@ HTML_PAGE = """<!DOCTYPE html>
       `).join('');
     }
 
+    let splashDone = false;
     function finishSplashAndOpen() {
+      if (splashDone) return;
+      splashDone = true;
       try {
         const splash = document.getElementById('splashScreen');
         if (splash) {
-          splash.classList.add('fade-out');
-          setTimeout(() => splash.classList.add('hidden'), 420);
+          splash.style.display = 'none';
+          splash.classList.add('hidden');
         }
         const completeProfile = Boolean(
           currentEmail &&
@@ -1470,6 +1473,7 @@ HTML_PAGE = """<!DOCTYPE html>
           farmerProfile.village
         );
         if (completeProfile) {
+          document.getElementById('loginGate').classList.add('hidden');
           document.getElementById('mainAppContainer').classList.remove('hidden');
         } else {
           showLoginGate();
@@ -1479,11 +1483,12 @@ HTML_PAGE = """<!DOCTYPE html>
       }
     }
 
-    setTimeout(finishSplashAndOpen, 1300);
-
     try { loadProfileForEmail(currentEmail); } catch (e) {}
     try { renderCropsTab(); } catch (e) {}
     try { detectAutoLocation(); } catch (e) {}
+
+    setTimeout(finishSplashAndOpen, 1150);
+    window.addEventListener('load', () => setTimeout(finishSplashAndOpen, 600));
   </script>
 </body>
 </html>
