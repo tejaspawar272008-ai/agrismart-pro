@@ -10,7 +10,7 @@ app = Flask(__name__)
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 PREFERRED_MODEL = os.environ.get("GEMINI_MODEL", "").strip()
 
-HTML_PAGE = """<!DOCTYPE html>
+HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="mr">
 <head>
   <meta charset="UTF-8" />
