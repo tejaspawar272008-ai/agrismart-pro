@@ -191,7 +191,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       box-shadow: 0 0 0 1px var(--accent);
     }
     .ks-crop-img-wrap {
-      width: 100%; height: 82px; background: #091b12;
+      width: 100%; height: 84px; background: #091b12;
       display: flex; align-items: center; justify-content: center;
       overflow: hidden; position: relative;
     }
@@ -458,11 +458,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div class="ks-card">
               <div id="cropsMenuHeading" style="font-weight:700;font-size:16px;">पिके — विभागवार यादी</div>
               <p id="cropsMenuSub" style="font-size:12px;color:var(--muted);margin-top:2px;">
-                3D फोटोवरून पीक ओळखून वाण व स्थिती निवडा. चुकीने निवडलेले पीक ✖ दाबून काढून टाकता येईल.
+                चार्टमधील सर्व पिकांची स्वतंत्र चित्रे, वाण व स्थिती निवडा. चुकीने निवडलेले पीक ✖ दाबून काढता येईल.
               </p>
 
               <div class="ks-search-box">
-                <input id="cropSearchInput" type="text" class="ks-input" placeholder="पीक किंवा वाण शोधा (उदा. द्राक्ष, तूर, टोमॅटो...)" oninput="renderCropsTab()" />
+                <input id="cropSearchInput" type="text" class="ks-input" placeholder="पीक किंवा वाण शोधा (उदा. द्राक्ष, तूर, टोमॅटो, झेंडू...)" oninput="renderCropsTab()" />
                 <button type="button" class="ks-icon-btn" onclick="startVoiceForInput('cropSearchInput')" title="आवाजाने पीक शोधा">🎤</button>
                 <button type="button" class="ks-icon-btn" onclick="clearCropSearch()" title="सर्च साफ करा">✖</button>
               </div>
@@ -631,7 +631,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       'जुन्नर': ['जुन्नर', 'नारायणगाव', 'आळेफाटा', 'ओतूर', 'बेल्हे']
     };
 
-    /* 3D स्टुडिओ रेंडर लूक असलेली स्वतंत्र पिकांची चित्रे */
+    /* प्रत्येक पिकासाठी खऱ्यासारखी/3D उठावदार चित्रनिर्मिती */
     function make3DCropArt(kind) {
       const defs = `
         <defs>
@@ -845,8 +845,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
           { id: 'wheat', name: 'गहू', img: make3DCropArt('wheat'), varieties: ['लोकवन', 'एचडी-२९६७', 'एचडी-२१८९', 'त्र्यंबक (एनआयएडब्ल्यू-३०१)', 'नेट्रावती (एनआयएडब्ल्यू-९१७)', 'गोदावरी (एनआयएडब्ल्यू-१४१५)', 'फुले समाधान'] },
           { id: 'jowar', name: 'ज्वारी', img: make3DCropArt('jowar'), varieties: ['मालदांडी ३५-१', 'फुले वसुंधरा', 'फुले रेवती', 'सीएसएच-९', 'परभणी मोती', 'सीएसएच-२५'] },
           { id: 'bajra', name: 'बाजरी', img: make3DCropArt('bajra'), varieties: ['धनशक्ती', 'महाबीज बाजरी', '८६-एम-८६', 'प्रो-अॅग्रो बाजरी', 'आदिशक्ती'] },
+          { id: 'maize', name: 'मका', img: make3DCropArt('maize'), varieties: ['संकरित मका', 'आफ्रिकन टॉल', 'स्वीट कॉर्न', 'बेबी कॉर्न', 'पी-३३९६', 'फुले महाकांक्षा'] },
           { id: 'nachni', name: 'नाचणी', img: make3DCropArt('nachni'), varieties: ['फुले नाचणी', 'दापोली-१', 'कोकण नाचणी', 'स्थानीय वाण'] },
-          { id: 'maize', name: 'मका', img: make3DCropArt('maize'), varieties: ['संकरित मका', 'आफ्रिकन टॉल', 'स्वीट कॉर्न', 'बेबी कॉर्न', 'पी-३३९६', 'फुले महाकांक्षा'] }
+          { id: 'barley_jav', name: 'जव', img: make3DCropArt('wheat'), varieties: ['स्थानिक जव', 'संकरित जव'] },
+          { id: 'varai_bhagar', name: 'वरई / भगर', img: make3DCropArt('rice'), varieties: ['फुले वरई', 'कोकण भगर', 'स्थानिक वाण'] },
+          { id: 'rala_kangni', name: 'राळा / कांगणी', img: make3DCropArt('jowar'), varieties: ['स्थानिक राळा', 'सुधारित वाण'] },
+          { id: 'sava', name: 'सावा', img: make3DCropArt('rice'), varieties: ['कोकण सावा', 'स्थानिक वाण'] },
+          { id: 'kodra', name: 'कोद्रा', img: make3DCropArt('jowar'), varieties: ['स्थानिक कोद्रा', 'सुधारित वाण'] },
+          { id: 'chena', name: 'चेना', img: make3DCropArt('rice'), varieties: ['स्थानिक चेना', 'सुधारित वाण'] }
         ]
       },
       {
@@ -854,25 +860,40 @@ HTML_PAGE = r"""<!DOCTYPE html>
         title: 'कडधान्ये',
         items: [
           { id: 'tur', name: 'तूर', img: make3DCropArt('soybean'), varieties: ['बीडीएन-७११', 'आयसीपीएल-८७', 'फुले तृप्ती', 'विपुला तूर', 'अमर तूर'] },
+          { id: 'chickpea', name: 'हरभरा', img: make3DCropArt('groundnut'), varieties: ['विजय', 'दिग्विजय', 'जाकी-९२१८', 'विशाल', 'फुले विक्रम', 'बीडीएनजी-७९७'] },
           { id: 'moong', name: 'मूग', img: make3DCropArt('okra'), varieties: ['कोपरगाव मूग', 'वैभव मूग', 'बीएम-४', 'उत्कर्ष मूग', 'पीकेव्ही ग्रीन गोल्ड'] },
           { id: 'udid', name: 'उडीद', img: make3DCropArt('soybean'), varieties: ['टीएयु-१', 'बीडीयु-१', 'पीडीकेव्ही ब्लॅक गोल्ड', 'अकोला उडीद'] },
-          { id: 'chickpea', name: 'हरभरा', img: make3DCropArt('groundnut'), varieties: ['विजय', 'दिग्विजय', 'जाकी-९२१८', 'विशाल', 'फुले विक्रम', 'बीडीएनजी-७९७'] },
           { id: 'matki', name: 'मटकी', img: make3DCropArt('soybean'), varieties: ['एमबीएस-२७', 'फुले मटकी', 'अकोला मटकी'] },
+          { id: 'kulith', name: 'कुळीथ', img: make3DCropArt('groundnut'), varieties: ['फुले कुळीथ', 'स्थानिक वाण'] },
           { id: 'masoor', name: 'मसूर', img: make3DCropArt('tomato'), varieties: ['फुले मसूर', 'पूसा मसूर', 'स्थानिक वाण'] },
+          { id: 'vatana', name: 'वाटाणा', img: make3DCropArt('okra'), varieties: ['अर्केल', 'मटर वाटाणा', 'स्थानिक वाण'] },
           { id: 'cowpea', name: 'चवळी', img: make3DCropArt('okra'), varieties: ['फुले पांढरी', 'कोकण सदाबहार', 'पूसा कोमल'] },
-          { id: 'val_pavta', name: 'वाल / पावटा', img: make3DCropArt('soybean'), varieties: ['कोकण भूषण', 'फुले सुरेखा', 'स्थानिक वाल'] }
+          { id: 'val', name: 'वाल', img: make3DCropArt('soybean'), varieties: ['कोकण भूषण', 'फुले सुरेखा', 'स्थानिक वाल'] },
+          { id: 'pavta', name: 'पावटा', img: make3DCropArt('okra'), varieties: ['स्थानिक पावटा', 'सुधारित वाण'] },
+          { id: 'ghevda', name: 'घेवडा', img: make3DCropArt('chili'), varieties: ['कंटाळ / फ्रेंच घेवडा', 'स्थानिक वाण'] },
+          { id: 'rajma', name: 'राजमा', img: make3DCropArt('chili'), varieties: ['लाल राजमा', 'चित्रा राजमा', 'स्थानिक वाण'] },
+          { id: 'lakh', name: 'लाख', img: make3DCropArt('soybean'), varieties: ['स्थानिक वाण'] },
+          { id: 'gavar', name: 'गवार', img: make3DCropArt('okra'), varieties: ['पुसा नवबहार', 'शरद बहार', 'स्थानिक गवार'] },
+          { id: 'barbati', name: 'बरबटी', img: make3DCropArt('okra'), varieties: ['स्थानिक बरबटी', 'सुधारित वाण'] },
+          { id: 'muth', name: 'मुठ', img: make3DCropArt('soybean'), varieties: ['स्थानिक वाण'] },
+          { id: 'khesari', name: 'खेसारी', img: make3DCropArt('soybean'), varieties: ['स्थानिक वाण'] },
+          { id: 'kulthi', name: 'कुलथी', img: make3DCropArt('groundnut'), varieties: ['स्थानिक वाण'] },
+          { id: 'math', name: 'माठ', img: make3DCropArt('soybean'), varieties: ['स्थानिक वाण'] },
+          { id: 'kandi', name: 'कानडी', img: make3DCropArt('soybean'), varieties: ['स्थानिक वाण'] },
+          { id: 'lobiya', name: 'लोबिया', img: make3DCropArt('okra'), varieties: ['स्थानिक लोबिया', 'सुधारित वाण'] }
         ]
       },
       {
         id: 'oilseeds',
         title: 'तेलबिया',
         items: [
+          { id: 'soybean', name: 'सोयाबीन', img: make3DCropArt('soybean'), varieties: ['जेएस-३३५', 'जेएस-९३०५', 'जेएस-९५६०', 'एमएयुएस-७१', 'एमएयुएस-१५८', 'एमएयुएस-१६२', 'केडीएस-७२६ (फुले संगम)', 'केडीएस-३४४'] },
           { id: 'groundnut', name: 'भुईमूग', img: make3DCropArt('groundnut'), varieties: ['टॅग-२४', 'जेएल-५०१', 'एसबी-११', 'फुले प्रगती', 'फुले उन्नती', 'टीपीजी-४१', 'कोकण गौरव'] },
           { id: 'sesame', name: 'तीळ', img: make3DCropArt('wheat'), varieties: ['फुले तीळ', 'एकेटी-६४', 'तापी तीळ', 'पांढरा तीळ', 'काळा तीळ'] },
           { id: 'safflower', name: 'करडई', img: make3DCropArt('flower'), varieties: ['भीमा करडई', 'एसएस-५६', 'फुले कुसुमा', 'पीकेव्ही पिंक'] },
           { id: 'sunflower', name: 'सूर्यफूल', img: make3DCropArt('flower'), varieties: ['मॉडर्न सूर्यफूल', 'फुले भास्कर', 'संकरित सूर्यफूल'] },
-          { id: 'soybean', name: 'सोयाबीन', img: make3DCropArt('soybean'), varieties: ['जेएस-३३५', 'जेएस-९३०५', 'जेएस-९५६०', 'एमएयुएस-७१', 'एमएयुएस-१५८', 'एमएयुएस-१६२', 'केडीएस-७२६ (फुले संगम)', 'केडीएस-३४४'] },
-          { id: 'linseed', name: 'जवस', img: make3DCropArt('flower'), varieties: ['पीकेव्ही जवस', 'एलएस-२', 'स्थानिक जवस'] }
+          { id: 'linseed', name: 'अळशी / जवस', img: make3DCropArt('flower'), varieties: ['पीकेव्ही जवस', 'एलएस-२', 'स्थानिक जवस'] },
+          { id: 'erandi', name: 'एरंडी', img: make3DCropArt('custard'), varieties: ['जीसीएच-४', 'संकरित एरंडी', 'स्थानिक वाण'] }
         ]
       },
       {
@@ -881,7 +902,17 @@ HTML_PAGE = r"""<!DOCTYPE html>
         items: [
           { id: 'sugarcane', name: 'ऊस', img: make3DCropArt('sugarcane'), varieties: ['को-८६०३२', 'को-एम-०२६५', 'एमएस-१०००१', 'व्हीएसआय-४३४', 'को-९४०१२', 'को-सी-६७१', 'व्हीएसआय-८००५', 'फुले २६५'] },
           { id: 'cotton', name: 'कापूस', img: make3DCropArt('cotton'), varieties: ['बीटी संकरित वाण (BG-II)', 'देशी कापूस', 'सुपर कॉटन', 'अजित १५५', 'राशी-२', 'मल्लिका', 'पीकेव्ही-०८१', 'यशोधन'] },
-          { id: 'tobacco', name: 'तंबाखू', img: make3DCropArt('leafy'), varieties: ['महाराष्ट्र तंबाखू वाण', 'संकरित वाण', 'स्थानिक वाण'] }
+          { id: 'tobacco', name: 'तंबाखू', img: make3DCropArt('leafy'), varieties: ['महाराष्ट्र तंबाखू वाण', 'संकरित वाण', 'स्थानिक वाण'] },
+          { id: 'tag', name: 'ताग', img: make3DCropArt('leafy'), varieties: ['स्थानिक ताग', 'सुधारित वाण'] },
+          { id: 'ambadi_fiber', name: 'अंबाडी', img: make3DCropArt('flower'), varieties: ['कोकण अंबाडी', 'स्थानिक वाण'] },
+          { id: 'sanei', name: 'सनई', img: make3DCropArt('leafy'), varieties: ['स्थानिक सनई', 'सुधारित वाण'] },
+          { id: 'bamboo', name: 'बांबू', img: make3DCropArt('sugarcane'), varieties: ['माणगा बांबू', 'कळक बांबू', 'बेंबूसा बालकोवा'] },
+          { id: 'rubber', name: 'रबर', img: make3DCropArt('coconut'), varieties: ['आरआरआयआय-१०५', 'स्थानिक वाण'] },
+          { id: 'jute', name: 'जूट (पाटसन)', img: make3DCropArt('leafy'), varieties: ['स्थानिक वाण'] },
+          { id: 'kenaf', name: 'केनाफ', img: make3DCropArt('flower'), varieties: ['स्थानिक वाण'] },
+          { id: 'sisal', name: 'सिसल (रॅमि)', img: make3DCropArt('leafy'), varieties: ['स्थानिक वाण'] },
+          { id: 'meghshingi', name: 'मेघशिंगी (मेस्ता)', img: make3DCropArt('flower'), varieties: ['स्थानिक वाण'] },
+          { id: 'ramtantu', name: 'रामतंतू', img: make3DCropArt('leafy'), varieties: ['स्थानिक वाण'] }
         ]
       },
       {
@@ -892,54 +923,90 @@ HTML_PAGE = r"""<!DOCTYPE html>
           { id: 'pomegranate', name: 'डाळिंब', img: make3DCropArt('pomegranate'), varieties: ['भगवा', 'सुपर भगवा', 'गणेश', 'मृदुला', 'आरक्ता', 'रुबी', 'फुले भगवा सुपर'] },
           { id: 'mango', name: 'आंबा', img: make3DCropArt('mango'), varieties: ['हापूस (अल्फोन्सो)', 'केशर', 'पायरी', 'तोतापुरी', 'रत्ना', 'सिंधू', 'लंगडा', 'दशहरी'] },
           { id: 'banana', name: 'केळी', img: make3DCropArt('banana'), varieties: ['ग्रँड नैन (जी-९)', 'श्रींती', 'बसराई', 'लाल केळी (रेड बनाना)', 'येलक्की', 'सफेद वेलची'] },
-          { id: 'orange_fruit', name: 'संत्रा', img: make3DCropArt('citrus'), varieties: ['नागपुरी संत्रा', 'काटोल गोल्ड', 'संकरित संत्रा'] },
+          { id: 'orange_fruit', name: 'संत्रे', img: make3DCropArt('citrus'), varieties: ['नागपुरी संत्रा', 'काटोल गोल्ड', 'संकरित संत्रा'] },
           { id: 'mosambi', name: 'मोसंबी', img: make3DCropArt('citrus'), varieties: ['न्यूसेलार मोसंबी', 'साई सरबती', 'फुले मोसंबी'] },
           { id: 'lemon', name: 'लिंबू', img: make3DCropArt('lemon'), varieties: ['कागदी लिंबू', 'साई सरबती', 'विक्रम लिंबू', 'प्रमालिनी'] },
           { id: 'guava', name: 'पेरू', img: make3DCropArt('guava'), varieties: ['लखनौ-४९ (सरदार)', 'तायवान पिंक', 'अलाहाबादी सफेदा', 'एल-४९'] },
           { id: 'papaya', name: 'पपई', img: make3DCropArt('papaya'), varieties: ['रेड लेडी', 'तायवान पपई', 'मधुबिंदू', 'पूसा ड्वार्फ'] },
           { id: 'chikoo', name: 'चिकू', img: make3DCropArt('chikoo'), varieties: ['कालीपत्ती चिकू', 'क्रिकेट बॉल', 'पिलीपत्ती'] },
           { id: 'custard_apple', name: 'सीताफळ', img: make3DCropArt('custard'), varieties: ['एनएमके-१ गोल्डन', 'बालानगर', 'फुले जानकी', 'धरुर वाण'] },
+          { id: 'apple', name: 'सफरचंद', img: make3DCropArt('tomato'), varieties: ['संकरित वाण', 'स्थानिक वाण'] },
+          { id: 'pear', name: 'नाशपती', img: make3DCropArt('guava'), varieties: ['स्थानिक वाण'] },
+          { id: 'peach', name: 'आडू', img: make3DCropArt('citrus'), varieties: ['स्थानिक वाण'] },
+          { id: 'pineapple', name: 'अननस', img: make3DCropArt('dragon'), varieties: ['जायंट क्यू', 'मॉरिशस'] },
+          { id: 'coconut', name: 'नारळ', img: make3DCropArt('coconut'), varieties: ['डीसीटी', 'केरा संकरा', 'प्रताप', 'बाणवली'] },
+          { id: 'cashew', name: 'काजू', img: make3DCropArt('mango'), varieties: ['वेंगुर्ला-४', 'वेंगुर्ला-७', 'वेंगुर्ला-८'] },
+          { id: 'jackfruit', name: 'फणस', img: make3DCropArt('custard'), varieties: ['कोकण प्रोलीफिक', 'कापा फणस', 'बरका फणस'] },
           { id: 'amla', name: 'आवळा', img: make3DCropArt('guava'), varieties: ['एनए-७', 'कृष्णा', 'कांचन', 'बनारसी'] },
           { id: 'ber', name: 'बोर', img: make3DCropArt('tomato'), varieties: ['उमराण बोर', 'चमेली', 'सफरचंद बोर'] },
-          { id: 'cashew', name: 'काजू', img: make3DCropArt('mango'), varieties: ['वेंगुर्ला-४', 'वेंगुर्ला-७', 'वेंगुर्ला-८'] },
-          { id: 'coconut', name: 'नारळ', img: make3DCropArt('coconut'), varieties: ['डीसीटी', 'केरा संकरा', 'प्रताप', 'बाणवली'] },
-          { id: 'strawberry', name: 'स्ट्रॉबेरी', img: make3DCropArt('strawberry'), varieties: ['कॅमारोसा', 'स्वीट चार्ली', 'विंटर डाउन'] },
           { id: 'fig', name: 'अंजीर', img: make3DCropArt('grapes'), varieties: ['पुणे अंजीर', 'दिनकर', 'ब्राऊन टर्की'] },
-          { id: 'jackfruit', name: 'फणस', img: make3DCropArt('custard'), varieties: ['कोकण प्रोलीफिक', 'कापा फणस', 'बरका फणस'] },
-          { id: 'dragon_fruit', name: 'ड्रॅगन फ्रूट', img: make3DCropArt('dragon'), varieties: ['लाल गर (रेड)', 'पांढरा गर (व्हाईट)'] }
+          { id: 'jamun', name: 'जांभूळ', img: make3DCropArt('grapes'), varieties: ['कोकण बहाडोली', 'स्थानिक जांभूळ'] },
+          { id: 'karvand', name: 'करवंद', img: make3DCropArt('grapes'), varieties: ['कोकण करवंद', 'स्थानिक वाण'] },
+          { id: 'tamarind', name: 'चिंच', img: make3DCropArt('chikoo'), varieties: ['प्रतिष्ठान', 'स्थानिक चिंच'] },
+          { id: 'kokum', name: 'कोकम', img: make3DCropArt('purple3d'), varieties: ['कोकण अमृता', 'स्थानिक कोकम'] },
+          { id: 'kavath', name: 'कवठ', img: make3DCropArt('coconut'), varieties: ['स्थानिक कवठ'] },
+          { id: 'bel', name: 'बेल', img: make3DCropArt('lemon'), varieties: ['स्थानिक बेल'] },
+          { id: 'litchi', name: 'लिची', img: make3DCropArt('strawberry'), varieties: ['शाही', 'चायना'] },
+          { id: 'strawberry', name: 'स्ट्रॉबेरी', img: make3DCropArt('strawberry'), varieties: ['कॅमारोसा', 'स्वीट चार्ली', 'विंटर डाउन'] },
+          { id: 'watermelon', name: 'कलिंगड', img: make3DCropArt('watermelon'), varieties: ['शुगर बेबी', 'किरण', 'नामधारी कलिंगड', 'अर्का मानिक'] },
+          { id: 'muskmelon', name: 'खरबूज', img: make3DCropArt('lemon'), varieties: ['मधुरा खरबूज', 'हरामधु'] },
+          { id: 'dragon_fruit', name: 'ड्रॅगन फ्रूट', img: make3DCropArt('dragon'), varieties: ['लाल गर (रेड)', 'पांढरा गर (व्हाईट)'] },
+          { id: 'avocado', name: 'अव्होकॅंडो', img: make3DCropArt('guava'), varieties: ['हॅस', 'स्थानिक वाण'] },
+          { id: 'passion_fruit', name: 'पॅशन फ्रूट', img: make3DCropArt('purple3d'), varieties: ['जांभळा', 'पिवळा'] },
+          { id: 'sitafal_safed', name: 'सीताफळ सफेद', img: make3DCropArt('custard'), varieties: ['स्थानिक सफेद सीताफळ'] }
         ]
       },
       {
         id: 'vegetables',
         title: 'भाजीपाला',
         items: [
-          { id: 'onion', name: 'कांदा', img: make3DCropArt('onion'), varieties: ['एन-५३', 'पुना फुरसुंगी', 'ॲग्रोफाउंड लाईट रेड', 'ॲग्रोफाउंड डार्क रेड', 'भीमा किरण', 'भीमा शक्ती', 'भीमा रेड', 'भीमा सुपर', 'प्रशांत', 'अर्का निकेतन'] },
-          { id: 'potato', name: 'बटाटा', img: make3DCropArt('potato'), varieties: ['कुफरी ज्योती', 'कुफरी पुखराज', 'कुफरी चिप्सोना', 'कुफरी बदशाह'] },
-          { id: 'tomato', name: 'टोमॅटो', img: make3DCropArt('tomato'), varieties: ['अभिषेक', 'भाग्यश्री', 'अर्का रक्षक', 'अर्का सम्राट', 'अर्का विकास', 'पूसा रूबी', 'पूसा गौरव', 'लक्ष्मी', 'संकल्प', 'अवतार / संकरित वाण'] },
           { id: 'brinjal', name: 'वांगी', img: make3DCropArt('brinjal'), varieties: ['मांजरी गोटा', 'वैशाली वांगी', 'प्रगती वांगी', 'पूसा पर्पल क्लस्टर', 'संकरित वांगी'] },
+          { id: 'tomato', name: 'टोमॅटो', img: make3DCropArt('tomato'), varieties: ['अभिषेक', 'भाग्यश्री', 'अर्का रक्षक', 'अर्का सम्राट', 'अर्का विकास', 'पूसा रूबी', 'लक्ष्मी', 'संकल्प', 'अवतार / संकरित वाण'] },
           { id: 'okra', name: 'भेंडी', img: make3DCropArt('okra'), varieties: ['राधिका भेंडी', 'परभणी क्रांती', 'अर्का अनामिका', 'संकरित भेंडी'] },
-          { id: 'chili', name: 'मिरची', img: make3DCropArt('chili'), varieties: ['तेजा', 'पुसा ज्वाला', 'ब्याडगी', 'अग्निरेखा', 'फुले ज्योती', 'परभणी तेज', 'सिमला मिरची'] },
+          { id: 'chili', name: 'मिरची', img: make3DCropArt('chili'), varieties: ['तेजा', 'पुसा ज्वाला', 'ब्याडगी', 'अग्निरेखा', 'फुले ज्योती', 'परभणी तेज'] },
+          { id: 'capsicum', name: 'ढोबळी मिरची', img: make3DCropArt('citrus'), varieties: ['लाल', 'पिवळी', 'हिरवी'] },
+          { id: 'potato', name: 'बटाटा', img: make3DCropArt('potato'), varieties: ['कुफरी ज्योती', 'कुफरी पुखराज', 'कुफरी चिप्सोना', 'कुफरी बदशाह'] },
+          { id: 'sweet_potato', name: 'रताळे', img: make3DCropArt('chili'), varieties: ['कोकण अश्विनी', 'स्थानिक रताळे'] },
+          { id: 'suran', name: 'सुरण', img: make3DCropArt('chikoo'), varieties: ['गजेंद्र', 'स्थानिक सुरण'] },
+          { id: 'alu', name: 'अळू', img: make3DCropArt('leafy'), varieties: ['कोकण हरिता', 'स्थानिक अळू'] },
+          { id: 'drumstick', name: 'शेवगा', img: make3DCropArt('okra'), varieties: ['पीकेएम-१', 'ओडीसी-३', 'कोकण रुचिरा', 'संकरित शेवगा'] },
           { id: 'cabbage', name: 'कोबी', img: make3DCropArt('cabbage'), varieties: ['गोल्डन एकर', 'प्राइड ऑफ इंडिया', 'संकरित कोबी'] },
           { id: 'cauliflower', name: 'फुलकोबी', img: make3DCropArt('cauliflower'), varieties: ['पूसा स्नोबॉल', 'अर्ली कुवारी', 'संकरित फुलकोबी'] },
-          { id: 'cucumber', name: 'काकडी', img: make3DCropArt('gourd'), varieties: ['हिमांगी', 'फुले शुभांगी', 'संकरित काकडी'] },
-          { id: 'ridge_gourd', name: 'गिलके / घोसाळे / दोडका', img: make3DCropArt('gourd'), varieties: ['फुले प्राजक्ता', 'कोकण हरिता', 'संकरित दोडका / घोसाळे'] },
+          { id: 'knol_khol', name: 'नवलकोल', img: make3DCropArt('cabbage'), varieties: ['व्हाईट व्हिएन्ना', 'पर्पल व्हिएन्ना'] },
+          { id: 'broccoli', name: 'ब्रोकली', img: make3DCropArt('cauliflower'), varieties: ['पुसा केटीएस-१', 'संकरित ब्रोकली'] },
+          { id: 'peas_veg', name: 'मटार', img: make3DCropArt('okra'), varieties: ['अर्केल', 'बोनव्हिले'] },
+          { id: 'french_beans', name: 'फरसबी', img: make3DCropArt('okra'), varieties: ['कंटाळ', 'संकरित फरसबी'] },
+          { id: 'cluster_bean_veg', name: 'गवार', img: make3DCropArt('okra'), varieties: ['पुसा नवबहार', 'शरद बहार'] },
+          { id: 'drumstick_pods', name: 'शेवग्याच्या शेंगा', img: make3DCropArt('okra'), varieties: ['पीकेएम-१', 'स्थानिक वाण'] },
+          { id: 'mushroom', name: 'मशरूम', img: make3DCropArt('cauliflower'), varieties: ['ऑयस्टर', 'बटण मशरूम'] },
+          { id: 'pumpkin', name: 'भोपळा', img: make3DCropArt('pumpkin'), varieties: ['अर्का सूर्यमुखी', 'पूसा विश्वास'] },
+          { id: 'red_pumpkin', name: 'लाल भोपळा', img: make3DCropArt('pumpkin'), varieties: ['स्थानिक लाल भोपळा'] },
           { id: 'bottle_gourd', name: 'दुधी भोपळा', img: make3DCropArt('gourd'), varieties: ['सम्राट', 'अर्का बहार', 'पूसा समर प्रोलिफिक'] },
+          { id: 'ridge_gourd', name: 'दोडका', img: make3DCropArt('gourd'), varieties: ['फुले प्राजक्ता', 'कोकण हरिता', 'संकरित दोडका'] },
+          { id: 'snake_gourd', name: 'पडवळ', img: make3DCropArt('gourd'), varieties: ['कोकण श्वेता', 'स्थानिक पडवळ'] },
           { id: 'bitter_gourd', name: 'कारले', img: make3DCropArt('okra'), varieties: ['फुले ग्रीन गोल्ड', 'हिरकणी', 'कोकण कारली'] },
-          { id: 'pumpkin', name: 'भोपळा', img: make3DCropArt('pumpkin'), varieties: ['अर्का सूर्यमुखी', 'पूसा विश्वास', 'लाल भोपळा'] },
-          { id: 'watermelon', name: 'कलिंगड / खरबूज', img: make3DCropArt('watermelon'), varieties: ['शुगर बेबी', 'किरण', 'नामधारी कलिंगड', 'अर्का मानिक', 'मधुरा खरबूज'] },
-          { id: 'radish_carrot', name: 'मुळा / गाजर', img: make3DCropArt('chili'), varieties: ['पुसा चेतकी मुळा', 'पुसा केसर गाजर', 'संकरित गाजर'] },
+          { id: 'cucumber', name: 'काकडी', img: make3DCropArt('gourd'), varieties: ['हिमांगी', 'फुले शुभांगी', 'संकरित काकडी'] },
+          { id: 'kashiphal', name: 'काशीफळ', img: make3DCropArt('watermelon'), varieties: ['स्थानिक काशीफळ'] },
+          { id: 'white_pumpkin', name: 'पांढरा भोपळा', img: make3DCropArt('cabbage'), varieties: ['कोकण धवल', 'स्थानिक वाण'] },
+          { id: 'tendli', name: 'तोंडली', img: make3DCropArt('okra'), varieties: ['स्थानिक तोंडली', 'सुधारित वाण'] },
+          { id: 'parwar', name: 'परवर', img: make3DCropArt('gourd'), varieties: ['स्थानिक परवर'] },
+          { id: 'chichinda', name: 'चिचिंडा', img: make3DCropArt('gourd'), varieties: ['स्थानिक चिचिंडा'] },
+          { id: 'beetroot', name: 'बीट', img: make3DCropArt('tomato'), varieties: ['डेट्रॉईट डार्क रेड', 'क्रिमसन ग्लोब'] },
+          { id: 'carrot', name: 'गाजर', img: make3DCropArt('chili'), varieties: ['पुसा केसर', 'संकरित गाजर'] },
+          { id: 'radish', name: 'मुळा', img: make3DCropArt('chili'), varieties: ['पुसा चेतकी', 'जपानी पांढरा'] },
+          { id: 'onion', name: 'कांदा', img: make3DCropArt('onion'), varieties: ['एन-५३', 'पुना फुरसुंगी', 'ॲग्रोफाउंड लाईट रेड', 'ॲग्रोफाउंड डार्क रेड', 'भीमा किरण', 'भीमा शक्ती', 'भीमा रेड', 'भीमा सुपर', 'प्रशांत', 'अर्का निकेतन'] },
           { id: 'garlic', name: 'लसूण', img: make3DCropArt('onion'), varieties: ['भीमा पर्पल', 'भीमा ओंकार', 'जी-२८२', 'अॅग्रोफाउंड पार्वती'] },
-          { id: 'leafy_veg', name: 'पालेभाज्या (पालक, मेथी, शेपू, कोथिंबीर)', img: make3DCropArt('leafy'), varieties: ['कसूरी मेथी', 'पुसा हरित पालक', 'शेपू', 'कोथिंबीर (धणे)'] }
-        ]
-      },
-      {
-        id: 'spices',
-        title: 'मसाले पिके',
-        items: [
-          { id: 'turmeric', name: 'हळद', img: make3DCropArt('turmeric'), varieties: ['सेलम', 'फुले स्वरूपा', 'कृष्णा', 'राजापुरी', 'प्रतिभा', 'सोनिया'] },
           { id: 'ginger', name: 'आले', img: make3DCropArt('ginger'), varieties: ['माहिम', 'रिओ-डी-जनेरो', 'हिमाचल वाण', 'नादिया', 'वरदा'] },
-          { id: 'coriander_spice', name: 'धने व जिरे', img: make3DCropArt('leafy'), varieties: ['धने वाण', 'जिरे वाण', 'बडीशेप', 'मेथी दाणे'] },
-          { id: 'black_pepper', name: 'मिरी', img: make3DCropArt('grapes'), varieties: ['कोकण मिरी', 'पन्नीयूर-१', 'स्थानिक मिरी'] }
+          { id: 'palak', name: 'पालक', img: make3DCropArt('leafy'), varieties: ['पुसा हरित', 'ऑल ग्रीन'] },
+          { id: 'methi', name: 'मेथी', img: make3DCropArt('leafy'), varieties: ['कसूरी मेथी', 'पुसा अर्ली बंचिंग'] },
+          { id: 'kothimbir', name: 'कोथिंबीर', img: make3DCropArt('leafy'), varieties: ['स्थानिक वाण', 'सुधारित वाण'] },
+          { id: 'shepu', name: 'शेपू', img: make3DCropArt('leafy'), varieties: ['स्थानिक शेपू'] },
+          { id: 'chakvat', name: 'चाकवत', img: make3DCropArt('leafy'), varieties: ['स्थानिक चाकवत'] },
+          { id: 'math_veg', name: 'माठ', img: make3DCropArt('leafy'), varieties: ['हिरवा माठ', 'लाल माठ'] },
+          { id: 'rajgira_bhaji', name: 'राजगिरा भाजी', img: make3DCropArt('leafy'), varieties: ['स्थानिक वाण'] },
+          { id: 'kardai_bhaji', name: 'करडईची भाजी', img: make3DCropArt('leafy'), varieties: ['स्थानिक वाण'] },
+          { id: 'ambadi_bhaji', name: 'अंबाडीची भाजी', img: make3DCropArt('leafy'), varieties: ['कोकण अंबाडी'] },
+          { id: 'chuka', name: 'चुका', img: make3DCropArt('leafy'), varieties: ['स्थानिक चुका'] }
         ]
       },
       {
@@ -949,16 +1016,38 @@ HTML_PAGE = r"""<!DOCTYPE html>
           { id: 'marigold', name: 'झेंडू', img: make3DCropArt('flower'), varieties: ['आफ्रिकन झेंडू', 'फ्रेंच झेंडू', 'अश्विनी झेंडू'] },
           { id: 'rose', name: 'गुलाब', img: make3DCropArt('flower'), varieties: ['डच गुलाब', 'देशी गुलाब', 'टॉप सीक्रेट'] },
           { id: 'mogra', name: 'मोगरा', img: make3DCropArt('cauliflower'), varieties: ['पुणे मोगरा', 'डबल मोगरा', 'मदुराई मोगरा'] },
-          { id: 'shevanti', name: 'शेवंती व इतर फुले', img: make3DCropArt('flower'), varieties: ['पिवळी शेवंती', 'पांढरी शेवंती', 'निशिगंध', 'ग्लॅडिओलस', 'जरबेरा'] }
-        ]
-      },
-      {
-        id: 'other_crops',
-        title: 'इतर महत्वाची पिके',
-        items: [
-          { id: 'fodder', name: 'चारा पिके', img: make3DCropArt('leafy'), varieties: ['यशवंत नेपियर', 'मका चारा', 'कडवळ', 'लसूण घास', 'बरसीम'] },
-          { id: 'bamboo', name: 'बांबू', img: make3DCropArt('sugarcane'), varieties: ['माणगा बांबू', 'कळक बांबू', 'बेंबूसा बालकोवा'] },
-          { id: 'medicinal', name: 'औषधी व सुगंधी पिके', img: make3DCropArt('leafy'), varieties: ['कोरफड', 'अश्वगंधा', 'तुळस', 'लेमनग्रास / गवती चहा', 'पुदिना'] }
+          { id: 'jai', name: 'जाई', img: make3DCropArt('cauliflower'), varieties: ['स्थानिक जाई'] },
+          { id: 'jui', name: 'जुई', img: make3DCropArt('cauliflower'), varieties: ['स्थानिक जुई'] },
+          { id: 'nishigandha', name: 'निशिगंध', img: make3DCropArt('cauliflower'), varieties: ['सिंगल', 'डबल'] },
+          { id: 'shevanti', name: 'शेवंती', img: make3DCropArt('flower'), varieties: ['पिवळी शेवंती', 'पांढरी शेवंती'] },
+          { id: 'gerbera', name: 'जरबेरा', img: make3DCropArt('flower'), varieties: ['पॉलीहाऊस जरबेरा', 'स्थानिक वाण'] },
+          { id: 'gladiolus', name: 'ग्लॅडिओलस', img: make3DCropArt('flower'), varieties: ['स्थानिक वाण'] },
+          { id: 'aster', name: 'ॲस्टर', img: make3DCropArt('flower'), varieties: ['कामिनी', 'स्थानिक ॲस्टर'] },
+          { id: 'gulchhadi', name: 'गुलछडी', img: make3DCropArt('flower'), varieties: ['स्थानिक वाण'] },
+          { id: 'lotus', name: 'कमळ', img: make3DCropArt('flower'), varieties: ['गुलाबी कमळ', 'पांढरे कमळ'] },
+          { id: 'sunflower_fl', name: 'सूर्यफूल', img: make3DCropArt('flower'), varieties: ['मॉडर्न', 'फुले भास्कर'] },
+          { id: 'lily', name: 'लिली', img: make3DCropArt('cauliflower'), varieties: ['एशियाटिक लिली', 'ओरिएंटल लिली'] },
+          { id: 'orchid', name: 'ऑर्किड', img: make3DCropArt('flower'), varieties: ['फॅलेनॉप्सिस', 'डेंड्रोबियम'] },
+          { id: 'dahlia', name: 'डहेलिया', img: make3DCropArt('flower'), varieties: ['स्थानिक डहेलिया'] },
+          { id: 'cosmos', name: 'कॉसमॉस', img: make3DCropArt('flower'), varieties: ['स्थानिक वाण'] },
+          { id: 'zinnia', name: 'झिनिया', img: make3DCropArt('flower'), varieties: ['स्थानिक झिनिया'] },
+          { id: 'roz', name: 'रोज', img: make3DCropArt('flower'), varieties: ['पोइन्सेटिया / लाल रोज'] },
+          { id: 'canna', name: 'कॅनॅ', img: make3DCropArt('flower'), varieties: ['स्थानिक कॅनॅ'] },
+          { id: 'anthurium', name: 'अँथुरियम', img: make3DCropArt('flower'), varieties: ['लाल अँथुरियम', 'गुलाबी अँथुरियम'] },
+          { id: 'hibiscus', name: 'हिबिस्कस', img: make3DCropArt('flower'), varieties: ['लाल जास्वंद', 'संकरित जास्वंद'] },
+          { id: 'bougainvillea', name: 'बोगनवेलिया', img: make3DCropArt('flower'), varieties: ['कागदी फूल वाण'] },
+          { id: 'sadaphuli', name: 'सदाफुली', img: make3DCropArt('cauliflower'), varieties: ['पांढरी', 'गुलाबी'] },
+          { id: 'chrysanthemum', name: 'क्रिसँथेमम', img: make3DCropArt('flower'), varieties: ['स्थानिक वाण'] },
+          { id: 'kanher', name: 'कण्हेर', img: make3DCropArt('flower'), varieties: ['पिवळी', 'गुलाबी'] },
+          { id: 'parijatak', name: 'पारिजातक', img: make3DCropArt('cauliflower'), varieties: ['स्थानिक पारिजातक'] },
+          { id: 'sonchafa', name: 'सोनचाफा', img: make3DCropArt('flower'), varieties: ['पिवळा सोनचाफा', 'पांढरा चाफा'] },
+          { id: 'petunia', name: 'पेटुनिया', img: make3DCropArt('flower'), varieties: ['संकरित पेटुनिया'] },
+          { id: 'caladium', name: 'कॅलिडियम', img: make3DCropArt('leafy'), varieties: ['रंगीबेरंगी पाने'] },
+          { id: 'docra', name: 'डॉकरा', img: make3DCropArt('flower'), varieties: ['स्थानिक वाण'] },
+          { id: 'geranium', name: 'जिरेनियम', img: make3DCropArt('flower'), varieties: ['स्थानिक वाण'] },
+          { id: 'statice', name: 'स्टॅटिस', img: make3DCropArt('flower'), varieties: ['स्थानिक वाण'] },
+          { id: 'calendula', name: 'कॅलेंडुला', img: make3DCropArt('flower'), varieties: ['स्थानिक वाण'] },
+          { id: 'alyssum', name: 'ॲलिसम', img: make3DCropArt('cauliflower'), varieties: ['स्थानिक वाण'] }
         ]
       }
     ];
@@ -1674,7 +1763,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       const barEl = document.getElementById('selectedCropsBar');
       if (barEl) {
         if (!selIds.length) {
-          barEl.innerHTML = '<span style="font-size:12px;color:var(--muted);">कोणत्याही 3D पिकावर क्लिक करून वाण व स्थिती निवडा.</span>';
+          barEl.innerHTML = '<span style="font-size:12px;color:var(--muted);">कोणत्याही पिकावर क्लिक करून वाण व स्थिती निवडा.</span>';
         } else {
           barEl.innerHTML = selIds.map(id => {
             const c = ALL_CROPS.find(x => x.id === id);
@@ -1722,7 +1811,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                   <div class="ks-crop-img-wrap">
                     <img src="${c.img}" alt="${escapeAttr(c.name)}" />
                   </div>
-                  <div style="padding:7px 4px;font-size:13px;font-weight:700;">${escapeAttr(c.name)}</div>
+                  <div style="padding:7px 4px;font-size:12.5px;font-weight:700;">${escapeAttr(c.name)}</div>
                 </button>
               `;
             }).join('')}
