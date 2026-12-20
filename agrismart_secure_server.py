@@ -142,7 +142,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       justify-content: center; cursor: pointer; font-size: 15px; flex-shrink: 0;
     }
     .ks-main {
-      flex: 1; padding: 14px 14px 190px;
+      flex: 1; padding: 14px 14px 156px;
       display: flex; flex-direction: column; gap: 14px;
     }
     .ks-card {
@@ -151,15 +151,27 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
     .ks-crop-grid {
       display: grid; grid-template-columns: repeat(3, 1fr);
-      gap: 10px; margin-top: 10px;
+      gap: 10px; margin-top: 12px;
     }
     .ks-crop-tile {
       border: 1px solid var(--border); border-radius: 12px;
       overflow: hidden; background: var(--surface-2);
       cursor: pointer; text-align: center; color: var(--text);
+      position: relative;
     }
-    .ks-crop-tile.active { border: 2px solid var(--accent); }
-    .ks-crop-tile img { width: 100%; height: 68px; object-fit: cover; display: block; }
+    .ks-crop-tile.selected {
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+    .ks-crop-tile img {
+      width: 100%; height: 68px; object-fit: cover; display: block;
+      background: var(--surface-2);
+    }
+    .ks-crop-badge {
+      position: absolute; top: 6px; right: 6px;
+      background: var(--accent); color: var(--accent-text);
+      font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 999px;
+    }
     .ks-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .ks-chip {
       padding: 7px 12px; border-radius: 999px;
@@ -169,6 +181,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
     .ks-chip.active {
       background: var(--accent); color: var(--accent-text);
       border-color: var(--accent); font-weight: 700;
+    }
+    .ks-search-box {
+      display: flex; align-items: center; gap: 6px; margin-top: 10px;
     }
     .ks-chat-list { display: flex; flex-direction: column; gap: 10px; }
     .ks-msg-user {
@@ -211,14 +226,31 @@ HTML_PAGE = r"""<!DOCTYPE html>
       border: none; background: var(--accent); color: var(--accent-text);
       font-weight: 700; font-size: 15px; cursor: pointer;
     }
-    .hidden { display: none !important; }
-    .modal-bg {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.78);
-      z-index: 45; display: flex; justify-content: center; align-items: flex-end;
+    .ks-secondary-btn {
+      width: 100%; padding: 10px 14px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-weight: 600; font-size: 14px; cursor: pointer;
     }
-    .modal-box {
-      width: 100%; max-width: 480px; max-height: 88vh;
-      overflow-y: auto; border-radius: 20px 20px 0 0;
+    .hidden { display: none !important; }
+
+    /* CLEAN FULL/SHEET OVERLAY FOR CROP FLOW */
+    .ks-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.84);
+      z-index: 60; display: flex; justify-content: center; align-items: center;
+      padding: 12px;
+    }
+    .ks-overlay-card {
+      width: 100%; max-width: 460px; max-height: 90vh;
+      overflow-y: auto; background: var(--surface);
+      border: 1px solid var(--border); border-radius: 20px; padding: 16px;
+      color: var(--text); box-shadow: 0 20px 44px rgba(0,0,0,0.45);
+    }
+    .ks-close-btn {
+      width: 38px; height: 38px; border-radius: 12px;
+      border: 1px solid var(--border); background: var(--surface-2);
+      color: var(--text); font-size: 18px; font-weight: 700;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
     }
   </style>
 </head>
@@ -354,30 +386,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
         </header>
 
         <main class="ks-main">
+          <!-- स्वच्छ पहिला पेज (होम / AI चॅट) -->
           <section id="tab-home">
-            <div class="ks-card">
+            <div class="ks-card" style="padding:10px 12px;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <div>
-                  <div style="font-weight:700;font-size:16px;">माझी शेती स्थिती</div>
-                  <div id="autoLocationLine" style="font-size:12px;color:var(--muted);margin-top:2px;"></div>
+                <div id="savedSummaryCompact" style="font-size:12px;color:var(--muted);line-height:1.45;">
+                  तुमची निवडलेली पिके, वाण व बागाची स्थिती AI ला आपोआप समजेल. "पिके" मध्ये जाऊन पिके व वाण सेव्ह करा.
                 </div>
-                <button type="button" class="ks-icon-btn" data-speak="माझी शेती स्थिती. आधी पीक निवडा, मग वाण निवडा. त्यानुसार कामांचे वेळापत्रक बदलेल." onclick="speakFromEl(this)">🔊</button>
-              </div>
-              <p style="font-size:13px;color:var(--muted);margin-top:6px;">
-                १. पीक निवडा २. वाण निवडा — सल्ला व वेळापत्रक आपोआप बदलेल.
-              </p>
-              <div id="cropLabel" style="margin-top:12px;font-weight:600;font-size:14px;">१. पीक निवडा — निवडलेले नाही</div>
-              <div id="cropGrid" class="ks-crop-grid"></div>
-              <div id="varietySection" class="hidden">
-                <div style="margin-top:14px;font-weight:600;font-size:14px;">२. वाण (व्हेरायटी) निवडा</div>
-                <div id="varietyChips" class="ks-chip-row"></div>
-                <div id="scheduleTitle" style="margin-top:16px;font-weight:700;font-size:15px;"></div>
-                <div id="scheduleList" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;"></div>
-              </div>
-
-              <div id="savedMemoryBox" style="margin-top:14px;padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:12px;">
-                <div style="font-weight:700;margin-bottom:4px;">💾 सेव्ह केलेली शेती व पिकाची स्थिती (ईमेलनुसार कायमस्वरूपी)</div>
-                <div id="savedMemoryText" style="color:var(--muted);">अजून विशेष स्थिती नोंदवलेली नाही. बागेची/पिकाची स्थिती सांगितल्यावर ती येथे कायमस्वरूपी सेव्ह होईल.</div>
+                <button type="button" class="ks-chip" style="padding:5px 10px;font-size:12px;" onclick="switchTab('crops')">पिके निवडा</button>
               </div>
             </div>
 
@@ -390,12 +406,34 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div id="chatList" class="ks-chat-list"></div>
           </section>
 
+          <!-- पिके टॅब: सर्च + माईक + महाराष्ट्रातील सर्व पिके + सेव्ह बटण -->
           <section id="tab-crops" class="hidden">
             <div class="ks-card">
-              <div id="cropsMenuHeading" style="font-weight:700;font-size:16px;">राज्यातील सर्व पिके</div>
-              <p id="cropsMenuSub" style="font-size:13px;color:var(--muted);margin-top:4px;">कोणत्याही पिकावर क्लिक करून संपूर्ण माहिती व सल्ला पाहा.</p>
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div>
+                  <div id="cropsMenuHeading" style="font-weight:700;font-size:16px;">महाराष्ट्रातील सर्व पिके</div>
+                  <p id="cropsMenuSub" style="font-size:12px;color:var(--muted);margin-top:2px;">
+                    पिकांवर क्लिक करून वाण व बागाची स्थिती निवडा, किंवा खालील "पिके सेव्ह करा" दाबा.
+                  </p>
+                </div>
+                <button type="button" class="ks-icon-btn" data-speak="महाराष्ट्रातील सर्व पिके. पीक शोधा, निवडा, त्याचे वाण व बागाची स्थिती ठरवा आणि सेव्ह करा." onclick="speakFromEl(this)">🔊</button>
+              </div>
+
+              <div class="ks-search-box">
+                <input id="cropSearchInput" type="text" class="ks-input" placeholder="पीक शोधा (उदा. द्राक्ष, कांदा, ऊस, हळद...)" oninput="renderCropsTab()" />
+                <button type="button" class="ks-icon-btn" onclick="startVoiceForInput('cropSearchInput')" title="आवाजाने पीक शोधा">🎤</button>
+                <button type="button" class="ks-icon-btn" onclick="clearCropSearch()" title="सर्च साफ करा">✖</button>
+              </div>
+
+              <div id="selectedCropsBar" style="margin-top:10px;font-size:12px;color:var(--accent);font-weight:600;"></div>
+
               <div id="cropsFullList" class="ks-crop-grid"></div>
+
+              <div style="margin-top:14px;">
+                <button type="button" class="ks-primary-btn" onclick="saveSelectedCropsFromTab()">✓ निवडलेली पिके सेव्ह करा</button>
+              </div>
             </div>
+
             <div class="ks-card">
               <div style="font-weight:700;font-size:15px;margin-bottom:8px;">बाजारभाव स्थिती</div>
               <div style="padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:13px;">
@@ -405,6 +443,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
           </section>
 
+          <!-- हवामान टॅब -->
           <section id="tab-weather" class="hidden">
             <div class="ks-card">
               <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -418,6 +457,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
           </section>
 
+          <!-- जमीन नोंदी टॅब -->
           <section id="tab-records" class="hidden">
             <div class="ks-card">
               <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -470,7 +510,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
           <div id="quickScroll" class="ks-quick-scroll"></div>
           <div class="ks-input-row">
             <input id="chatInput" class="ks-input" onkeydown="if(event.key==='Enter') sendMsg()" />
-            <button type="button" class="ks-icon-btn" onclick="startVoice()">🎤</button>
+            <button type="button" class="ks-icon-btn" onclick="startVoiceForInput('chatInput')">🎤</button>
             <button type="button" class="ks-icon-btn" onclick="triggerFilePicker('camInput')">📷</button>
             <button type="button" class="ks-icon-btn" onclick="triggerFilePicker('galInput')">🖼️</button>
             <input id="camInput" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleFile(event)" />
@@ -489,8 +529,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </div>
   </div>
 
-  <div id="cropModal" class="modal-bg hidden">
-    <div id="cropModalContent" class="ks-card modal-box"></div>
+  <!-- पायरी १: पिकाचे अनेक वाण निवडण्याचा स्वच्छ इंटरफेस -->
+  <div id="varietyModal" class="ks-overlay hidden">
+    <div id="varietyModalCard" class="ks-overlay-card"></div>
+  </div>
+
+  <!-- पायरी २: बागाची स्थिती / टप्पा (माईक + टाइप + सेव्ह) स्वच्छ इंटरफेस -->
+  <div id="stageModal" class="ks-overlay hidden">
+    <div id="stageModalCard" class="ks-overlay-card"></div>
   </div>
 
   <script>
@@ -543,121 +589,43 @@ HTML_PAGE = r"""<!DOCTYPE html>
       groundnut: 'https://images.unsplash.com/photo-1567892737950-30c4db37cd89?auto=format&fit=crop&w=400&q=80',
       chickpea: 'https://images.unsplash.com/photo-1515543904379-3d7578be2e34?auto=format&fit=crop&w=400&q=80',
       mango: 'https://images.unsplash.com/photo-1553279768-865429fa0078?auto=format&fit=crop&w=400&q=80',
-      rice: 'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=400&q=80'
+      rice: 'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=400&q=80',
+      turmeric: 'https://images.unsplash.com/photo-1615485500704-8e990f9900f7?auto=format&fit=crop&w=400&q=80',
+      watermelon: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&w=400&q=80',
+      brinjal: 'https://images.unsplash.com/photo-1615484477778-ca3b77940c25?auto=format&fit=crop&w=400&q=80',
+      orange: 'https://images.unsplash.com/photo-1547514701-42782101795e?auto=format&fit=crop&w=400&q=80'
     };
 
-    function makeCropObj(id, name, image, season, soil, irrigation, duration, harvest, packing, varieties, carePoints, schedule) {
-      return { id, name, image, season, soil, irrigation, duration, harvest, packing, varieties, carePoints, schedule };
+    function makeCropObj(id, name, image, varieties) {
+      return { id, name, image, varieties };
     }
-
-    const DEFAULT_SCHEDULE = [
-      { range: 'दिवस १–२०', task: 'जमीन तयारी, योग्य वाणाची निवड व पेरणी/लागवड आणि पहिले हलके सिंचन.' },
-      { range: 'दिवस २१–५०', task: 'तण नियंत्रण, कोळपणी/खुरपणी आणि पिकाच्या गरजेनुसार खत व्यवस्थापन.' },
-      { range: 'दिवस ५१–८५', task: 'फुलोरा व दाणे/फळे भरण्याची अवस्था; कीड व रोगांची नियमित तपासणी.' },
-      { range: 'दिवस ८६–१२०', task: 'पक्वता तपासणी, काढणी, प्रतवारी व योग्य साठवण/बाजारभाव नियोजन.' }
-    ];
 
     const ALL_CROPS = [
-      makeCropObj('grapes', 'द्राक्ष', IMG.grapes, 'डिसेंबर – एप्रिल', 'चिकणमाती ते गाळणी माती', 'ठिबक सिंचन — दर ५–६ दिवसांनी', '४–५ महिने (काढणीपर्यंत)', 'फेब्रुवारी – एप्रिल', '२ किलो / ४ किलो पेटी; थंड कोठारी ०–२°C साठवण', ['थॉमसन सीडलेस', 'शरद', 'सोनाका', 'प्लेन सीडलेस'], [
-        'वेलीची छाटणी डिसेंबरमध्ये करा.',
-        'बोर्डो मिश्रणाने बुरशी नियंत्रण ठेवा.',
-        'गुच्छांवर कापडी कव्हर वापरून फळांचे संरक्षण करा.'
-      ], [
-        { range: 'दिवस १–१५', task: 'वेलीची छाटणी व फांद्या घडवणे; बोर्डो मिश्रणाची फवारणी.' },
-        { range: 'दिवस १६–३०', task: 'दबाव बाष्पी व सुरी तोडणी; पहिले हलके पाणी.' },
-        { range: 'दिवस ३१–४५', task: 'पानदुरुस्ती (सूक्ष्म छाटणी) व गुच्छ निवड.' },
-        { range: 'दिवस ४६–६०', task: 'फुलोरा — मण्यांची अर्क वाढवणी; हलके पाणी.' },
-        { range: 'दिवस ६१–९०', task: 'फळ घडल्यावर गुच्छ वाढीसाठी पोटॅश व ठिबक पाणी.' },
-        { range: 'दिवस ९१–१२०', task: 'गुच्छांवर कापडी कव्हर घालणे; बुरशी नियंत्रण.' },
-        { range: 'दिवस १२१–१५०', task: 'तोडणीपूर्वी तयारी, ग्रेडिंग व पॅकिंग; बाजारभाव पहा.' }
-      ]),
-      makeCropObj('tomato', 'टोमॅटो', IMG.tomato, 'खरीप / रब्बी / उन्हाळी', 'चांगला निचरा होणारी मध्यम काळी जमीन', 'ठिबक सिंचन — जमिनीच्या मगदुराप्रमाणे', '७०–९० दिवस', 'लागवडीनंतर १०–१२ आठवड्यांपासून', 'क्रेट किंवा जाळीच्या पिशव्यांत सावलीत साठवण', ['अभिषेक', 'भाग्यश्री', 'संकरित वाण'], [
-        'पाने पिवळसर पडत असल्यास नत्र/सूक्ष्म अन्नद्रव्ये तपासा.',
-        'पानांवर ठिपके दिसल्यास बुरशीनाशकाचा कृषी सल्ला घ्या.',
-        'ओलावा एकसारखा ठेवा जेणेकरून फळे फुटणार नाहीत.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('onion', 'कांदा', IMG.onion, 'रब्बी / खरीप / लेट खरीप', 'भुसभुशीत, मध्यम ते भारी निचऱ्याची जमीन', 'दर ७–१० दिवसांनी आवश्यकतेनुसार पाणी', '९५–१२० दिवस', 'मान पडल्यावर व पाला सुकल्यावर काढणी', 'गोणपाट / जाळी पोती; हवेशीर जागी साठवण', ['एन-५३', 'पुना फुरसुंगी', 'ॲग्रोफाउंड लाईट रेड'], [
-        'काढणीपूर्वी १०–१२ दिवस पाणी बंद करा.',
-        'साठवणीपूर्वी कांदा चांगला सुकवून घ्या.',
-        'फुलकिडी आणि करपा रोगासाठी वेळेवर तपासणी करा.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('cotton', 'कापूस', IMG.cotton, 'खरीप', 'काळी कसदार व निचऱ्याची जमीन', 'पावसाचा खंड पडल्यास ठिबक/पाट पाणी', '१५०–१८० दिवस', 'बोंडे पूर्ण उमलल्यावर टप्प्याटप्प्याने वेचणी', 'स्वच्छ व कोरड्या गोणपाटात साठवण', ['बीटी संकरित वाण', 'देशी कापूस', 'सुपर कॉटन'], [
-        'गुलाबी बोंड अळीसाठी कामगंध सापळे व नियमित सर्वेक्षण करा.',
-        'ओलावा टिकवून ठेवण्यासाठी आच्छादन व योग्य अंतर ठेवा.',
-        'पिकाची पाने कोरडी असताना कापूस वेचा.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('soybean', 'सोयाबीन', IMG.soybean, 'खरीप', 'मध्यम ते भारी निचऱ्याची जमीन', 'शेंगा भरताना पाण्याचा ताण टाळा', '८५–१०५ दिवस', '८०–८५% पाने पिवळी पडून गळल्यावर कापणी', 'चांगले वाळवून पोत्यांत साठवण', ['जेएस-३३५', 'एमएयुएस-७१', 'केडीएस-७२६'], [
-        'पेरणीपूर्वी बीजप्रक्रिया व योग्य अंतर राखा.',
-        'पाने खाणारी अळी व तांबेरा रोगासाठी तपासणी करा.',
-        'शेंगा भरण्याच्या काळात ओलावा राखा.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('sugarcane', 'ऊस', IMG.sugarcane, 'आडसाली / पूर्व हंगामी / सुरू', 'खोल, सुपीक व निचऱ्याची काळी जमीन', 'ठिबक किंवा दर ८–१२ दिवसांनी सिंचन', '१२–१८ महिने', 'कांड्या परिपक्व झाल्यावर तोडणी', 'लवकरात लवकर कारखान्यात/गळीतास पाठवा', ['को-८६०३२', 'एमएस-१०००१', 'को-एम-०२६५'], [
-        'बेणे निवडताना निरोगी व डोळे सुस्थितीत असलेली कांडी निवडा.',
-        'भरणी व खतांचे हप्ते वेळेवर द्या.',
-        'खोडकिडा व लोकरी माव्यासाठी लक्ष ठेवा.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('wheat', 'गहू', IMG.wheat, 'रब्बी', 'मध्यम ते भारी पाण्याचा निचरा होणारी जमीन', 'मुकुटमुळे, कांडी, फुलोरा व दाणे भरताना पाणी', '१००–१२० दिवस', 'ओंब्या पिवळ्या पडून दाणे टणक झाल्यावर कापणी', 'वाळवून कोरड्या जागी पोत्यांत साठवण', ['लोकवन', 'एचडी-२९६७', 'त्र्यंबक'], [
-        'मुकुटमुळे फुटण्याच्या अवस्थेत (२१ दिवसांनी) पाणी चुकवू नका.',
-        'तांबेरा व माव्यासाठी वेळेवर निरीक्षण करा.',
-        'दाणे भरण्याच्या वेळी कडक उष्णतेत हलके पाणी द्या.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('maize', 'मका', IMG.maize, 'खरीप / रब्बी / उन्हाळी', 'चांगला निचरा होणारी गाळणी ते मध्यम जमीन', 'तुरा येणे व कणसात दाणे भरताना पाणी', '८५–११० दिवस', 'कणसाची साल पिवळसर व दाणे टणक झाल्यावर काढणी', 'चांगले वाळवून साठवण करा', ['संकरित मका', 'आफ्रिकन टॉल', 'स्वीट कॉर्न'], [
-        'अमेरिकन लष्करी अळीसाठी पोंग्याची तपासणी करा.',
-        'कणसात दाणे भरताना जमिनीत पुरेसा ओलावा ठेवा.',
-        'पेरणीचे अंतर व खत डोस संतुलित ठेवा.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('pomegranate', 'डाळिंब', IMG.pomegranate, 'मृग / हस्त / आंबे बहार', 'हलकी ते मध्यम निचऱ्याची जमीन', 'ठिबक सिंचन — हंगाम व बागेच्या वयाप्रमाणे', '५–६ महिने (बहार धरल्यापासून)', 'फळांचा रंग व आवाज तपासून तोडणी', 'क्रेट/बॉक्समध्ये ग्रेडिंग करून साठवण', ['भगवा', 'सुपर भगवा', 'गणेश'], [
-        'तेल्या व मर रोगासाठी स्वच्छता व कृषी सल्ला पाळा.',
-        'फळ तडकणे टाळण्यासाठी ठिबक ओलावा स्थिर ठेवा.',
-        'फळांवर बुरशी/कीड दिसल्यास तात्काळ तपासणी करा.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('banana', 'केळी', IMG.banana, 'खरीप / रब्बी / उन्हाळी', 'सेंद्रिय पदार्थयुक्त, खोल व निचऱ्याची जमीन', 'ठिबक सिंचन — दररोज/आवश्यकतेनुसार', '११–१४ महिने', 'बोटांची कडा भरल्यावर व रंग बदलल्यावर कापणी', 'घड सावलीत ठेवून क्रेट/पॅकिंग करा', ['ग्रँड नैन', 'श्रींती', 'बसराई'], [
-        'झुंड पडू नये म्हणून बांबूचा आधार द्या.',
-        'करपा व विषाणूजन्य रोगासाठी बाग तपासा.',
-        'नत्र व पोटॅश खतांचे हप्ते वेळेवर द्या.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('chili', 'मिरची', IMG.chili, 'खरीप / रब्बी / उन्हाळी', 'चांगला निचरा होणारी मध्यम जमीन', 'दर ६–८ दिवसांनी किंवा ठिबकने पाणी', '९०–१५० दिवस', 'लाल/हिरव्या मिरच्या पूर्ण तयार झाल्यावर तोडणी', 'सावलीत सुकवून पोत्यात/क्रेटमध्ये साठवण', ['तेजा', 'संकरित मिरची', 'पुसा ज्वाला'], [
-        'चुरडा-मुरडा व फुलकिडीसाठी सुरुवातीपासून लक्ष ठेवा.',
-        'जास्त पाणी साचू देऊ नका.',
-        'फळधारणेवेळी सूक्ष्म अन्नद्रव्ये तपासा.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('groundnut', 'भुईमूग', IMG.groundnut, 'खरीप / उन्हाळी', 'भुसभुशीत, वाळू-मिश्रित मध्यम जमीन', 'आऱ्या सुटताना व शेंगा पोसताना पाणी', '९५–११५ दिवस', 'पाने पिवळी पडून शेंगांची साल आतून काळी झाल्यावर काढणी', 'शेंगा चांगल्या वाळवून साठवण करा', ['टॅग-२४', 'जेएल-५०१', 'एसबी-११'], [
-        'आऱ्या जमिनीत जाताना माती भुसभुशीत ठेवा.',
-        'टिक्का व तांबेरा रोगासाठी लक्ष ठेवा.',
-        'कॅल्शियम व जिप्समचा वापर योग्य वेळी करा.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('chickpea', 'हरभरा', IMG.chickpea, 'रब्बी', 'मध्यम ते भारी पाण्याचा निचरा होणारी जमीन', 'घाटे भरताना आवश्यकतेनुसार १–२ पाणी', '९०–११० दिवस', 'पाने सुकून घाटे वाळल्यावर कापणी', 'वाळवून स्वच्छ करून साठवण करा', ['विजय', 'दिग्विजय', 'जाकी-९२१८'], [
-        'घाटे अळीसाठी पक्षीथांबे व कामगंध सापळे वापरा.',
-        'मर रोगासाठी पेरणीपूर्वी बीजप्रक्रिया करा.',
-        'अति पाणी देणे टाळा.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('mango', 'आंबा', IMG.mango, 'उन्हाळी (मोहर नोव्हेंबर–फेब्रुवारी)', 'चांगला निचरा होणारी जांभ्या/मध्यम जमीन', 'फळधारणेनंतर दर १०–१५ दिवसांनी पाणी', 'मोहरापासून ३.५–४.५ महिने', 'एप्रिल – जून (कोय कडक व पक्वता आल्यावर)', 'लाकडी/पुठ्ठ्याच्या क्रेटमध्ये गवत/पेंढ्यासह पॅकिंग', ['हापूस', 'केशर', 'पायरी'], [
-        'मोहर व फळधारणेवेळी तुडतुडे व भुरी रोगाकडे लक्ष द्या.',
-        'फळगळ रोखण्यासाठी संतुलित सिंचन करा.',
-        'पक्वतेची खात्री करूनच तोडणी करा.'
-      ], DEFAULT_SCHEDULE),
-      makeCropObj('rice', 'भात / तांदूळ', IMG.rice, 'खरीप', 'पाणी साठवून ठेवणारी चिकण/गाळणी जमीन', 'रोप लावणीनंतर व पोटरी/फुलोरा काळात पाणी', '११०–१४० दिवस', '८०% लोंब्या पिवळ्या पडून दाणे भरल्यावर कापणी', 'मळणी करून चांगले वाळवून साठवण करा', ['इंद्रायणी', 'कोलम', 'रत्ना'], [
-        'रोपवाटिका व मुख्य शेतात तण नियंत्रण ठेवा.',
-        'करपा व खोडकिडीसाठी नियमित तपासणी करा.',
-        'काढणीपूर्वी ७–१० दिवस पाणी काढून टाका.'
-      ], DEFAULT_SCHEDULE)
+      makeCropObj('grapes', 'द्राक्ष', IMG.grapes, ['थॉमसन सीडलेस', 'शरद सीडलेस', 'सोनाका', 'प्लेन सीडलेस', 'माणिक चमन', 'सुपर सोनाका', 'क्रिमसन सीडलेस', 'रेड ग्लोब']),
+      makeCropObj('onion', 'कांदा', IMG.onion, ['एन-५३', 'पुना फुरसुंगी', 'ॲग्रोफाउंड लाईट रेड', 'भीमा किरण', 'भीमा शक्ती', 'प्रशांत', 'रब्बी कांदा वाण']),
+      makeCropObj('tomato', 'टोमॅटो', IMG.tomato, ['अभिषेक', 'भाग्यश्री', 'संकरित टोमॅटो', 'अर्का रक्षक', 'लक्ष्मी', 'चेरी / प्लम वाण']),
+      makeCropObj('cotton', 'कापूस', IMG.cotton, ['बीटी संकरित वाण', 'देशी कापूस', 'सुपर कॉटन', 'लॉंग स्टेपल वाण', 'अजित / राशी वाण']),
+      makeCropObj('soybean', 'सोयाबीन', IMG.soybean, ['जेएस-३३५', 'एमएयुएस-७१', 'केडीएस-७२६', 'एमएयुएस-१५८', 'फुले संगम', 'जेएस-९३०५']),
+      makeCropObj('sugarcane', 'ऊस', IMG.sugarcane, ['को-८६०३२', 'एमएस-१०००१', 'को-एम-०२६५', 'व्हीएसआय-४३४', 'को-९४०१२']),
+      makeCropObj('wheat', 'गहू', IMG.wheat, ['लोकवन', 'एचडी-२९६७', 'त्र्यंबक', 'नेट्रावती', 'गोदावरी', 'एचडी-२१८९']),
+      makeCropObj('pomegranate', 'डाळिंब', IMG.pomegranate, ['भगवा', 'सुपर भगवा', 'गणेश', 'मृदुला', 'आरक्ता']),
+      makeCropObj('banana', 'केळी', IMG.banana, ['ग्रँड नैन', 'श्रींती', 'बसराई', 'लाल केळी', 'येलक्की']),
+      makeCropObj('chili', 'मिरची', IMG.chili, ['तेजा', 'संकरित मिरची', 'पुसा ज्वाला', 'ब्याडगी', 'अग्निरेखा']),
+      makeCropObj('groundnut', 'भुईमूग', IMG.groundnut, ['टॅग-२४', 'जेएल-५०१', 'एसबी-११', 'फुले प्रगती', 'टीपीजी-४१']),
+      makeCropObj('chickpea', 'हरभरा', IMG.chickpea, ['विजय', 'दिग्विजय', 'जाकी-९२१८', 'विशाल', 'फुले विक्रम']),
+      makeCropObj('mango', 'आंबा', IMG.mango, ['हापूस', 'केशर', 'पायरी', 'तोतापुरी', 'रत्ना', 'सिंधू']),
+      makeCropObj('maize', 'मका', IMG.maize, ['संकरित मका', 'आफ्रिकन टॉल', 'स्वीट कॉर्न', 'बेबी कॉर्न', 'पी-३३९६']),
+      makeCropObj('rice', 'भात / तांदूळ', IMG.rice, ['इंद्रायणी', 'कोलम', 'रत्ना', 'बासमती', 'फुले समृद्धी']),
+      makeCropObj('jowar', 'ज्वारी', IMG.wheat, ['मालदांडी ३५-१', 'फुले वसुंधरा', 'सीएसएच-९', 'संकरित ज्वारी', 'परभणी मोती']),
+      makeCropObj('bajra', 'बाजरी', IMG.maize, ['धनशक्ती', 'महाबीज बाजरी', '८६-एम-८६', 'प्रो-अॅग्रो बाजरी']),
+      makeCropObj('turmeric', 'हळद', IMG.turmeric, ['सेलम', 'फुले स्वरूपा', 'कृष्णा', 'राजापुरी']),
+      makeCropObj('ginger', 'आले', IMG.turmeric, ['माहिम', 'रिओ-डी-जनेरो', 'हिमाचल वाण']),
+      makeCropObj('orange', 'संत्रा / मोसंबी', IMG.orange, ['नागपुरी संत्रा', 'न्यूसेलार मोसंबी', 'काटोल गोल्ड', 'साई सरबती']),
+      makeCropObj('watermelon', 'कलिंगड / खरबूज', IMG.watermelon, ['शुगर बेबी', 'किरण', 'नामधारी कलिंगड', 'मधुरा खरबूज']),
+      makeCropObj('brinjal', 'वांगी / भेंडी', IMG.brinjal, ['मांजरी गोटा', 'वैशाली वांगी', 'राधिका भेंडी', 'परभणी क्रांती']),
+      makeCropObj('pulses', 'तूर / मूग / उडीद', IMG.chickpea, ['बीडीएन-७११ तूर', 'आयसीपीएल-८७', 'कोपरगाव मूग', 'टीएयु-१ उडीद']),
+      makeCropObj('oilseeds', 'तीळ / सूर्यफूल / करडई', IMG.soybean, ['फुले तीळ', 'मॉडर्न सूर्यफूल', 'भीमा करडई', 'एसएस-५६'])
     ];
-
-    const STATE_CROP_IDS = {
-      'महाराष्ट्र': ['grapes', 'cotton', 'soybean', 'onion', 'tomato', 'sugarcane', 'wheat', 'pomegranate', 'banana', 'chili', 'groundnut', 'chickpea', 'mango', 'maize', 'rice'],
-      'कर्नाटक': ['rice', 'maize', 'cotton', 'sugarcane', 'groundnut', 'chickpea', 'grapes', 'pomegranate', 'banana', 'mango', 'tomato', 'onion'],
-      'गुजरात': ['cotton', 'groundnut', 'wheat', 'maize', 'onion', 'tomato', 'banana', 'mango', 'chili', 'rice'],
-      'मध्य प्रदेश': ['soybean', 'wheat', 'chickpea', 'maize', 'cotton', 'onion', 'tomato', 'rice'],
-      'तेलंगणा': ['rice', 'cotton', 'maize', 'chili', 'soybean', 'groundnut', 'mango', 'tomato'],
-      'गोवा': ['rice', 'mango', 'banana', 'groundnut', 'chili'],
-      'राजस्थान': ['wheat', 'chickpea', 'maize', 'groundnut', 'onion', 'tomato', 'cotton']
-    };
-
-    function getCropsForState(stateName) {
-      const ids = STATE_CROP_IDS[stateName] || STATE_CROP_IDS['महाराष्ट्र'];
-      const list = ids.map(id => ALL_CROPS.find(c => c.id === id)).filter(Boolean);
-      return list.length ? list : ALL_CROPS.slice(0, 6);
-    }
 
     function escapeAttr(str) {
       return String(str || '')
@@ -673,13 +641,34 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     const QUICK_CHIPS = ['पाने पिवळसर पडत आहेत', 'पानांवर ठिपके दिसत आहेत', 'आज फवारणी करावी का?', 'खत व्यवस्थापन सांगा'];
-    const STAGES = ['पेरणी झाली', 'वाढत आहे', 'फुले आली', 'फळे धरली', 'तोडणीस तयार', 'काढणी झाली'];
+    const STAGES = ['छाटणी झाली', 'पेरणी / लागवड झाली', 'वाढत आहे', 'फुले / मोहर आली', 'फळे / मणी धरली', 'तोडणीस तयार'];
 
     let darkMode = true;
     let isVerified = false;
     let currentEmail = '';
     try { currentEmail = localStorage.getItem('ks_active_email') || ''; } catch (e) {}
-    let farmerProfile = { email: '', pwHash: '', state: '', district: '', taluka: '', village: '', stage: 'वाढत आहे', cropId: '', variety: '' };
+
+    // शेतकऱ्याची निवडलेली पिके, वाण व बागाची स्थिती
+    let farmerProfile = {
+      email: '',
+      pwHash: '',
+      state: '',
+      district: '',
+      taluka: '',
+      village: '',
+      stage: 'वाढत आहे',
+      cropId: '',
+      variety: '',
+      selectedCropIds: [],
+      varietiesByCrop: {},
+      conditionByCrop: {}
+    };
+
+    let activeModalCropId = '';
+    let tempModalVarieties = [];
+    let tempModalStage = 'वाढत आहे';
+    let tempModalConditionNote = '';
+
     let persistentNotes = [];
     let attachedImage = null;
     let selectedUnit = 'एकर';
@@ -712,43 +701,67 @@ HTML_PAGE = r"""<!DOCTYPE html>
     function detectStageFromText(txt) {
       const s = String(txt || '');
       if (/छाटणी|प्रुनिंग/i.test(s)) return 'छाटणी झाली';
-      if (/फुलोरा|फुले आली|मोहर/i.test(s)) return 'फुले आली';
-      if (/फळे धरली|मणी|घड|शेंगा|कणस/i.test(s)) return 'फळे धरली';
+      if (/फुलोरा|फुले आली|मोहर/i.test(s)) return 'फुले / मोहर आली';
+      if (/फळे धरली|मणी|घड|शेंगा|कणस/i.test(s)) return 'फळे / मणी धरली';
       if (/तोडणी|काढणी|वेचणी/i.test(s)) return 'तोडणीस तयार';
-      if (/पेरणी|लागवड/i.test(s)) return 'पेरणी झाली';
+      if (/पेरणी|लागवड/i.test(s)) return 'पेरणी / लागवड झाली';
       return '';
     }
 
     function captureImportantMemory(questionText, cropName, varietyName) {
-      if (!currentEmail) return;
       const q = String(questionText || '').trim();
       if (!q) return;
       const detectedStage = detectStageFromText(q);
-      if (detectedStage) {
-        farmerProfile.stage = detectedStage;
-      }
+      if (detectedStage) farmerProfile.stage = detectedStage;
       const isImportant = Boolean(detectedStage) ||
-        /बाग|स्थिती|अवस्था|दिवस|फवारणी|खत|पाणी|रोग|कीड|वाण|पीक|शेत|ठिबक|लागवड|छाटणी/i.test(q);
+        /बाग|स्थिती|अवस्था|दिवस|फवारणी|खत|पाणी|रोग|कीड|वाण|पीक|शेत|ठिबक|लागवड|छाटणी|प्लॉट/i.test(q);
       if (!isImportant) return;
 
       const labelPrefix = cropName ? `${cropName}${varietyName ? ' (' + varietyName + ')' : ''}: ` : '';
       const entry = `${labelPrefix}${q}`.slice(0, 220);
-      persistentNotes = [entry, ...persistentNotes.filter(x => x !== entry)].slice(0, 8);
-      try {
-        localStorage.setItem(memoryStorageKeyForEmail(currentEmail), JSON.stringify(persistentNotes));
-      } catch (e) {}
+      persistentNotes = [entry, ...persistentNotes.filter(x => x !== entry)].slice(0, 10);
+      if (currentEmail) {
+        try { localStorage.setItem(memoryStorageKeyForEmail(currentEmail), JSON.stringify(persistentNotes)); } catch (e) {}
+      }
       saveCurrentProfile();
-      renderMemoryBox();
+      renderHomeSummary();
     }
 
-    function renderMemoryBox() {
-      const el = document.getElementById('savedMemoryText');
+    function buildFarmContextForAI() {
+      const ids = Array.isArray(farmerProfile.selectedCropIds) ? farmerProfile.selectedCropIds : [];
+      const cropsInfo = ids.map(id => {
+        const c = ALL_CROPS.find(x => x.id === id);
+        if (!c) return '';
+        const vars = (farmerProfile.varietiesByCrop && farmerProfile.varietiesByCrop[id]) || [];
+        const cond = (farmerProfile.conditionByCrop && farmerProfile.conditionByCrop[id]) || '';
+        const vPart = vars.length ? `वाण: [${vars.join(', ')}]` : '';
+        const cPart = cond ? `स्थिती: ${cond}` : '';
+        return `${c.name} (${[vPart, cPart].filter(Boolean).join(' | ') || 'निवडलेले पीक'})`;
+      }).filter(Boolean);
+
+      const parts = [];
+      if (cropsInfo.length) parts.push(`निवडलेली पिके व वाण: ${cropsInfo.join(' ; ')}`);
+      if (farmerProfile.stage) parts.push(`मुख्य टप्पा: ${farmerProfile.stage}`);
+      if (persistentNotes.length) parts.push(`नोंदी: ${persistentNotes.join(' | ')}`);
+      return parts.join(' || ');
+    }
+
+    function renderHomeSummary() {
+      const el = document.getElementById('savedSummaryCompact');
       if (!el) return;
-      if (!persistentNotes.length) {
-        el.textContent = 'अजून विशेष स्थिती नोंदवलेली नाही. बागेची/पिकाची स्थिती सांगितल्यावर ती येथे कायमस्वरूपी सेव्ह होईल.';
+      const ids = Array.isArray(farmerProfile.selectedCropIds) ? farmerProfile.selectedCropIds : [];
+      if (!ids.length) {
+        el.textContent = 'अजून पिके निवडलेली नाहीत. "पिके" टॅबमध्ये जाऊन तुमची पिके, वाण व बागाची स्थिती सेव्ह करा.';
         return;
       }
-      el.innerHTML = persistentNotes.map(n => `<div>• ${escapeAttr(n)}</div>`).join('');
+      const summary = ids.map(id => {
+        const c = ALL_CROPS.find(x => x.id === id);
+        if (!c) return '';
+        const vars = (farmerProfile.varietiesByCrop && farmerProfile.varietiesByCrop[id]) || [];
+        const cond = (farmerProfile.conditionByCrop && farmerProfile.conditionByCrop[id]) || '';
+        return `• ${c.name}${vars.length ? ' (' + vars.join(', ') + ')' : ''}${cond ? ' — ' + cond : ''}`;
+      }).filter(Boolean);
+      el.innerHTML = `<div style="font-weight:700;color:var(--text);margin-bottom:2px;">सेव्ह केलेली पिके व स्थिती (AI ला समजते):</div>${summary.join('<br>')}`;
     }
 
     function togglePasswordVisibility() {
@@ -933,7 +946,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
         state: st,
         district: di,
         taluka: ta,
-        village: vi
+        village: vi,
+        selectedCropIds: Array.isArray(existing.selectedCropIds) ? existing.selectedCropIds : [],
+        varietiesByCrop: existing.varietiesByCrop || {},
+        conditionByCrop: existing.conditionByCrop || {}
       };
       saveCurrentProfile();
       loadProfileForEmail(currentEmail);
@@ -968,30 +984,29 @@ HTML_PAGE = r"""<!DOCTYPE html>
         if (currentEmail) localStorage.setItem('ks_active_email', currentEmail);
         const raw = currentEmail ? localStorage.getItem(profileStorageKeyForEmail(currentEmail)) : null;
         if (raw) {
-          farmerProfile = { ...farmerProfile, ...JSON.parse(raw) };
+          const parsed = JSON.parse(raw);
+          farmerProfile = {
+            ...farmerProfile,
+            ...parsed,
+            selectedCropIds: Array.isArray(parsed.selectedCropIds) ? parsed.selectedCropIds : (parsed.cropId ? [parsed.cropId] : []),
+            varietiesByCrop: parsed.varietiesByCrop || {},
+            conditionByCrop: parsed.conditionByCrop || {}
+          };
         } else {
           farmerProfile = {
             email: currentEmail, pwHash: '', state: '', district: '', taluka: '', village: '',
-            stage: 'वाढत आहे', cropId: '', variety: ''
+            stage: 'वाढत आहे', cropId: '', variety: '',
+            selectedCropIds: [], varietiesByCrop: {}, conditionByCrop: {}
           };
         }
         persistentNotes = JSON.parse(localStorage.getItem(memoryStorageKeyForEmail(currentEmail)) || '[]');
       } catch (e) {
         persistentNotes = [];
       }
-      if (farmerProfile.cropId) {
-        const c = ALL_CROPS.find(x => x.id === farmerProfile.cropId);
-        if (c) {
-          document.getElementById('cropLabel').textContent = '१. पीक निवडा — ' + c.name;
-          document.getElementById('varietySection').classList.remove('hidden');
-          renderVarietyAndSchedule(c, farmerProfile.variety || c.varieties[0]);
-        }
-      }
       updateFarmerUI();
       renderHome();
       renderCropsTab();
       renderRecords();
-      renderMemoryBox();
     }
 
     function saveCurrentProfile() {
@@ -1008,7 +1023,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
       const locStr = locParts.join(', ');
       document.getElementById('farmerBanner').textContent = `${currentEmail || 'लॉगिन करा'} • ${locStr || 'महाराष्ट्र'}`;
       document.getElementById('recordOwnerSub').textContent = `${currentEmail || 'अतिथी'} • ${locStr || 'महाराष्ट्र'}`;
-      document.getElementById('autoLocationLine').textContent = `📍 ${locStr || 'महाराष्ट्र'} • स्टेज: ${farmerProfile.stage || 'वाढत आहे'}`;
       const fVil = document.getElementById('fVillage');
       if (fVil && !fVil.value.trim() && locStr) fVil.value = locStr;
     }
@@ -1146,63 +1160,18 @@ HTML_PAGE = r"""<!DOCTYPE html>
       });
       const dock = document.getElementById('composerDock');
       if (dock) dock.classList.toggle('hidden', name !== 'home');
+      if (name === 'home') renderHome();
       if (name === 'crops') renderCropsTab();
       if (name === 'weather') loadWeather();
       if (name === 'records') renderRecords();
     }
 
     function renderHome() {
-      const stateCrops = getCropsForState(farmerProfile.state || 'महाराष्ट्र').slice(0, 6);
-      const grid = document.getElementById('cropGrid');
-      grid.innerHTML = stateCrops.map(c => `
-        <button type="button" class="ks-crop-tile ${farmerProfile.cropId === c.id ? 'active' : ''}" onclick="selectCrop('${c.id}')">
-          <img src="${c.image}" alt="${escapeAttr(c.name)}" />
-          <div style="padding:6px 4px;font-size:13px;font-weight:600;">${escapeAttr(c.name)}</div>
-        </button>
-      `).join('');
-
       document.getElementById('quickScroll').innerHTML = QUICK_CHIPS.map(q =>
         `<button type="button" class="ks-chip" data-q="${escapeAttr(q)}" onclick="sendMsg(this.getAttribute('data-q'))">${escapeAttr(q)}</button>`
       ).join('');
+      renderHomeSummary();
       renderChat();
-      renderMemoryBox();
-    }
-
-    function selectCrop(id) {
-      const c = ALL_CROPS.find(x => x.id === id);
-      if (!c) return;
-      farmerProfile.cropId = c.id;
-      farmerProfile.variety = c.varieties[0];
-      saveCurrentProfile();
-      document.getElementById('cropLabel').textContent = '१. पीक निवडा — ' + c.name;
-      document.getElementById('varietySection').classList.remove('hidden');
-      renderHome();
-      renderVarietyAndSchedule(c, farmerProfile.variety);
-    }
-
-    function renderVarietyAndSchedule(cropObj, varietyVal) {
-      const c = cropObj || ALL_CROPS.find(x => x.id === farmerProfile.cropId);
-      if (!c) return;
-      const vNow = varietyVal || farmerProfile.variety || c.varieties[0];
-      document.getElementById('varietyChips').innerHTML = c.varieties.map(v =>
-        `<button type="button" class="ks-chip ${vNow === v ? 'active' : ''}" data-v="${escapeAttr(v)}" onclick="selectVariety(this.getAttribute('data-v'))">${escapeAttr(v)}</button>`
-      ).join('');
-      document.getElementById('scheduleTitle').textContent = c.name + ' — दिवसानुसार कामांचे वेळापत्रक';
-      document.getElementById('scheduleList').innerHTML = c.schedule.map(s => `
-        <div style="padding:10px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;">
-          <div>
-            <div style="font-weight:700;font-size:13px;">${escapeAttr(s.range)}</div>
-            <div style="font-size:13px;margin-top:2px;">${escapeAttr(s.task)}</div>
-          </div>
-          <button type="button" class="ks-icon-btn" data-speak="${escapeAttr(s.range + '. ' + s.task)}" onclick="speakFromEl(this)">🔊</button>
-        </div>
-      `).join('');
-    }
-
-    function selectVariety(v) {
-      farmerProfile.variety = v;
-      saveCurrentProfile();
-      renderVarietyAndSchedule();
     }
 
     async function shrinkDataUrl(dataUrl) {
@@ -1234,13 +1203,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
       const finalTxt = txt || 'हा फोटो पाहून काय दिसते ते आणि सविस्तर माहिती सांगा.';
       const imgToSend = rawImg ? await shrinkDataUrl(rawImg) : null;
-      const activeCrop = ALL_CROPS.find(x => x.id === farmerProfile.cropId);
-      const cropName = activeCrop ? activeCrop.name : '';
-      const varietyName = farmerProfile.variety || '';
+      const ids = Array.isArray(farmerProfile.selectedCropIds) ? farmerProfile.selectedCropIds : [];
+      const cropNames = ids.map(id => (ALL_CROPS.find(x => x.id === id) || {}).name).filter(Boolean).join(', ');
+      const varietyNames = Object.values(farmerProfile.varietiesByCrop || {}).flat().filter(Boolean).join(', ');
       const regionStr = [farmerProfile.village, farmerProfile.taluka, farmerProfile.district, farmerProfile.state].filter(Boolean).join(', ');
-      const stateCropNames = getCropsForState(farmerProfile.state || 'महाराष्ट्र').map(c => c.name).join(', ');
+      const farmContextStr = buildFarmContextForAI();
 
-      captureImportantMemory(txt, cropName, varietyName);
+      captureImportantMemory(txt, cropNames, varietyNames);
 
       const historyPayload = messages.slice(-6).map(m => ({
         role: m.sender === 'user' ? 'user' : 'model',
@@ -1265,11 +1234,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
             question: finalTxt,
             image: imgToSend,
             history: historyPayload,
-            crop: cropName,
-            variety: varietyName,
+            crop: cropNames,
+            variety: varietyNames,
             stage: farmerProfile.stage || '',
             region: regionStr,
-            stateCrops: stateCropNames,
+            farmContext: farmContextStr,
             savedMemory: persistentNotes.join(' | ')
           })
         });
@@ -1332,82 +1301,238 @@ HTML_PAGE = r"""<!DOCTYPE html>
       document.getElementById('previewBox').classList.add('hidden');
     }
 
-    function startVoice() {
+    function startVoiceForInput(inputId, onDoneCallback) {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) { speakMarathi('या ब्राउझरमध्ये थेट आवाज ओळखणे उपलब्ध नाही. कृपया प्रश्न लिहा.'); return; }
+      if (!SR) {
+        speakMarathi('या ब्राउझरमध्ये थेट आवाज ओळखणे उपलब्ध नाही. कृपया टाइप करा.');
+        return;
+      }
       const r = new SR();
       r.lang = 'mr-IN';
       r.onresult = e => {
         const spoken = e.results[0][0].transcript;
-        const inp = document.getElementById('chatInput');
-        inp.value = inp.value ? inp.value + ' ' + spoken : spoken;
+        const inp = document.getElementById(inputId);
+        if (inp) {
+          inp.value = inp.value ? (inp.value + ' ' + spoken) : spoken;
+          inp.dispatchEvent(new Event('input'));
+        }
+        if (typeof onDoneCallback === 'function') onDoneCallback(spoken);
       };
       r.start();
     }
 
-    function renderCropsTab() {
-      const stName = farmerProfile.state || 'महाराष्ट्र';
-      const list = getCropsForState(stName);
-      document.getElementById('cropsMenuHeading').textContent = `${stName} — सर्व पिके`;
-      document.getElementById('cropsMenuSub').textContent = `${stName} राज्यातील सर्व पिकांमधून कधीही पीक निवडा किंवा फोटोवर क्लिक करून माहिती पाहा.`;
-      document.getElementById('cropsFullList').innerHTML = list.map(c => `
-        <button type="button" class="ks-crop-tile ${farmerProfile.cropId === c.id ? 'active' : ''}" onclick="openCropModal('${c.id}')">
-          <img src="${c.image}" alt="${escapeAttr(c.name)}" />
-          <div style="padding:7px 4px;font-size:13px;font-weight:700;">${escapeAttr(c.name)}</div>
-        </button>
-      `).join('');
+    function clearCropSearch() {
+      const inp = document.getElementById('cropSearchInput');
+      if (inp) inp.value = '';
+      renderCropsTab();
     }
 
-    function pickThisCropFromModal(id) {
-      selectCrop(id);
-      document.getElementById('cropModal').classList.add('hidden');
+    function renderCropsTab() {
+      const q = (document.getElementById('cropSearchInput')?.value || '').trim().toLowerCase();
+      const filtered = ALL_CROPS.filter(c => {
+        if (!q) return true;
+        const inName = c.name.toLowerCase().includes(q);
+        const inVars = c.varieties.some(v => v.toLowerCase().includes(q));
+        return inName || inVars;
+      });
+
+      const selIds = Array.isArray(farmerProfile.selectedCropIds) ? farmerProfile.selectedCropIds : [];
+      const selNames = selIds.map(id => (ALL_CROPS.find(x => x.id === id) || {}).name).filter(Boolean);
+      const barEl = document.getElementById('selectedCropsBar');
+      if (barEl) {
+        barEl.textContent = selNames.length
+          ? `निवडलेली पिके (${selNames.length}): ${selNames.join(', ')}`
+          : 'कोणत्याही पिकावर क्लिक करून वाण व बागाची स्थिती निवडा.';
+      }
+
+      const listEl = document.getElementById('cropsFullList');
+      if (!listEl) return;
+      if (!filtered.length) {
+        listEl.innerHTML = '<div style="grid-column:1/-1;font-size:13px;color:var(--muted);padding:10px;">या नावाचे पीक सापडले नाही.</div>';
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(c => {
+        const isSel = selIds.includes(c.id);
+        const vCount = ((farmerProfile.varietiesByCrop || {})[c.id] || []).length;
+        return `
+          <button type="button" class="ks-crop-tile ${isSel ? 'selected' : ''}" onclick="openVarietyStep('${c.id}')">
+            ${isSel ? `<span class="ks-crop-badge">${vCount > 0 ? vCount + ' वाण' : '✓'}</span>` : ''}
+            <img src="${c.image}" alt="${escapeAttr(c.name)}" />
+            <div style="padding:7px 4px;font-size:13px;font-weight:700;">${escapeAttr(c.name)}</div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function saveSelectedCropsFromTab() {
+      saveCurrentProfile();
+      renderHomeSummary();
+      messages.push({
+        sender: 'bot',
+        text: 'तुमची निवडलेली पिके, वाण व बागाची स्थिती सेव्ह झाली आहे. आता यानुसार सल्ला मिळेल.'
+      });
+      renderChat();
       switchTab('home');
     }
 
-    function openCropModal(id) {
-      const c = ALL_CROPS.find(x => x.id === id);
-      if (!c) return;
-      document.getElementById('cropModalContent').innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-          <div style="font-weight:700;font-size:18px;">${escapeAttr(c.name)} — संपूर्ण माहिती</div>
-          <button type="button" class="ks-icon-btn" onclick="document.getElementById('cropModal').classList.add('hidden')">✖</button>
+    /* पायरी १: पिकाचे अनेक वाण निवडण्याचा इंटरफेस */
+    function openVarietyStep(cropId) {
+      const crop = ALL_CROPS.find(x => x.id === cropId);
+      if (!crop) return;
+      activeModalCropId = cropId;
+      const existingVars = (farmerProfile.varietiesByCrop && farmerProfile.varietiesByCrop[cropId]) || [];
+      tempModalVarieties = [...existingVars];
+      renderVarietyModal(crop, '');
+      document.getElementById('varietyModal').classList.remove('hidden');
+    }
+
+    function closeVarietyModal() {
+      document.getElementById('varietyModal').classList.add('hidden');
+    }
+
+    function toggleTempVariety(varName) {
+      const idx = tempModalVarieties.indexOf(varName);
+      if (idx >= 0) tempModalVarieties.splice(idx, 1);
+      else tempModalVarieties.push(varName);
+      const crop = ALL_CROPS.find(x => x.id === activeModalCropId);
+      const q = document.getElementById('varSearchInput')?.value || '';
+      if (crop) renderVarietyModal(crop, q);
+    }
+
+    function addCustomVariety() {
+      const inp = document.getElementById('customVarInput');
+      const val = (inp?.value || '').trim();
+      if (!val) return;
+      if (!tempModalVarieties.includes(val)) tempModalVarieties.push(val);
+      inp.value = '';
+      const crop = ALL_CROPS.find(x => x.id === activeModalCropId);
+      const q = document.getElementById('varSearchInput')?.value || '';
+      if (crop) renderVarietyModal(crop, q);
+    }
+
+    function renderVarietyModal(crop, filterText = '') {
+      const f = (filterText || '').trim().toLowerCase();
+      const allOptions = Array.from(new Set([...crop.varieties, ...tempModalVarieties]));
+      const visibleVars = allOptions.filter(v => !f || v.toLowerCase().includes(f));
+
+      document.getElementById('varietyModalCard').innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div style="font-weight:700;font-size:17px;">${escapeAttr(crop.name)} — वाण (व्हेरायटी) निवडा</div>
+            <div style="font-size:12px;color:var(--muted);">एकापेक्षा जास्त वाण (सर्व प्लॉटसाठी) निवडू शकता.</div>
+          </div>
+          <button type="button" class="ks-close-btn" onclick="closeVarietyModal()" title="बंद करा">✖</button>
         </div>
-        <img src="${c.image}" style="width:100%;height:150px;object-fit:cover;border-radius:12px;margin-top:10px;" />
-        <div style="margin-top:10px;">
-          <button type="button" class="ks-primary-btn" onclick="pickThisCropFromModal('${c.id}')">✓ हे पीक निवडा व वेळापत्रक पहा</button>
+
+        <div class="ks-search-box">
+          <input id="varSearchInput" type="text" class="ks-input" value="${escapeAttr(filterText)}" placeholder="वाण शोधा (उदा. शरद, सोनाका...)" oninput="renderVarietyModal(ALL_CROPS.find(x=>x.id===activeModalCropId), this.value)" />
+          <button type="button" class="ks-icon-btn" onclick="startVoiceForInput('varSearchInput', v => renderVarietyModal(ALL_CROPS.find(x=>x.id===activeModalCropId), v))" title="माईकने वाण शोधा">🎤</button>
         </div>
-        <div style="font-size:13px;margin-top:10px;display:flex;flex-direction:column;gap:4px;">
-          <div><strong>हंगाम:</strong> ${escapeAttr(c.season)}</div>
-          <div><strong>माती:</strong> ${escapeAttr(c.soil)}</div>
-          <div><strong>पाणी / सिंचन:</strong> ${escapeAttr(c.irrigation)}</div>
-          <div><strong>मुदत:</strong> ${escapeAttr(c.duration)}</div>
-          <div><strong>काढणी:</strong> ${escapeAttr(c.harvest)}</div>
-          <div><strong>पॅकिंग:</strong> ${escapeAttr(c.packing)}</div>
-          <div><strong>वाण:</strong> ${escapeAttr(c.varieties.join(', '))}</div>
+
+        <div style="margin-top:10px;font-size:12px;color:var(--accent);font-weight:600;">
+          निवडलेले वाण (${tempModalVarieties.length}): ${tempModalVarieties.length ? escapeAttr(tempModalVarieties.join(', ')) : 'कोणतेही नाही'}
         </div>
-        <div style="font-weight:700;font-size:14px;margin-top:12px;">काळजी / सल्ला</div>
-        <div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">
-          ${c.carePoints.map(pt => `
-            <div style="padding:8px;border-radius:10px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;">
-              <span>• ${escapeAttr(pt)}</span>
-              <button type="button" class="ks-icon-btn" data-speak="${escapeAttr(pt)}" onclick="speakFromEl(this)">🔊</button>
-            </div>
-          `).join('')}
+
+        <div class="ks-chip-row" style="margin-top:10px;">
+          ${visibleVars.map(v => {
+            const active = tempModalVarieties.includes(v);
+            return `<button type="button" class="ks-chip ${active ? 'active' : ''}" data-v="${escapeAttr(v)}" onclick="toggleTempVariety(this.getAttribute('data-v'))">${active ? '✓ ' : ''}${escapeAttr(v)}</button>`;
+          }).join('')}
         </div>
-        <div style="display:flex;gap:8px;margin-top:12px;">
-          <input id="modalAsk" class="ks-input" />
-          <button type="button" class="ks-icon-btn" style="background:var(--accent);color:var(--accent-text);" data-crop="${escapeAttr(c.name)}" onclick="askFromModal(this.getAttribute('data-crop'))">➤</button>
+
+        <div style="display:flex;gap:6px;margin-top:12px;">
+          <input id="customVarInput" type="text" class="ks-input" placeholder="इतर वाणाचे नाव लिहा..." />
+          <button type="button" class="ks-chip active" onclick="addCustomVariety()">+ जोडा</button>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:16px;">
+          <button type="button" class="ks-secondary-btn" onclick="closeVarietyModal()">रद्द करा</button>
+          <button type="button" class="ks-primary-btn" onclick="proceedToStageStep()">पुढे — बागाची स्थिती →</button>
         </div>
       `;
-      document.getElementById('cropModal').classList.remove('hidden');
     }
 
-    function askFromModal(cropName) {
-      const val = document.getElementById('modalAsk').value.trim();
-      if (!val) return;
-      document.getElementById('cropModal').classList.add('hidden');
+    /* पायरी २: बागाची स्थिती / टप्पा (माईक + टाइप + सेव्ह) */
+    function proceedToStageStep() {
+      const cropId = activeModalCropId;
+      closeVarietyModal();
+      const crop = ALL_CROPS.find(x => x.id === cropId);
+      if (!crop) return;
+      tempModalStage = farmerProfile.stage || 'वाढत आहे';
+      tempModalConditionNote = (farmerProfile.conditionByCrop && farmerProfile.conditionByCrop[cropId]) || '';
+      renderStageModal(crop);
+      document.getElementById('stageModal').classList.remove('hidden');
+    }
+
+    function closeStageModal() {
+      document.getElementById('stageModal').classList.add('hidden');
+    }
+
+    function renderStageModal(crop) {
+      document.getElementById('stageModalCard').innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div style="font-weight:700;font-size:17px;">${escapeAttr(crop.name)} — बागाची / पिकाची स्थिती</div>
+            <div style="font-size:12px;color:var(--muted);">वाण: ${tempModalVarieties.length ? escapeAttr(tempModalVarieties.join(', ')) : 'निवडलेले नाही'}</div>
+          </div>
+          <button type="button" class="ks-close-btn" onclick="closeStageModal()" title="बंद करा">✖</button>
+        </div>
+
+        <div style="margin-top:12px;font-size:13px;font-weight:600;">सध्याचा टप्पा निवडा:</div>
+        <div class="ks-chip-row">
+          ${STAGES.map(st => `
+            <button type="button" class="ks-chip ${tempModalStage === st ? 'active' : ''}" data-st="${escapeAttr(st)}" onclick="tempModalStage=this.getAttribute('data-st'); tempModalConditionNote=document.getElementById('condNoteInput').value; renderStageModal(ALL_CROPS.find(x=>x.id===activeModalCropId));">${escapeAttr(st)}</button>
+          `).join('')}
+        </div>
+
+        <div style="margin-top:12px;font-size:13px;font-weight:600;">बागेची / पिकाची सविस्तर स्थिती (माईक किंवा टाइप करून लिहा):</div>
+        <div class="ks-search-box">
+          <input id="condNoteInput" type="text" class="ks-input" value="${escapeAttr(tempModalConditionNote)}" placeholder="उदा. छाटणीनंतर २५ दिवस झाले, ३ प्लॉट आहेत, मणी सेट होत आहेत..." />
+          <button type="button" class="ks-icon-btn" onclick="startVoiceForInput('condNoteInput')" title="माईकने स्थिती सांगा">🎤</button>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:16px;">
+          <button type="button" class="ks-secondary-btn" onclick="closeStageModal(); openVarietyStep(activeModalCropId);">← मागे</button>
+          <button type="button" class="ks-primary-btn" onclick="saveCropVarietyAndStage()">✓ सेव्ह करा</button>
+        </div>
+      `;
+    }
+
+    function saveCropVarietyAndStage() {
+      const cropId = activeModalCropId;
+      const crop = ALL_CROPS.find(x => x.id === cropId);
+      if (!crop) return;
+      const noteVal = (document.getElementById('condNoteInput')?.value || '').trim();
+      const combinedCond = [tempModalStage, noteVal].filter(Boolean).join(' — ');
+
+      if (!Array.isArray(farmerProfile.selectedCropIds)) farmerProfile.selectedCropIds = [];
+      if (!farmerProfile.selectedCropIds.includes(cropId)) farmerProfile.selectedCropIds.push(cropId);
+
+      farmerProfile.cropId = cropId;
+      farmerProfile.variety = tempModalVarieties[0] || '';
+      farmerProfile.stage = tempModalStage || 'वाढत आहे';
+      farmerProfile.varietiesByCrop = farmerProfile.varietiesByCrop || {};
+      farmerProfile.varietiesByCrop[cropId] = [...tempModalVarieties];
+      farmerProfile.conditionByCrop = farmerProfile.conditionByCrop || {};
+      farmerProfile.conditionByCrop[cropId] = combinedCond;
+
+      const memLine = `${crop.name}${tempModalVarieties.length ? ' [' + tempModalVarieties.join(', ') + ']' : ''}: ${combinedCond}`;
+      persistentNotes = [memLine, ...persistentNotes.filter(x => x !== memLine)].slice(0, 10);
+      if (currentEmail) {
+        try { localStorage.setItem(memoryStorageKeyForEmail(currentEmail), JSON.stringify(persistentNotes)); } catch (e) {}
+      }
+
+      saveCurrentProfile();
+      closeStageModal();
+      renderCropsTab();
+      renderHomeSummary();
+      messages.push({
+        sender: 'bot',
+        text: `सेव्ह झाले! पीक: ${crop.name}${tempModalVarieties.length ? ', वाण: ' + tempModalVarieties.join(', ') : ''}, स्थिती: ${combinedCond}.`
+      });
+      renderChat();
       switchTab('home');
-      sendMsg(cropName + ': ' + val);
     }
 
     function retryMarket() {
@@ -1507,7 +1632,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       if (!rec.farmName || !rec.area || !rec.village || !rec.crop) return;
       farmerProfile.stage = selectedStage;
       if (currentEmail && rec.notes) {
-        persistentNotes = [`${rec.crop} (${rec.stage}): ${rec.notes}`, ...persistentNotes].slice(0, 8);
+        persistentNotes = [`${rec.crop} (${rec.stage}): ${rec.notes}`, ...persistentNotes].slice(0, 10);
         try { localStorage.setItem(memoryStorageKeyForEmail(currentEmail), JSON.stringify(persistentNotes)); } catch (err) {}
       }
       saveCurrentProfile();
@@ -1519,7 +1644,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       e.target.reset();
       document.getElementById('recordForm').classList.add('hidden');
       renderRecords();
-      renderMemoryBox();
+      renderHomeSummary();
     }
 
     function renderRecords() {
@@ -1619,7 +1744,7 @@ def call_gemini(
     variety: str,
     stage: str,
     region: str,
-    state_crops: str = "",
+    farm_context: str = "",
     saved_memory: str = "",
 ) -> str:
     try:
@@ -1632,24 +1757,24 @@ def call_gemini(
         ctx_bits = []
         if region:
             ctx_bits.append(f"भाग: {region}")
-        if crop:
-            ctx_bits.append(f"निवडलेले पीक: {crop}")
-        if variety:
-            ctx_bits.append(f"वाण: {variety}")
-        if stage:
-            ctx_bits.append(f"सध्याची स्टेज: {stage}")
-        if state_crops:
-            ctx_bits.append(f"राज्यातील प्रमुख पिके: {state_crops}")
+        if farm_context:
+            ctx_bits.append(f"शेतकऱ्याची पिके, वाण व स्थिती: {farm_context}")
+        else:
+            if crop:
+                ctx_bits.append(f"निवडलेले पीक: {crop}")
+            if variety:
+                ctx_bits.append(f"वाण: {variety}")
+            if stage:
+                ctx_bits.append(f"सध्याची स्टेज: {stage}")
         if saved_memory:
-            ctx_bits.append(f"ईमेलमध्ये सेव्ह केलेली स्थिती/नोंदी: {saved_memory}")
+            ctx_bits.append(f"सेव्ह केलेल्या नोंदी: {saved_memory}")
         ctx_str = (" शेतकरी व पिकाची संदर्भ माहिती: " + "; ".join(ctx_bits) + ".") if ctx_bits else ""
 
         system_instruction = (
             "तू एक सर्वसमावेशक, हुशार आणि मदतीला तत्पर AI असिस्टंट व 'पीक डॉक्टर' आहात. "
-            "अ‍ॅपमध्ये उपलब्ध सर्व पिके, शेतकऱ्याचे राज्य/भाग, सध्याची पिकाची स्टेज आणि ईमेलमध्ये सेव्ह "
-            "केलेली बागेची/पिकाची माहिती तुला समजते. कोणताही प्रश्न किंवा कोणताही फोटो आल्यास स्पष्ट, "
-            "अचूक आणि सोप्या मराठीत थेट उत्तर द्या. शेतकऱ्याच्या पिकाची स्टेज आणि सेव्ह केलेली माहिती "
-            "लक्षात घेऊन सल्ला द्या; आवश्यक वाटल्यास शेवटी एक-दोन सोपे प्रश्न विचारा."
+            "शेतकऱ्याने सेव्ह केलेली पिके, अनेक वाण आणि बागाची स्थिती/टप्पा तुला समजते. "
+            "कोणताही प्रश्न किंवा कोणताही फोटो आल्यास स्पष्ट, अचूक आणि सोप्या मराठीत थेट उत्तर द्या. "
+            "शेतकऱ्याची पिके, वाण व स्थिती लक्षात घेऊन सल्ला द्या; आवश्यक वाटल्यास शेवटी एक-दोन सोपे प्रश्न विचारा."
             + ctx_str
         )
 
@@ -1730,7 +1855,7 @@ def api_ask():
         variety = str(data.get("variety") or "")
         stage = str(data.get("stage") or "")
         region = str(data.get("region") or "")
-        state_crops = str(data.get("stateCrops") or "")
+        farm_context = str(data.get("farmContext") or "")
         saved_memory = str(data.get("savedMemory") or "")
         reply = call_gemini(
             question,
@@ -1740,7 +1865,7 @@ def api_ask():
             variety,
             stage,
             region,
-            state_crops=state_crops,
+            farm_context=farm_context,
             saved_memory=saved_memory,
         )
         return jsonify({"reply": reply})
