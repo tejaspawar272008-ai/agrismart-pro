@@ -28,14 +28,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
       --border: #1e4732; --text: #eefaf3; --muted: #9bc2ad;
       --accent: #22c55e; --accent-text: #052010;
       --bubble-user: #14532d; --bubble-bot: #10291c;
-      --danger: #ef4444;
+      --danger: #ef4444; --modal-bg: #0a1b12; --backdrop: rgba(2, 8, 5, 0.92);
     }
     .ks-shell.light {
       --bg: #f3faf6; --surface: #ffffff; --surface-2: #e6f4ec;
       --border: #b7dec8; --text: #0b2416; --muted: #3d634d;
       --accent: #16a34a; --accent-text: #ffffff;
       --bubble-user: #dcfce7; --bubble-bot: #eef7f1;
-      --danger: #dc2626;
+      --danger: #dc2626; --modal-bg: #ffffff; --backdrop: rgba(10, 36, 22, 0.78);
     }
     .ks-shell {
       min-height: 100vh; background: var(--bg); color: var(--text);
@@ -231,27 +231,27 @@ HTML_PAGE = r"""<!DOCTYPE html>
       border: 1px solid var(--border); background: var(--surface-2);
       color: var(--text); font-weight: 600; font-size: 14px; cursor: pointer;
     }
-    .hidden { display: none !important; }
 
-    /* CLEAN FULL/SHEET OVERLAY FOR CROP FLOW */
+    /* SOLID OPAQUE OVERLAY & CARD FOR VARIETY & STAGE STEPS */
     .ks-overlay {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.84);
-      z-index: 60; display: flex; justify-content: center; align-items: center;
+      position: fixed; inset: 0; background-color: var(--backdrop);
+      z-index: 70; display: flex; justify-content: center; align-items: center;
       padding: 12px;
     }
     .ks-overlay-card {
       width: 100%; max-width: 460px; max-height: 90vh;
-      overflow-y: auto; background: var(--surface);
-      border: 1px solid var(--border); border-radius: 20px; padding: 16px;
-      color: var(--text); box-shadow: 0 20px 44px rgba(0,0,0,0.45);
+      overflow-y: auto; background-color: var(--modal-bg);
+      border: 1.5px solid var(--accent); border-radius: 20px; padding: 16px;
+      color: var(--text); box-shadow: 0 24px 54px rgba(0,0,0,0.65);
     }
     .ks-close-btn {
       width: 38px; height: 38px; border-radius: 12px;
-      border: 1px solid var(--border); background: var(--surface-2);
+      border: 1px solid var(--border); background-color: var(--surface-2);
       color: var(--text); font-size: 18px; font-weight: 700;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
       flex-shrink: 0;
     }
+    .hidden { display: none !important; }
   </style>
 </head>
 <body>
@@ -406,21 +406,21 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div id="chatList" class="ks-chat-list"></div>
           </section>
 
-          <!-- पिके टॅब: सर्च + माईक + महाराष्ट्रातील सर्व पिके + सेव्ह बटण -->
+          <!-- पिके टॅब -->
           <section id="tab-crops" class="hidden">
             <div class="ks-card">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <div>
                   <div id="cropsMenuHeading" style="font-weight:700;font-size:16px;">महाराष्ट्रातील सर्व पिके</div>
                   <p id="cropsMenuSub" style="font-size:12px;color:var(--muted);margin-top:2px;">
-                    पिकांवर क्लिक करून वाण व बागाची स्थिती निवडा, किंवा खालील "पिके सेव्ह करा" दाबा.
+                    पिकांवर क्लिक करून सर्व वाण व बागाची स्थिती निवडा, किंवा खालील "पिके सेव्ह करा" दाबा.
                   </p>
                 </div>
                 <button type="button" class="ks-icon-btn" data-speak="महाराष्ट्रातील सर्व पिके. पीक शोधा, निवडा, त्याचे वाण व बागाची स्थिती ठरवा आणि सेव्ह करा." onclick="speakFromEl(this)">🔊</button>
               </div>
 
               <div class="ks-search-box">
-                <input id="cropSearchInput" type="text" class="ks-input" placeholder="पीक शोधा (उदा. द्राक्ष, कांदा, ऊस, हळद...)" oninput="renderCropsTab()" />
+                <input id="cropSearchInput" type="text" class="ks-input" placeholder="पीक किंवा वाण शोधा (उदा. द्राक्ष, शरद, कांदा, ऊस...)" oninput="renderCropsTab()" />
                 <button type="button" class="ks-icon-btn" onclick="startVoiceForInput('cropSearchInput')" title="आवाजाने पीक शोधा">🎤</button>
                 <button type="button" class="ks-icon-btn" onclick="clearCropSearch()" title="सर्च साफ करा">✖</button>
               </div>
@@ -529,12 +529,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- पायरी १: पिकाचे अनेक वाण निवडण्याचा स्वच्छ इंटरफेस -->
+  <!-- पायरी १: पिकाचे सर्व वाण निवडण्याचा ठोस बॅकग्राउंड असलेला इंटरफेस -->
   <div id="varietyModal" class="ks-overlay hidden">
     <div id="varietyModalCard" class="ks-overlay-card"></div>
   </div>
 
-  <!-- पायरी २: बागाची स्थिती / टप्पा (माईक + टाइप + सेव्ह) स्वच्छ इंटरफेस -->
+  <!-- पायरी २: बागाची स्थिती / टप्पा ठोस बॅकग्राउंड असलेला इंटरफेस -->
   <div id="stageModal" class="ks-overlay hidden">
     <div id="stageModalCard" class="ks-overlay-card"></div>
   </div>
@@ -601,30 +601,96 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     const ALL_CROPS = [
-      makeCropObj('grapes', 'द्राक्ष', IMG.grapes, ['थॉमसन सीडलेस', 'शरद सीडलेस', 'सोनाका', 'प्लेन सीडलेस', 'माणिक चमन', 'सुपर सोनाका', 'क्रिमसन सीडलेस', 'रेड ग्लोब']),
-      makeCropObj('onion', 'कांदा', IMG.onion, ['एन-५३', 'पुना फुरसुंगी', 'ॲग्रोफाउंड लाईट रेड', 'भीमा किरण', 'भीमा शक्ती', 'प्रशांत', 'रब्बी कांदा वाण']),
-      makeCropObj('tomato', 'टोमॅटो', IMG.tomato, ['अभिषेक', 'भाग्यश्री', 'संकरित टोमॅटो', 'अर्का रक्षक', 'लक्ष्मी', 'चेरी / प्लम वाण']),
-      makeCropObj('cotton', 'कापूस', IMG.cotton, ['बीटी संकरित वाण', 'देशी कापूस', 'सुपर कॉटन', 'लॉंग स्टेपल वाण', 'अजित / राशी वाण']),
-      makeCropObj('soybean', 'सोयाबीन', IMG.soybean, ['जेएस-३३५', 'एमएयुएस-७१', 'केडीएस-७२६', 'एमएयुएस-१५८', 'फुले संगम', 'जेएस-९३०५']),
-      makeCropObj('sugarcane', 'ऊस', IMG.sugarcane, ['को-८६०३२', 'एमएस-१०००१', 'को-एम-०२६५', 'व्हीएसआय-४३४', 'को-९४०१२']),
-      makeCropObj('wheat', 'गहू', IMG.wheat, ['लोकवन', 'एचडी-२९६७', 'त्र्यंबक', 'नेट्रावती', 'गोदावरी', 'एचडी-२१८९']),
-      makeCropObj('pomegranate', 'डाळिंब', IMG.pomegranate, ['भगवा', 'सुपर भगवा', 'गणेश', 'मृदुला', 'आरक्ता']),
-      makeCropObj('banana', 'केळी', IMG.banana, ['ग्रँड नैन', 'श्रींती', 'बसराई', 'लाल केळी', 'येलक्की']),
-      makeCropObj('chili', 'मिरची', IMG.chili, ['तेजा', 'संकरित मिरची', 'पुसा ज्वाला', 'ब्याडगी', 'अग्निरेखा']),
-      makeCropObj('groundnut', 'भुईमूग', IMG.groundnut, ['टॅग-२४', 'जेएल-५०१', 'एसबी-११', 'फुले प्रगती', 'टीपीजी-४१']),
-      makeCropObj('chickpea', 'हरभरा', IMG.chickpea, ['विजय', 'दिग्विजय', 'जाकी-९२१८', 'विशाल', 'फुले विक्रम']),
-      makeCropObj('mango', 'आंबा', IMG.mango, ['हापूस', 'केशर', 'पायरी', 'तोतापुरी', 'रत्ना', 'सिंधू']),
-      makeCropObj('maize', 'मका', IMG.maize, ['संकरित मका', 'आफ्रिकन टॉल', 'स्वीट कॉर्न', 'बेबी कॉर्न', 'पी-३३९६']),
-      makeCropObj('rice', 'भात / तांदूळ', IMG.rice, ['इंद्रायणी', 'कोलम', 'रत्ना', 'बासमती', 'फुले समृद्धी']),
-      makeCropObj('jowar', 'ज्वारी', IMG.wheat, ['मालदांडी ३५-१', 'फुले वसुंधरा', 'सीएसएच-९', 'संकरित ज्वारी', 'परभणी मोती']),
-      makeCropObj('bajra', 'बाजरी', IMG.maize, ['धनशक्ती', 'महाबीज बाजरी', '८६-एम-८६', 'प्रो-अॅग्रो बाजरी']),
-      makeCropObj('turmeric', 'हळद', IMG.turmeric, ['सेलम', 'फुले स्वरूपा', 'कृष्णा', 'राजापुरी']),
-      makeCropObj('ginger', 'आले', IMG.turmeric, ['माहिम', 'रिओ-डी-जनेरो', 'हिमाचल वाण']),
-      makeCropObj('orange', 'संत्रा / मोसंबी', IMG.orange, ['नागपुरी संत्रा', 'न्यूसेलार मोसंबी', 'काटोल गोल्ड', 'साई सरबती']),
-      makeCropObj('watermelon', 'कलिंगड / खरबूज', IMG.watermelon, ['शुगर बेबी', 'किरण', 'नामधारी कलिंगड', 'मधुरा खरबूज']),
-      makeCropObj('brinjal', 'वांगी / भेंडी', IMG.brinjal, ['मांजरी गोटा', 'वैशाली वांगी', 'राधिका भेंडी', 'परभणी क्रांती']),
-      makeCropObj('pulses', 'तूर / मूग / उडीद', IMG.chickpea, ['बीडीएन-७११ तूर', 'आयसीपीएल-८७', 'कोपरगाव मूग', 'टीएयु-१ उडीद']),
-      makeCropObj('oilseeds', 'तीळ / सूर्यफूल / करडई', IMG.soybean, ['फुले तीळ', 'मॉडर्न सूर्यफूल', 'भीमा करडई', 'एसएस-५६'])
+      makeCropObj('grapes', 'द्राक्ष', IMG.grapes, [
+        'थॉमसन सीडलेस', 'शरद सीडलेस', 'सोनाका', 'प्लेन सीडलेस', 'माणिक चमन',
+        'सुपर सोनाका', 'क्रिमसन सीडलेस', 'रेड ग्लोब', 'तास-ए-गणेश', '२-ए क्लोन',
+        'फ्लेम सीडलेस', 'अर्का श्याम', 'अर्कावती', 'जम्बो सीडलेस', 'सुधाकर', 'नवरांग'
+      ]),
+      makeCropObj('onion', 'कांदा', IMG.onion, [
+        'एन-५३', 'पुना फुरसुंगी', 'ॲग्रोफाउंड लाईट रेड', 'ॲग्रोफाउंड डार्क रेड',
+        'भीमा किरण', 'भीमा शक्ती', 'भीमा रेड', 'भीमा सुपर', 'प्रशांत',
+        'अर्का निकेतन', 'अर्का कल्याण', 'बसंत-७८०', 'रब्बी कांदा वाण', 'खरीप कांदा वाण'
+      ]),
+      makeCropObj('tomato', 'टोमॅटो', IMG.tomato, [
+        'अभिषेक', 'भाग्यश्री', 'अर्का रक्षक', 'अर्का सम्राट', 'अर्का विकास',
+        'पूसा रूबी', 'पूसा गौरव', 'लक्ष्मी', 'संकल्प', 'अवतार / संकरित वाण', 'चेरी टोमॅटो'
+      ]),
+      makeCropObj('cotton', 'कापूस', IMG.cotton, [
+        'बीटी संकरित वाण (BG-II)', 'देशी कापूस', 'सुपर कॉटन', 'लॉंग स्टेपल वाण',
+        'अजित १५५', 'राशी-२', 'मल्लिका', 'पीकेव्ही-०८१', 'यशोधन'
+      ]),
+      makeCropObj('soybean', 'सोयाबीन', IMG.soybean, [
+        'जेएस-३३५', 'जेएस-९३०५', 'जेएस-९५६०', 'एमएयुएस-७१', 'एमएयुएस-१५८',
+        'एमएयुएस-१६२', 'केडीएस-७२६ (फुले संगम)', 'केडीएस-३४४', 'एनआरसी-३७', 'एनआरसी-८६'
+      ]),
+      makeCropObj('sugarcane', 'ऊस', IMG.sugarcane, [
+        'को-८६०३२', 'को-एम-०२६५', 'एमएस-१०००१', 'व्हीएसआय-४३४', 'को-९४०१२',
+        'को-सी-६७१', 'व्हीएसआय-८००५', 'फुले २६५'
+      ]),
+      makeCropObj('wheat', 'गहू', IMG.wheat, [
+        'लोकवन', 'एचडी-२९६७', 'एचडी-२१८९', 'त्र्यंबक (एनआयएडब्ल्यू-३०१)',
+        'नेट्रावती (एनआयएडब्ल्यू-९१७)', 'गोदावरी (एनआयएडब्ल्यू-१४१५)', 'फुले समाधान', 'मॅक्रोनी गहू'
+      ]),
+      makeCropObj('pomegranate', 'डाळिंब', IMG.pomegranate, [
+        'भगवा', 'सुपर भगवा', 'गणेश', 'मृदुला', 'आरक्ता', 'रुबी', 'फुले भगवा सुपर'
+      ]),
+      makeCropObj('banana', 'केळी', IMG.banana, [
+        'ग्रँड नैन (जी-९)', 'श्रींती', 'बसराई', 'लाल केळी (रेड बनाना)',
+        'येलक्की', 'सफेद वेलची', 'पुव्हन'
+      ]),
+      makeCropObj('chili', 'मिरची', IMG.chili, [
+        'तेजा', 'पुसा ज्वाला', 'ब्याडगी', 'अग्निरेखा', 'फुले ज्योती',
+        'परभणी तेज', 'संकरित हिरवी मिरची', 'सिमला मिरची / ढोबळी'
+      ]),
+      makeCropObj('groundnut', 'भुईमूग', IMG.groundnut, [
+        'टॅग-२४', 'जेएल-५०१', 'एसबी-११', 'फुले प्रगती', 'फुले उन्नती', 'टीपीजी-४१', 'कोकण गौरव'
+      ]),
+      makeCropObj('chickpea', 'हरभरा', IMG.chickpea, [
+        'विजय', 'दिग्विजय', 'जाकी-९२१८', 'विशाल', 'फुले विक्रम', 'काका-२', 'बीडीएनजी-७९७'
+      ]),
+      makeCropObj('mango', 'आंबा', IMG.mango, [
+        'हापूस (अल्फोन्सो)', 'केशर', 'पायरी', 'तोतापुरी', 'रत्ना', 'सिंधू', 'लंगडा', 'दशहरी'
+      ]),
+      makeCropObj('maize', 'मका', IMG.maize, [
+        'संकरित मका', 'आफ्रिकन टॉल', 'स्वीट कॉर्न', 'बेबी कॉर्न', 'पी-३३९६', 'फुले महाकांक्षा'
+      ]),
+      makeCropObj('rice', 'भात / तांदूळ', IMG.rice, [
+        'इंद्रायणी', 'कोलम', 'रत्ना', 'बासमती', 'फुले समृद्धी', 'सह्याद्री भात', 'कर्जत-२', 'आंबेमोहोर'
+      ]),
+      makeCropObj('jowar', 'ज्वारी', IMG.wheat, [
+        'मालदांडी ३५-१', 'फुले वसुंधरा', 'फुले रेवती', 'सीएसएच-९', 'परभणी मोती', 'सीएसएच-२५'
+      ]),
+      makeCropObj('bajra', 'बाजरी', IMG.maize, [
+        'धनशक्ती', 'महाबीज बाजरी', '८६-एम-८६', 'प्रो-अॅग्रो बाजरी', 'आदिशक्ती'
+      ]),
+      makeCropObj('turmeric', 'हळद', IMG.turmeric, [
+        'सेलम', 'फुले स्वरूपा', 'कृष्णा', 'राजापुरी', 'प्रतिभा', 'सोनिया'
+      ]),
+      makeCropObj('ginger', 'आले', IMG.turmeric, [
+        'माहिम', 'रिओ-डी-जनेरो', 'हिमाचल वाण', 'नादिया', 'वरदा'
+      ]),
+      makeCropObj('orange', 'संत्रा / मोसंबी', IMG.orange, [
+        'नागपुरी संत्रा', 'न्यूसेलार मोसंबी', 'काटोल गोल्ड', 'साई सरबती', 'फुले मोसंबी'
+      ]),
+      makeCropObj('watermelon', 'कलिंगड / खरबूज', IMG.watermelon, [
+        'शुगर बेबी', 'किरण', 'नामधारी कलिंगड', 'अर्का मानिक', 'मधुरा खरबूज', 'हनीड्यू'
+      ]),
+      makeCropObj('brinjal', 'वांगी / भेंडी / भाजीपाला', IMG.brinjal, [
+        'मांजरी गोटा', 'वैशाली वांगी', 'प्रगती वांगी', 'राधिका भेंडी', 'परभणी क्रांती',
+        'अर्का अनामिका भेंडी', 'पुसा ड्रमस्टिक (शेवगा)', 'कोबी / फ्लॉवर वाण'
+      ]),
+      makeCropObj('pulses', 'तूर / मूग / उडीद', IMG.chickpea, [
+        'बीडीएन-७११ तूर', 'आयसीपीएल-८७ तूर', 'फुले तृप्ती तूर', 'कोपरगाव मूग',
+        'वैभव मूग', 'टीएयु-१ उडीद', 'बीडीयु-१ उडीद'
+      ]),
+      makeCropObj('oilseeds', 'तीळ / सूर्यफूल / करडई', IMG.soybean, [
+        'फुले तीळ', 'एकेटी-६४ तीळ', 'मॉडर्न सूर्यफूल', 'फुले भास्कर सूर्यफूल',
+        'भीमा करडई', 'एसएस-५६ करडई'
+      ]),
+      makeCropObj('fruits_other', 'पेरू / पपई / सीताफळ / चिकू', IMG.mango, [
+        'लखनौ-४९ (सरदार) पेरू', 'तायवान पिंक पेरू', 'रेड लेडी पपई', 'तायवान पपई',
+        'एनएमके-१ गोल्डन सीताफळ', 'बालानगर सीताफळ', 'कालीपत्ती चिकू', 'क्रिकेट बॉल चिकू'
+      ])
     ];
 
     function escapeAttr(str) {
@@ -648,7 +714,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
     let currentEmail = '';
     try { currentEmail = localStorage.getItem('ks_active_email') || ''; } catch (e) {}
 
-    // शेतकऱ्याची निवडलेली पिके, वाण व बागाची स्थिती
     let farmerProfile = {
       email: '',
       pwHash: '',
@@ -1132,8 +1197,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
         } else {
           u.lang = 'mr-IN';
         }
-        u.rate = 0.98;
-        u.pitch = 1.0;
+        u.rate = 0.88;
+        u.pitch = 0.96;
         u.volume = 1.0;
         window.speechSynthesis.speak(u);
       });
@@ -1342,7 +1407,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       if (barEl) {
         barEl.textContent = selNames.length
           ? `निवडलेली पिके (${selNames.length}): ${selNames.join(', ')}`
-          : 'कोणत्याही पिकावर क्लिक करून वाण व बागाची स्थिती निवडा.';
+          : 'कोणत्याही पिकावर क्लिक करून सर्व वाण व बागाची स्थिती निवडा.';
       }
 
       const listEl = document.getElementById('cropsFullList');
@@ -1376,7 +1441,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
       switchTab('home');
     }
 
-    /* पायरी १: पिकाचे अनेक वाण निवडण्याचा इंटरफेस */
     function openVarietyStep(cropId) {
       const crop = ALL_CROPS.find(x => x.id === cropId);
       if (!crop) return;
@@ -1426,7 +1490,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         </div>
 
         <div class="ks-search-box">
-          <input id="varSearchInput" type="text" class="ks-input" value="${escapeAttr(filterText)}" placeholder="वाण शोधा (उदा. शरद, सोनाका...)" oninput="renderVarietyModal(ALL_CROPS.find(x=>x.id===activeModalCropId), this.value)" />
+          <input id="varSearchInput" type="text" class="ks-input" value="${escapeAttr(filterText)}" placeholder="वाण शोधा..." oninput="renderVarietyModal(ALL_CROPS.find(x=>x.id===activeModalCropId), this.value)" />
           <button type="button" class="ks-icon-btn" onclick="startVoiceForInput('varSearchInput', v => renderVarietyModal(ALL_CROPS.find(x=>x.id===activeModalCropId), v))" title="माईकने वाण शोधा">🎤</button>
         </div>
 
@@ -1453,7 +1517,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
       `;
     }
 
-    /* पायरी २: बागाची स्थिती / टप्पा (माईक + टाइप + सेव्ह) */
     function proceedToStageStep() {
       const cropId = activeModalCropId;
       closeVarietyModal();
