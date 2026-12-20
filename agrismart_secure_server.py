@@ -136,13 +136,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
       gap: 8px;
     }
     .ks-icon-btn {
-      width: 36px; height: 36px; border-radius: 10px;
+      width: 38px; height: 38px; border-radius: 11px;
       border: 1px solid var(--border); background: var(--surface-2);
       color: var(--text); display: inline-flex; align-items: center;
       justify-content: center; cursor: pointer; font-size: 15px; flex-shrink: 0;
     }
     .ks-main {
-      flex: 1; padding: 14px 14px 156px;
+      flex: 1; padding: 14px 14px 132px;
       display: flex; flex-direction: column; gap: 14px;
     }
     .ks-card {
@@ -202,7 +202,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
       width: 100%; max-width: 480px; background: var(--surface);
       border-top: 1px solid var(--border); padding: 8px 12px; z-index: 25;
     }
-    .ks-quick-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; }
     .ks-input-row { display: flex; align-items: center; gap: 6px; }
     .ks-input {
       flex: 1; padding: 10px 12px; border-radius: 12px;
@@ -230,6 +229,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
       width: 100%; padding: 10px 14px; border-radius: 12px;
       border: 1px solid #2d6649; background-color: #132e20;
       color: #eefaf3; font-weight: 600; font-size: 14px; cursor: pointer;
+    }
+    .ks-danger-btn {
+      width: 100%; padding: 11px 14px; border-radius: 12px;
+      border: 1px solid #ef4444; background-color: #3b1111;
+      color: #fecaca; font-weight: 700; font-size: 14px; cursor: pointer;
     }
 
     /* SOLID OPAQUE BACKDROP & CARD */
@@ -381,23 +385,34 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <header class="ks-top">
           <div style="min-width:0;">
             <div style="font-size:17px;font-weight:700;">किसान साथी — AI असिस्टंट</div>
-            <div id="farmerBanner" onclick="reopenLogin()" style="font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+            <div id="farmerBanner" onclick="openAccountModal()" style="font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
           </div>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="ks-icon-btn" onclick="reopenLogin()" title="लॉगिन पेज">👤</button>
-            <button type="button" class="ks-icon-btn" onclick="clearChat()" title="संवाद साफ करा">🗑️</button>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <!-- शेतकरी माणसाचा स्वच्छ आयकॉन (अकाउंट व लॉगआउटसाठी) -->
+            <button type="button" class="ks-icon-btn" onclick="openAccountModal()" title="शेतकरी खाते व लॉगआउट">
+              <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
+                <path d="M6 11C9 7 23 7 26 11" stroke="#facc15" stroke-width="2.5" stroke-linecap="round"/>
+                <path d="M9 11L11 5H21L23 11H9Z" fill="#eab308"/>
+                <circle cx="16" cy="14.5" r="5" fill="#fde68a"/>
+                <circle cx="14.2" cy="14" r="0.9" fill="#0b2416"/>
+                <circle cx="17.8" cy="14" r="0.9" fill="#0b2416"/>
+                <path d="M14 16.8C15 17.8 17 17.8 18 16.8" stroke="#0b2416" stroke-width="1.2" stroke-linecap="round"/>
+                <path d="M7 27C7.8 22.8 11.4 20.5 16 20.5C20.6 20.5 24.2 22.8 25 27" fill="#22c55e"/>
+              </svg>
+            </button>
             <button type="button" class="ks-icon-btn" id="themeBtn" onclick="toggleTheme()" title="थीम बदला">☀️</button>
           </div>
         </header>
 
         <main class="ks-main">
+          <!-- स्वच्छ पहिला पेज: फक्त "पीके सेव्ह करा (एआयला समजायसाठी)" + "पिके निवडा" -->
           <section id="tab-home">
-            <div class="ks-card" style="padding:10px 12px;">
-              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-                <div id="savedSummaryCompact" style="font-size:12px;color:var(--muted);line-height:1.45;">
-                  तुमची निवडलेली पिके, वाण व बागाची स्थिती AI ला आपोआप समजेल. "पिके" मध्ये जाऊन पिके व वाण सेव्ह करा.
+            <div class="ks-card" style="padding:12px 14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div style="font-size:13px;font-weight:700;color:var(--text);">
+                  पीके सेव्ह करा (एआयला समजायसाठी)
                 </div>
-                <button type="button" class="ks-chip" style="padding:5px 10px;font-size:12px;" onclick="switchTab('crops')">पिके निवडा</button>
+                <button type="button" class="ks-chip active" style="padding:6px 12px;font-size:12px;" onclick="switchTab('crops')">पिके निवडा</button>
               </div>
             </div>
 
@@ -419,7 +434,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
                     पिकांवर क्लिक करून सर्व वाण व बागाची स्थिती निवडा, किंवा खालील "पिके सेव्ह करा" दाबा.
                   </p>
                 </div>
-                <button type="button" class="ks-icon-btn" data-speak="महाराष्ट्रातील सर्व पिके. पीक शोधा, निवडा, त्याचे वाण व बागाची स्थिती ठरवा आणि सेव्ह करा." onclick="speakFromEl(this)">🔊</button>
+                <button type="button" class="ks-icon-btn" data-speak="महाराष्ट्रातील सर्व पिके." onclick="speakFromEl(this)">🔊</button>
               </div>
 
               <div class="ks-search-box">
@@ -507,10 +522,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
           </section>
         </main>
 
+        <!-- फक्त माईक, कॅमेरा, गॅलरी, टाइपिंग -->
         <div id="composerDock" class="ks-dock">
-          <div id="quickScroll" class="ks-quick-scroll"></div>
           <div class="ks-input-row">
-            <input id="chatInput" class="ks-input" onkeydown="if(event.key==='Enter') sendMsg()" />
+            <input id="chatInput" class="ks-input" placeholder="प्रश्न लिहा..." onkeydown="if(event.key==='Enter') sendMsg()" />
             <button type="button" class="ks-icon-btn" onclick="startVoiceForInput('chatInput')">🎤</button>
             <button type="button" class="ks-icon-btn" onclick="triggerFilePicker('camInput')">📷</button>
             <button type="button" class="ks-icon-btn" onclick="triggerFilePicker('galInput')">🖼️</button>
@@ -530,12 +545,28 @@ HTML_PAGE = r"""<!DOCTYPE html>
     </div>
   </div>
 
-  <!-- पायरी १: पिकाचे सर्व वाण निवडण्याचा ठोस बॅकग्राउंड असलेला इंटरफेस -->
+  <!-- शेतकरी खाते व लॉगआउट पॉपअप -->
+  <div id="accountModal" class="ks-overlay hidden">
+    <div class="ks-overlay-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <div style="font-weight:700;font-size:17px;">शेतकरी खाते</div>
+        <button type="button" class="ks-close-btn" onclick="closeAccountModal()" title="बंद करा">✖</button>
+      </div>
+      <div id="accountModalDetails" style="margin-top:12px;padding:12px;border-radius:12px;background:#132e20;border:1px solid #2d6649;font-size:13px;line-height:1.6;"></div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;">
+        <button type="button" class="ks-primary-btn" onclick="closeAccountModal(); startNewAccountLogin();">+ नवीन ईमेलने नवीन अकाउंट तयार करा</button>
+        <button type="button" class="ks-secondary-btn" onclick="closeAccountModal(); reopenLogin();">प्रोफाइल / पत्ता बदला</button>
+        <button type="button" class="ks-danger-btn" onclick="logoutCurrentAccount()">लॉगआउट करा</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- पायरी १: पिकाचे सर्व वाण निवडण्याचा इंटरफेस -->
   <div id="varietyModal" class="ks-overlay hidden">
     <div id="varietyModalCard" class="ks-overlay-card"></div>
   </div>
 
-  <!-- पायरी २: बागाची स्थिती / टप्पा ठोस बॅकग्राउंड असलेला इंटरफेस -->
+  <!-- पायरी २: बागाची स्थिती / टप्पा इंटरफेस -->
   <div id="stageModal" class="ks-overlay hidden">
     <div id="stageModalCard" class="ks-overlay-card"></div>
   </div>
@@ -707,7 +738,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
       speakMarathi(el.getAttribute('data-speak') || '');
     }
 
-    const QUICK_CHIPS = ['पाने पिवळसर पडत आहेत', 'पानांवर ठिपके दिसत आहेत', 'आज फवारणी करावी का?', 'खत व्यवस्थापन सांगा'];
     const STAGES = ['छाटणी झाली', 'पेरणी / लागवड झाली', 'वाढत आहे', 'फुले / मोहर आली', 'फळे / मणी धरली', 'तोडणीस तयार'];
 
     let darkMode = true;
@@ -790,7 +820,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
         try { localStorage.setItem(memoryStorageKeyForEmail(currentEmail), JSON.stringify(persistentNotes)); } catch (e) {}
       }
       saveCurrentProfile();
-      renderHomeSummary();
     }
 
     function buildFarmContextForAI() {
@@ -812,22 +841,48 @@ HTML_PAGE = r"""<!DOCTYPE html>
       return parts.join(' || ');
     }
 
-    function renderHomeSummary() {
-      const el = document.getElementById('savedSummaryCompact');
-      if (!el) return;
-      const ids = Array.isArray(farmerProfile.selectedCropIds) ? farmerProfile.selectedCropIds : [];
-      if (!ids.length) {
-        el.textContent = 'अजून पिके निवडलेली नाहीत. "पिके" टॅबमध्ये जाऊन तुमची पिके, वाण व बागाची स्थिती सेव्ह करा.';
-        return;
-      }
-      const summary = ids.map(id => {
-        const c = ALL_CROPS.find(x => x.id === id);
-        if (!c) return '';
-        const vars = (farmerProfile.varietiesByCrop && farmerProfile.varietiesByCrop[id]) || [];
-        const cond = (farmerProfile.conditionByCrop && farmerProfile.conditionByCrop[id]) || '';
-        return `• ${c.name}${vars.length ? ' (' + vars.join(', ') + ')' : ''}${cond ? ' — ' + cond : ''}`;
-      }).filter(Boolean);
-      el.innerHTML = `<div style="font-weight:700;color:var(--text);margin-bottom:2px;">सेव्ह केलेली पिके व स्थिती (AI ला समजते):</div>${summary.join('<br>')}`;
+    function openAccountModal() {
+      const locParts = [farmerProfile.village, farmerProfile.taluka, farmerProfile.district, farmerProfile.state].filter(Boolean);
+      document.getElementById('accountModalDetails').innerHTML = `
+        <div><strong>सध्याचे खाते:</strong> ${escapeAttr(currentEmail || 'लॉगिन नाही')}</div>
+        <div style="margin-top:4px;"><strong>ठिकाण:</strong> ${escapeAttr(locParts.join(', ') || 'निवडलेले नाही')}</div>
+      `;
+      document.getElementById('accountModal').classList.remove('hidden');
+    }
+
+    function closeAccountModal() {
+      document.getElementById('accountModal').classList.add('hidden');
+    }
+
+    function logoutCurrentAccount() {
+      closeAccountModal();
+      try { localStorage.removeItem('ks_active_email'); } catch (e) {}
+      currentEmail = '';
+      farmerProfile = {
+        email: '', pwHash: '', state: '', district: '', taluka: '', village: '',
+        stage: 'वाढत आहे', cropId: '', variety: '',
+        selectedCropIds: [], varietiesByCrop: {}, conditionByCrop: {}
+      };
+      persistentNotes = [];
+      updateFarmerUI();
+      showLoginGate();
+    }
+
+    function startNewAccountLogin() {
+      try { localStorage.removeItem('ks_active_email'); } catch (e) {}
+      currentEmail = '';
+      farmerProfile = {
+        email: '', pwHash: '', state: '', district: '', taluka: '', village: '',
+        stage: 'वाढत आहे', cropId: '', variety: '',
+        selectedCropIds: [], varietiesByCrop: {}, conditionByCrop: {}
+      };
+      persistentNotes = [];
+      updateFarmerUI();
+      showLoginGate();
+      setTimeout(() => {
+        const emInp = document.getElementById('inEmail');
+        if (emInp) { emInp.value = ''; emInp.focus(); }
+      }, 50);
     }
 
     function togglePasswordVisibility() {
@@ -1162,51 +1217,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
       }, () => {}, { enableHighAccuracy: true, timeout: 9000 });
     }
 
-    function pickClearVoice() {
-      if (!('speechSynthesis' in window)) return null;
-      const voices = window.speechSynthesis.getVoices() || [];
-      if (!voices.length) return null;
-      const mrVoices = voices.filter(v => (v.lang || '').toLowerCase().startsWith('mr'));
-      const hiOrInVoices = voices.filter(v => {
-        const l = (v.lang || '').toLowerCase();
-        return l.startsWith('hi') || l.includes('-in');
-      });
-      const pool = mrVoices.length ? mrVoices : (hiOrInVoices.length ? hiOrInVoices : voices);
-      return pool.find(v => /google|natural|neural|india/i.test(v.name)) || pool[0];
-    }
-
+    /* आवाज तात्पुरता थांबवलेला आहे (तुम्ही नंतर रेकॉर्डिंग करून तपासू शकाल) */
     function speakMarathi(text) {
-      if (!('speechSynthesis' in window)) return;
-      const cleanText = String(text || '')
-        .replace(/\*\*+/g, '')
-        .replace(/[#•🔊📍🌱⛅🏠]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-      if (!cleanText) return;
-
-      window.speechSynthesis.cancel();
-      const chunks = cleanText.match(/[^।.!?;\n]+[।.!?;\n]?/g) || [cleanText];
-      const chosen = pickClearVoice();
-
-      chunks.forEach((part) => {
-        const segment = part.trim();
-        if (!segment) return;
-        const u = new SpeechSynthesisUtterance(segment);
-        if (chosen) {
-          u.voice = chosen;
-          u.lang = chosen.lang || 'mr-IN';
-        } else {
-          u.lang = 'mr-IN';
-        }
-        u.rate = 0.88;
-        u.pitch = 0.96;
-        u.volume = 1.0;
-        window.speechSynthesis.speak(u);
-      });
-    }
-
-    if ('speechSynthesis' in window && typeof window.speechSynthesis.onvoiceschanged !== 'undefined') {
-      window.speechSynthesis.onvoiceschanged = () => { pickClearVoice(); };
+      return;
     }
 
     function toggleTheme() {
@@ -1233,10 +1246,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     function renderHome() {
-      document.getElementById('quickScroll').innerHTML = QUICK_CHIPS.map(q =>
-        `<button type="button" class="ks-chip" data-q="${escapeAttr(q)}" onclick="sendMsg(this.getAttribute('data-q'))">${escapeAttr(q)}</button>`
-      ).join('');
-      renderHomeSummary();
       renderChat();
     }
 
@@ -1325,17 +1334,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
       renderChat();
     }
 
-    function clearChat() {
-      messages = [{ sender: 'bot', text: 'संवाद साफ केला आहे. नवीन प्रश्न किंवा फोटो टाका.' }];
-      renderChat();
-    }
-
     function renderChat() {
-      document.getElementById('chatList').innerHTML = messages.map((m, i) => `
+      document.getElementById('chatList').innerHTML = messages.map((m) => `
         <div class="${m.sender === 'user' ? 'ks-msg-user' : 'ks-msg-bot'}">
           ${m.image ? `<img src="${m.image}" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-bottom:8px;" />` : ''}
           <div>${escapeAttr(m.text)}</div>
-          ${m.sender === 'bot' ? `<div style="margin-top:6px;text-align:right;"><button type="button" class="ks-icon-btn" style="width:30px;height:30px;" onclick="speakMarathi(messages[${i}].text)">🔊</button></div>` : ''}
         </div>
       `).join('');
     }
@@ -1370,7 +1373,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
     function startVoiceForInput(inputId, onDoneCallback) {
       const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SR) {
-        speakMarathi('या ब्राउझरमध्ये थेट आवाज ओळखणे उपलब्ध नाही. कृपया टाइप करा.');
         return;
       }
       const r = new SR();
@@ -1433,7 +1435,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     function saveSelectedCropsFromTab() {
       saveCurrentProfile();
-      renderHomeSummary();
       messages.push({
         sender: 'bot',
         text: 'तुमची निवडलेली पिके, वाण व बागाची स्थिती सेव्ह झाली आहे. आता यानुसार सल्ला मिळेल.'
@@ -1552,7 +1553,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
         <div style="margin-top:12px;font-size:13px;font-weight:600;color:#eefaf3;">बागेची / पिकाची सविस्तर स्थिती (माईक किंवा टाइप करून लिहा):</div>
         <div class="ks-search-box">
-          <input id="condNoteInput" type="text" class="ks-input" value="${escapeAttr(tempModalConditionNote)}" placeholder="उदा. छाटणीनंतर २५ दिवस झाले, ३ प्लॉट आहेत, मणी सेट होत आहेत..." />
+          <input id="condNoteInput" type="text" class="ks-input" value="${escapeAttr(tempModalConditionNote)}" placeholder="बागाची स्थिती लिहा किंवा माईकने सांगा..." />
           <button type="button" class="ks-icon-btn" onclick="startVoiceForInput('condNoteInput')" title="माईकने स्थिती सांगा">🎤</button>
         </div>
 
@@ -1590,7 +1591,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
       saveCurrentProfile();
       closeStageModal();
       renderCropsTab();
-      renderHomeSummary();
       messages.push({
         sender: 'bot',
         text: `सेव्ह झाले! पीक: ${crop.name}${tempModalVarieties.length ? ', वाण: ' + tempModalVarieties.join(', ') : ''}, स्थिती: ${combinedCond}.`
@@ -1623,11 +1623,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
             return `<div style="display:flex;justify-content:space-between;padding:10px 12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:13px;"><strong>${days[idx]}</strong><span>${mn}° / ${mx}°</span><span>${rp}%</span></div>`;
           }).join('');
 
-          const speakSummary = `सध्याचे तापमान ${temp} अंश सेल्सिअस, आर्द्रता ${hum} टक्के आणि पावसाची शक्यता ${rain} टक्के आहे.`;
           body.innerHTML = `
             <div style="padding:14px;border-radius:14px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;">
               <div style="font-size:34px;font-weight:700;">${temp}°C</div>
-              <button type="button" class="ks-icon-btn" data-speak="${escapeAttr(speakSummary)}" onclick="speakFromEl(this)">🔊</button>
             </div>
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;">
               <div class="ks-card" style="padding:10px;"><div style="font-size:12px;color:var(--muted);">आर्द्रता</div><div style="font-weight:700;">${hum}%</div></div>
@@ -1708,7 +1706,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
       e.target.reset();
       document.getElementById('recordForm').classList.add('hidden');
       renderRecords();
-      renderHomeSummary();
     }
 
     function renderRecords() {
