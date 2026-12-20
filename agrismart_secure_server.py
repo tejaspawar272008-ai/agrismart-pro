@@ -54,6 +54,7 @@ HTML_PAGE = """<!DOCTYPE html>
       background: radial-gradient(circle at 50% 35%, #164e32 0%, #07130d 72%);
       color: #eefaf3; display: flex; flex-direction: column;
       align-items: center; justify-content: center; padding: 24px; text-align: center;
+      cursor: pointer;
     }
     .splash-ring {
       width: 122px; height: 122px; border-radius: 34px;
@@ -77,7 +78,7 @@ HTML_PAGE = """<!DOCTYPE html>
     .splash-bar > div {
       height: 100%; width: 0%; border-radius: 999px;
       background: linear-gradient(90deg, #4ade80, #22c55e);
-      animation: loadBar 0.75s ease-in-out forwards;
+      animation: loadBar 0.7s ease-in-out forwards;
     }
     @keyframes loadBar {
       0% { width: 0%; }
@@ -222,7 +223,7 @@ HTML_PAGE = """<!DOCTYPE html>
   </style>
 </head>
 <body>
-  <div id="splashScreen">
+  <div id="splashScreen" onclick="finishSplashAndOpen()">
     <div class="splash-ring">
       <div class="splash-inner">
         <svg width="74" height="74" viewBox="0 0 80 80" fill="none">
@@ -238,6 +239,40 @@ HTML_PAGE = """<!DOCTYPE html>
     <div style="font-size:13px;color:#a7f3d0;margin-top:4px;">शेतीच्या सर्व गरजांसाठी तुमचा डिजिटल डॉक्टर व सहाय्यक</div>
     <div class="splash-bar"><div></div></div>
   </div>
+
+  <script>
+    window.__ksSplashDismissed = false;
+    window.__ksDismissSplashNow = function () {
+      if (window.__ksSplashDismissed) return;
+      window.__ksSplashDismissed = true;
+      var sp = document.getElementById('splashScreen');
+      if (sp) { sp.style.display = 'none'; sp.remove(); }
+      var lg = document.getElementById('loginGate');
+      var mn = document.getElementById('mainAppContainer');
+      var hasActive = false;
+      try {
+        var em = (localStorage.getItem('ks_active_email') || '').trim().toLowerCase();
+        if (em) {
+          var raw = localStorage.getItem('ks_profile_' + em.replace(/[^a-z0-9@._-]/g, '_'));
+          if (raw) {
+            var p = JSON.parse(raw);
+            if (p && p.pwHash && p.state && p.district && p.taluka && p.village) hasActive = true;
+          }
+        }
+      } catch (e) {}
+      if (hasActive) {
+        if (lg) lg.style.display = 'none';
+        if (mn) mn.style.display = 'flex';
+      } else {
+        if (mn) mn.style.display = 'none';
+        if (lg) lg.style.display = 'flex';
+      }
+    };
+    setTimeout(window.__ksDismissSplashNow, 750);
+    document.addEventListener('DOMContentLoaded', function () {
+      setTimeout(window.__ksDismissSplashNow, 750);
+    });
+  </script>
 
   <div id="appShell" class="ks-shell dark">
     <div class="ks-frame">
@@ -1504,15 +1539,8 @@ HTML_PAGE = """<!DOCTYPE html>
       `).join('');
     }
 
-    let splashDone = false;
     function finishSplashAndOpen() {
-      if (splashDone) return;
-      splashDone = true;
-      const splash = document.getElementById('splashScreen');
-      if (splash) {
-        splash.style.display = 'none';
-        splash.remove();
-      }
+      window.__ksDismissSplashNow();
       try {
         const completeProfile = Boolean(
           currentEmail &&
