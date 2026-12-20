@@ -77,18 +77,12 @@ HTML_PAGE = """<!DOCTYPE html>
     .splash-bar > div {
       height: 100%; width: 0%; border-radius: 999px;
       background: linear-gradient(90deg, #4ade80, #22c55e);
-      animation: loadBar 0.8s ease-in-out forwards;
+      animation: loadBar 0.75s ease-in-out forwards;
     }
     @keyframes loadBar {
       0% { width: 0%; }
       65% { width: 82%; }
       100% { width: 100%; }
-    }
-    .splash-skip-btn {
-      margin-top: 18px; padding: 8px 16px; border-radius: 999px;
-      border: 1px solid rgba(167, 243, 208, 0.45);
-      background: rgba(19, 46, 32, 0.85); color: #eefaf3;
-      font-size: 12px; font-weight: 600; cursor: pointer;
     }
 
     /* FULL LOGIN PAGE */
@@ -243,36 +237,7 @@ HTML_PAGE = """<!DOCTYPE html>
     <div style="font-size:24px;font-weight:700;margin-top:16px;letter-spacing:0.3px;">किसान साथी</div>
     <div style="font-size:13px;color:#a7f3d0;margin-top:4px;">शेतीच्या सर्व गरजांसाठी तुमचा डिजिटल डॉक्टर व सहाय्यक</div>
     <div class="splash-bar"><div></div></div>
-    <button type="button" class="splash-skip-btn" onclick="forceEnterApp()">पुढे जा →</button>
   </div>
-
-  <script>
-    function forceEnterApp() {
-      var sp = document.getElementById('splashScreen');
-      if (sp) { sp.style.display = 'none'; sp.remove(); }
-      var lg = document.getElementById('loginGate');
-      var mn = document.getElementById('mainAppContainer');
-      var hasActive = false;
-      try {
-        var em = (localStorage.getItem('ks_active_email') || '').trim().toLowerCase();
-        if (em) {
-          var raw = localStorage.getItem('ks_profile_' + em.replace(/[^a-z0-9@._-]/g, '_'));
-          if (raw) {
-            var p = JSON.parse(raw);
-            if (p && p.pwHash && p.state && p.district && p.taluka && p.village) hasActive = true;
-          }
-        }
-      } catch (e) {}
-      if (hasActive) {
-        if (lg) lg.style.display = 'none';
-        if (mn) mn.style.display = 'flex';
-      } else {
-        if (mn) mn.style.display = 'none';
-        if (lg) lg.style.display = 'flex';
-      }
-    }
-    setTimeout(forceEnterApp, 850);
-  </script>
 
   <div id="appShell" class="ks-shell dark">
     <div class="ks-frame">
@@ -347,9 +312,9 @@ HTML_PAGE = """<!DOCTYPE html>
             <div id="farmerBanner" onclick="reopenLogin()" style="font-size:11px;color:var(--muted);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
           </div>
           <div style="display:flex;gap:6px;">
-            <button class="ks-icon-btn" onclick="reopenLogin()" title="लॉगिन पेज">👤</button>
-            <button class="ks-icon-btn" onclick="clearChat()" title="संवाद साफ करा">🗑️</button>
-            <button class="ks-icon-btn" id="themeBtn" onclick="toggleTheme()" title="थीम बदला">☀️</button>
+            <button type="button" class="ks-icon-btn" onclick="reopenLogin()" title="लॉगिन पेज">👤</button>
+            <button type="button" class="ks-icon-btn" onclick="clearChat()" title="संवाद साफ करा">🗑️</button>
+            <button type="button" class="ks-icon-btn" id="themeBtn" onclick="toggleTheme()" title="थीम बदला">☀️</button>
           </div>
         </header>
 
@@ -361,7 +326,7 @@ HTML_PAGE = """<!DOCTYPE html>
                   <div style="font-weight:700;font-size:16px;">माझी शेती स्थिती</div>
                   <div id="autoLocationLine" style="font-size:12px;color:var(--muted);margin-top:2px;"></div>
                 </div>
-                <button class="ks-icon-btn" data-speak="माझी शेती स्थिती. आधी पीक निवडा, मग वाण निवडा. त्यानुसार कामांचे वेळापत्रक बदलेल." onclick="speakFromEl(this)">🔊</button>
+                <button type="button" class="ks-icon-btn" data-speak="माझी शेती स्थिती. आधी पीक निवडा, मग वाण निवडा. त्यानुसार कामांचे वेळापत्रक बदलेल." onclick="speakFromEl(this)">🔊</button>
               </div>
               <p style="font-size:13px;color:var(--muted);margin-top:6px;">
                 १. पीक निवडा २. वाण निवडा — सल्ला व वेळापत्रक आपोआप बदलेल.
@@ -384,7 +349,7 @@ HTML_PAGE = """<!DOCTYPE html>
             <div id="previewBox" class="ks-card hidden" style="display:flex;align-items:center;gap:10px;">
               <img id="previewImg" src="" alt="फोटो" style="width:58px;height:58px;border-radius:10px;object-fit:cover;" />
               <div style="flex:1;font-size:13px;">फोटो जोडला आहे. प्रश्न पाठवा.</div>
-              <button class="ks-icon-btn" onclick="removeImage()">✖</button>
+              <button type="button" class="ks-icon-btn" onclick="removeImage()">✖</button>
             </div>
 
             <div id="chatList" class="ks-chat-list"></div>
@@ -400,7 +365,7 @@ HTML_PAGE = """<!DOCTYPE html>
               <div style="font-weight:700;font-size:15px;margin-bottom:8px;">बाजारभाव स्थिती</div>
               <div style="padding:12px;border-radius:12px;background:var(--surface-2);border:1px solid var(--border);font-size:13px;">
                 <div id="marketMsg">या बाजारासाठी आत्ताचे दर उपलब्ध झाले नाहीत. नंतर पुन्हा प्रयत्न करा किंवा जवळचा अन्य बाजार निवडा.</div>
-                <button class="ks-primary-btn" style="margin-top:10px;" onclick="retryMarket()">पुन्हा प्रयत्न करा</button>
+                <button type="button" class="ks-primary-btn" style="margin-top:10px;" onclick="retryMarket()">पुन्हा प्रयत्न करा</button>
               </div>
             </div>
           </section>
@@ -412,7 +377,7 @@ HTML_PAGE = """<!DOCTYPE html>
                   <div style="font-weight:700;font-size:18px;">हवामान</div>
                   <div id="weatherPlace" style="font-size:13px;color:var(--muted);"></div>
                 </div>
-                <button class="ks-icon-btn" onclick="loadWeather()">🔄</button>
+                <button type="button" class="ks-icon-btn" onclick="loadWeather()">🔄</button>
               </div>
               <div id="weatherBody" style="margin-top:14px;">हवामान माहिती लोड होत आहे...</div>
             </div>
@@ -425,7 +390,7 @@ HTML_PAGE = """<!DOCTYPE html>
                   <div style="font-weight:700;font-size:17px;">जमीन नोंदी</div>
                   <div id="recordOwnerSub" style="font-size:12px;color:var(--muted);"></div>
                 </div>
-                <button class="ks-chip active" onclick="toggleRecordForm()">+ नवी नोंद</button>
+                <button type="button" class="ks-chip active" onclick="toggleRecordForm()">+ नवी नोंद</button>
               </div>
 
               <form id="recordForm" class="hidden" onsubmit="saveRecord(event)" style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
@@ -470,20 +435,20 @@ HTML_PAGE = """<!DOCTYPE html>
           <div id="quickScroll" class="ks-quick-scroll"></div>
           <div class="ks-input-row">
             <input id="chatInput" class="ks-input" onkeydown="if(event.key==='Enter') sendMsg()" />
-            <button class="ks-icon-btn" onclick="startVoice()">🎤</button>
-            <button class="ks-icon-btn" onclick="document.getElementById('camInput').click()">📷</button>
-            <button class="ks-icon-btn" onclick="document.getElementById('galInput').click()">🖼️</button>
-            <input id="camInput" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleFile(event)" />
-            <input id="galInput" type="file" accept="image/*" class="hidden" onchange="handleFile(event)" />
-            <button class="ks-icon-btn" style="background:var(--accent);color:var(--accent-text);" onclick="sendMsg()">➤</button>
+            <button type="button" class="ks-icon-btn" onclick="startVoice()">🎤</button>
+            <button type="button" class="ks-icon-btn" onclick="triggerFilePicker('camInput')">📷</button>
+            <button type="button" class="ks-icon-btn" onclick="triggerFilePicker('galInput')">🖼️</button>
+            <input id="camInput" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleFile(event)" />
+            <input id="galInput" type="file" accept="image/*" style="display:none;" onchange="handleFile(event)" />
+            <button type="button" class="ks-icon-btn" style="background:var(--accent);color:var(--accent-text);" onclick="sendMsg()">➤</button>
           </div>
         </div>
 
         <nav class="ks-nav">
-          <button class="ks-nav-item active" id="nav-home" onclick="switchTab('home')"><span>🏠</span><span>मुख्य</span></button>
-          <button class="ks-nav-item" id="nav-crops" onclick="switchTab('crops')"><span>🌱</span><span>पिके</span></button>
-          <button class="ks-nav-item" id="nav-weather" onclick="switchTab('weather')"><span>⛅</span><span>हवामान</span></button>
-          <button class="ks-nav-item" id="nav-records" onclick="switchTab('records')"><span>📍</span><span>जमीन</span></button>
+          <button type="button" class="ks-nav-item active" id="nav-home" onclick="switchTab('home')"><span>🏠</span><span>मुख्य</span></button>
+          <button type="button" class="ks-nav-item" id="nav-crops" onclick="switchTab('crops')"><span>🌱</span><span>पिके</span></button>
+          <button type="button" class="ks-nav-item" id="nav-weather" onclick="switchTab('weather')"><span>⛅</span><span>हवामान</span></button>
+          <button type="button" class="ks-nav-item" id="nav-records" onclick="switchTab('records')"><span>📍</span><span>जमीन</span></button>
         </nav>
       </div>
     </div>
@@ -677,7 +642,8 @@ HTML_PAGE = """<!DOCTYPE html>
 
     let darkMode = true;
     let isVerified = false;
-    let currentEmail = localStorage.getItem('ks_active_email') || '';
+    let currentEmail = '';
+    try { currentEmail = localStorage.getItem('ks_active_email') || ''; } catch (e) {}
     let farmerProfile = { email: '', pwHash: '', state: '', district: '', taluka: '', village: '', stage: 'वाढत आहे', cropId: '', variety: '' };
     let persistentNotes = [];
     let attachedImage = null;
@@ -769,10 +735,12 @@ HTML_PAGE = """<!DOCTYPE html>
         setVerifyStatus(false, 'नवीन पासवर्ड (किमान ६ अक्षरे) टाका.');
         return;
       }
-      const existingRaw = localStorage.getItem(profileStorageKeyForEmail(em));
-      const existing = existingRaw ? JSON.parse(existingRaw) : { email: em };
-      existing.pwHash = hashPassword(pw);
-      localStorage.setItem(profileStorageKeyForEmail(em), JSON.stringify(existing));
+      try {
+        const existingRaw = localStorage.getItem(profileStorageKeyForEmail(em));
+        const existing = existingRaw ? JSON.parse(existingRaw) : { email: em };
+        existing.pwHash = hashPassword(pw);
+        localStorage.setItem(profileStorageKeyForEmail(em), JSON.stringify(existing));
+      } catch (e) {}
       setVerifyStatus(true, 'नवीन पासवर्ड सेट व व्हेरिफाय झाला.');
       hideFormError();
     }
@@ -877,16 +845,17 @@ HTML_PAGE = """<!DOCTYPE html>
         return false;
       }
 
-      const savedRaw = localStorage.getItem(profileStorageKeyForEmail(em));
-      const candidateHash = hashPassword(pw);
-
-      if (savedRaw) {
-        const saved = JSON.parse(savedRaw);
-        if (saved.pwHash && saved.pwHash !== candidateHash) {
-          setVerifyStatus(false, 'पासवर्ड चुकीचा आहे. योग्य पासवर्ड टाका किंवा "नवीन पासवर्ड सेट करा" वापरा.');
-          return false;
+      try {
+        const savedRaw = localStorage.getItem(profileStorageKeyForEmail(em));
+        const candidateHash = hashPassword(pw);
+        if (savedRaw) {
+          const saved = JSON.parse(savedRaw);
+          if (saved.pwHash && saved.pwHash !== candidateHash) {
+            setVerifyStatus(false, 'पासवर्ड चुकीचा आहे. योग्य पासवर्ड टाका किंवा "नवीन पासवर्ड सेट करा" वापरा.');
+            return false;
+          }
         }
-      }
+      } catch (e) {}
 
       setVerifyStatus(true, 'पडताळणी पूर्ण झाली.');
       hideFormError();
@@ -915,9 +884,12 @@ HTML_PAGE = """<!DOCTYPE html>
       }
 
       currentEmail = em;
-      localStorage.setItem('ks_active_email', currentEmail);
-      const existingRaw = localStorage.getItem(profileStorageKeyForEmail(currentEmail));
-      const existing = existingRaw ? JSON.parse(existingRaw) : {};
+      try { localStorage.setItem('ks_active_email', currentEmail); } catch (err) {}
+      let existing = {};
+      try {
+        const existingRaw = localStorage.getItem(profileStorageKeyForEmail(currentEmail));
+        if (existingRaw) existing = JSON.parse(existingRaw);
+      } catch (err) {}
 
       farmerProfile = {
         ...existing,
@@ -932,6 +904,7 @@ HTML_PAGE = """<!DOCTYPE html>
       loadProfileForEmail(currentEmail);
 
       openMainAppView();
+      switchTab('home');
       renderRecords();
       messages.push({
         sender: 'bot',
@@ -956,17 +929,17 @@ HTML_PAGE = """<!DOCTYPE html>
 
     function loadProfileForEmail(email) {
       currentEmail = (email || '').trim().toLowerCase();
-      if (currentEmail) localStorage.setItem('ks_active_email', currentEmail);
-      const raw = currentEmail ? localStorage.getItem(profileStorageKeyForEmail(currentEmail)) : null;
-      if (raw) {
-        farmerProfile = { ...farmerProfile, ...JSON.parse(raw) };
-      } else {
-        farmerProfile = {
-          email: currentEmail, pwHash: '', state: '', district: '', taluka: '', village: '',
-          stage: 'वाढत आहे', cropId: '', variety: ''
-        };
-      }
       try {
+        if (currentEmail) localStorage.setItem('ks_active_email', currentEmail);
+        const raw = currentEmail ? localStorage.getItem(profileStorageKeyForEmail(currentEmail)) : null;
+        if (raw) {
+          farmerProfile = { ...farmerProfile, ...JSON.parse(raw) };
+        } else {
+          farmerProfile = {
+            email: currentEmail, pwHash: '', state: '', district: '', taluka: '', village: '',
+            stage: 'वाढत आहे', cropId: '', variety: ''
+          };
+        }
         persistentNotes = JSON.parse(localStorage.getItem(memoryStorageKeyForEmail(currentEmail)) || '[]');
       } catch (e) {
         persistentNotes = [];
@@ -989,16 +962,18 @@ HTML_PAGE = """<!DOCTYPE html>
     function saveCurrentProfile() {
       if (!currentEmail) return;
       farmerProfile.email = currentEmail;
-      localStorage.setItem(profileStorageKeyForEmail(currentEmail), JSON.stringify(farmerProfile));
+      try {
+        localStorage.setItem(profileStorageKeyForEmail(currentEmail), JSON.stringify(farmerProfile));
+      } catch (e) {}
       updateFarmerUI();
     }
 
     function updateFarmerUI() {
       const locParts = [farmerProfile.village, farmerProfile.taluka, farmerProfile.district, farmerProfile.state].filter(Boolean);
       const locStr = locParts.join(', ');
-      document.getElementById('farmerBanner').textContent = `${currentEmail} • ${locStr}`;
-      document.getElementById('recordOwnerSub').textContent = `${currentEmail} • ${locStr}`;
-      document.getElementById('autoLocationLine').textContent = `📍 ${locStr} • स्टेज: ${farmerProfile.stage || 'वाढत आहे'}`;
+      document.getElementById('farmerBanner').textContent = `${currentEmail || 'लॉगिन करा'} • ${locStr || 'महाराष्ट्र'}`;
+      document.getElementById('recordOwnerSub').textContent = `${currentEmail || 'अतिथी'} • ${locStr || 'महाराष्ट्र'}`;
+      document.getElementById('autoLocationLine').textContent = `📍 ${locStr || 'महाराष्ट्र'} • स्टेज: ${farmerProfile.stage || 'वाढत आहे'}`;
       const fVil = document.getElementById('fVillage');
       if (fVil && !fVil.value.trim() && locStr) fVil.value = locStr;
     }
@@ -1127,11 +1102,15 @@ HTML_PAGE = """<!DOCTYPE html>
     }
 
     function switchTab(name) {
+      openMainAppView();
       ['home', 'crops', 'weather', 'records'].forEach(t => {
-        document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
-        document.getElementById('nav-' + t).classList.toggle('active', t === name);
+        const sec = document.getElementById('tab-' + t);
+        const nav = document.getElementById('nav-' + t);
+        if (sec) sec.classList.toggle('hidden', t !== name);
+        if (nav) nav.classList.toggle('active', t === name);
       });
-      document.getElementById('composerDock').classList.toggle('hidden', name !== 'home');
+      const dock = document.getElementById('composerDock');
+      if (dock) dock.classList.toggle('hidden', name !== 'home');
       if (name === 'crops') renderCropsTab();
       if (name === 'weather') loadWeather();
       if (name === 'records') renderRecords();
@@ -1141,14 +1120,14 @@ HTML_PAGE = """<!DOCTYPE html>
       const stateCrops = getCropsForState(farmerProfile.state || 'महाराष्ट्र').slice(0, 6);
       const grid = document.getElementById('cropGrid');
       grid.innerHTML = stateCrops.map(c => `
-        <button class="ks-crop-tile ${farmerProfile.cropId === c.id ? 'active' : ''}" onclick="selectCrop('${c.id}')">
+        <button type="button" class="ks-crop-tile ${farmerProfile.cropId === c.id ? 'active' : ''}" onclick="selectCrop('${c.id}')">
           <img src="${c.image}" alt="${escapeAttr(c.name)}" />
           <div style="padding:6px 4px;font-size:13px;font-weight:600;">${escapeAttr(c.name)}</div>
         </button>
       `).join('');
 
       document.getElementById('quickScroll').innerHTML = QUICK_CHIPS.map(q =>
-        `<button class="ks-chip" data-q="${escapeAttr(q)}" onclick="sendMsg(this.getAttribute('data-q'))">${escapeAttr(q)}</button>`
+        `<button type="button" class="ks-chip" data-q="${escapeAttr(q)}" onclick="sendMsg(this.getAttribute('data-q'))">${escapeAttr(q)}</button>`
       ).join('');
       renderChat();
       renderMemoryBox();
@@ -1171,7 +1150,7 @@ HTML_PAGE = """<!DOCTYPE html>
       if (!c) return;
       const vNow = varietyVal || farmerProfile.variety || c.varieties[0];
       document.getElementById('varietyChips').innerHTML = c.varieties.map(v =>
-        `<button class="ks-chip ${vNow === v ? 'active' : ''}" data-v="${escapeAttr(v)}" onclick="selectVariety(this.getAttribute('data-v'))">${escapeAttr(v)}</button>`
+        `<button type="button" class="ks-chip ${vNow === v ? 'active' : ''}" data-v="${escapeAttr(v)}" onclick="selectVariety(this.getAttribute('data-v'))">${escapeAttr(v)}</button>`
       ).join('');
       document.getElementById('scheduleTitle').textContent = c.name + ' — दिवसानुसार कामांचे वेळापत्रक';
       document.getElementById('scheduleList').innerHTML = c.schedule.map(s => `
@@ -1180,7 +1159,7 @@ HTML_PAGE = """<!DOCTYPE html>
             <div style="font-weight:700;font-size:13px;">${escapeAttr(s.range)}</div>
             <div style="font-size:13px;margin-top:2px;">${escapeAttr(s.task)}</div>
           </div>
-          <button class="ks-icon-btn" data-speak="${escapeAttr(s.range + '. ' + s.task)}" onclick="speakFromEl(this)">🔊</button>
+          <button type="button" class="ks-icon-btn" data-speak="${escapeAttr(s.range + '. ' + s.task)}" onclick="speakFromEl(this)">🔊</button>
         </div>
       `).join('');
     }
@@ -1286,19 +1265,29 @@ HTML_PAGE = """<!DOCTYPE html>
         <div class="${m.sender === 'user' ? 'ks-msg-user' : 'ks-msg-bot'}">
           ${m.image ? `<img src="${m.image}" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;margin-bottom:8px;" />` : ''}
           <div>${escapeAttr(m.text)}</div>
-          ${m.sender === 'bot' ? `<div style="margin-top:6px;text-align:right;"><button class="ks-icon-btn" style="width:30px;height:30px;" onclick="speakMarathi(messages[${i}].text)">🔊</button></div>` : ''}
+          ${m.sender === 'bot' ? `<div style="margin-top:6px;text-align:right;"><button type="button" class="ks-icon-btn" style="width:30px;height:30px;" onclick="speakMarathi(messages[${i}].text)">🔊</button></div>` : ''}
         </div>
       `).join('');
     }
 
+    function triggerFilePicker(inputId) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      el.value = '';
+      el.click();
+    }
+
     function handleFile(e) {
-      const file = e.target.files[0];
+      const file = e && e.target && e.target.files ? e.target.files[0] : null;
       if (!file) return;
       const reader = new FileReader();
       reader.onload = () => {
         attachedImage = reader.result;
-        document.getElementById('previewImg').src = attachedImage;
-        document.getElementById('previewBox').classList.remove('hidden');
+        const imgEl = document.getElementById('previewImg');
+        const boxEl = document.getElementById('previewBox');
+        if (imgEl) imgEl.src = attachedImage;
+        if (boxEl) boxEl.classList.remove('hidden');
+        switchTab('home');
       };
       reader.readAsDataURL(file);
     }
@@ -1327,7 +1316,7 @@ HTML_PAGE = """<!DOCTYPE html>
       document.getElementById('cropsMenuHeading').textContent = `${stName} — सर्व पिके`;
       document.getElementById('cropsMenuSub').textContent = `${stName} राज्यातील सर्व पिकांमधून कधीही पीक निवडा किंवा फोटोवर क्लिक करून माहिती पाहा.`;
       document.getElementById('cropsFullList').innerHTML = list.map(c => `
-        <button class="ks-crop-tile ${farmerProfile.cropId === c.id ? 'active' : ''}" onclick="openCropModal('${c.id}')">
+        <button type="button" class="ks-crop-tile ${farmerProfile.cropId === c.id ? 'active' : ''}" onclick="openCropModal('${c.id}')">
           <img src="${c.image}" alt="${escapeAttr(c.name)}" />
           <div style="padding:7px 4px;font-size:13px;font-weight:700;">${escapeAttr(c.name)}</div>
         </button>
@@ -1346,11 +1335,11 @@ HTML_PAGE = """<!DOCTYPE html>
       document.getElementById('cropModalContent').innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;">
           <div style="font-weight:700;font-size:18px;">${escapeAttr(c.name)} — संपूर्ण माहिती</div>
-          <button class="ks-icon-btn" onclick="document.getElementById('cropModal').classList.add('hidden')">✖</button>
+          <button type="button" class="ks-icon-btn" onclick="document.getElementById('cropModal').classList.add('hidden')">✖</button>
         </div>
         <img src="${c.image}" style="width:100%;height:150px;object-fit:cover;border-radius:12px;margin-top:10px;" />
         <div style="margin-top:10px;">
-          <button class="ks-primary-btn" onclick="pickThisCropFromModal('${c.id}')">✓ हे पीक निवडा व वेळापत्रक पहा</button>
+          <button type="button" class="ks-primary-btn" onclick="pickThisCropFromModal('${c.id}')">✓ हे पीक निवडा व वेळापत्रक पहा</button>
         </div>
         <div style="font-size:13px;margin-top:10px;display:flex;flex-direction:column;gap:4px;">
           <div><strong>हंगाम:</strong> ${escapeAttr(c.season)}</div>
@@ -1366,13 +1355,13 @@ HTML_PAGE = """<!DOCTYPE html>
           ${c.carePoints.map(pt => `
             <div style="padding:8px;border-radius:10px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;">
               <span>• ${escapeAttr(pt)}</span>
-              <button class="ks-icon-btn" data-speak="${escapeAttr(pt)}" onclick="speakFromEl(this)">🔊</button>
+              <button type="button" class="ks-icon-btn" data-speak="${escapeAttr(pt)}" onclick="speakFromEl(this)">🔊</button>
             </div>
           `).join('')}
         </div>
         <div style="display:flex;gap:8px;margin-top:12px;">
           <input id="modalAsk" class="ks-input" />
-          <button class="ks-icon-btn" style="background:var(--accent);color:var(--accent-text);" data-crop="${escapeAttr(c.name)}" onclick="askFromModal(this.getAttribute('data-crop'))">➤</button>
+          <button type="button" class="ks-icon-btn" style="background:var(--accent);color:var(--accent-text);" data-crop="${escapeAttr(c.name)}" onclick="askFromModal(this.getAttribute('data-crop'))">➤</button>
         </div>
       `;
       document.getElementById('cropModal').classList.remove('hidden');
@@ -1414,7 +1403,7 @@ HTML_PAGE = """<!DOCTYPE html>
           body.innerHTML = `
             <div style="padding:14px;border-radius:14px;background:var(--surface-2);display:flex;justify-content:space-between;align-items:center;">
               <div style="font-size:34px;font-weight:700;">${temp}°C</div>
-              <button class="ks-icon-btn" data-speak="${escapeAttr(speakSummary)}" onclick="speakFromEl(this)">🔊</button>
+              <button type="button" class="ks-icon-btn" data-speak="${escapeAttr(speakSummary)}" onclick="speakFromEl(this)">🔊</button>
             </div>
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px;">
               <div class="ks-card" style="padding:10px;"><div style="font-size:12px;color:var(--muted);">आर्द्रता</div><div style="font-weight:700;">${hum}%</div></div>
@@ -1488,9 +1477,10 @@ HTML_PAGE = """<!DOCTYPE html>
       }
       saveCurrentProfile();
       const k = emailKey('kisan_records_py');
-      const list = JSON.parse(localStorage.getItem(k) || '[]');
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(k) || '[]'); } catch (err) {}
       list.unshift(rec);
-      localStorage.setItem(k, JSON.stringify(list));
+      try { localStorage.setItem(k, JSON.stringify(list)); } catch (err) {}
       e.target.reset();
       document.getElementById('recordForm').classList.add('hidden');
       renderRecords();
@@ -1498,7 +1488,8 @@ HTML_PAGE = """<!DOCTYPE html>
     }
 
     function renderRecords() {
-      const list = JSON.parse(localStorage.getItem(emailKey('kisan_records_py')) || '[]');
+      let list = [];
+      try { list = JSON.parse(localStorage.getItem(emailKey('kisan_records_py')) || '[]'); } catch (err) {}
       const box = document.getElementById('recordsList');
       if (!list.length) {
         box.innerHTML = '<div style="font-size:13px;color:var(--muted);">अजून कोणतीही नोंद नाही. "+ नवी नोंद" दाबून नोंद करा.</div>';
@@ -1513,12 +1504,38 @@ HTML_PAGE = """<!DOCTYPE html>
       `).join('');
     }
 
+    let splashDone = false;
+    function finishSplashAndOpen() {
+      if (splashDone) return;
+      splashDone = true;
+      const splash = document.getElementById('splashScreen');
+      if (splash) {
+        splash.style.display = 'none';
+        splash.remove();
+      }
+      try {
+        const completeProfile = Boolean(
+          currentEmail &&
+          farmerProfile.pwHash &&
+          farmerProfile.state &&
+          farmerProfile.district &&
+          farmerProfile.taluka &&
+          farmerProfile.village
+        );
+        if (completeProfile) {
+          openMainAppView();
+        } else {
+          showLoginGate();
+        }
+      } catch (e) {
+        showLoginGate();
+      }
+    }
+
     try { loadProfileForEmail(currentEmail); } catch (e) {}
     try { renderCropsTab(); } catch (e) {}
     try { detectAutoLocation(); } catch (e) {}
-    if (!currentEmail) {
-      try { showLoginGate(); } catch (e) {}
-    }
+    setTimeout(finishSplashAndOpen, 750);
   </script>
 </body>
 </html>
