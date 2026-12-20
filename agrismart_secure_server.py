@@ -28,14 +28,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
       --border: #1e4732; --text: #eefaf3; --muted: #9bc2ad;
       --accent: #22c55e; --accent-text: #052010;
       --bubble-user: #14532d; --bubble-bot: #10291c;
-      --danger: #ef4444; --modal-bg: #0a1b12; --backdrop: rgba(2, 8, 5, 0.92);
+      --danger: #ef4444;
     }
     .ks-shell.light {
       --bg: #f3faf6; --surface: #ffffff; --surface-2: #e6f4ec;
       --border: #b7dec8; --text: #0b2416; --muted: #3d634d;
       --accent: #16a34a; --accent-text: #ffffff;
       --bubble-user: #dcfce7; --bubble-bot: #eef7f1;
-      --danger: #dc2626; --modal-bg: #ffffff; --backdrop: rgba(10, 36, 22, 0.78);
+      --danger: #dc2626;
     }
     .ks-shell {
       min-height: 100vh; background: var(--bg); color: var(--text);
@@ -175,12 +175,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
     .ks-chip-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
     .ks-chip {
       padding: 7px 12px; border-radius: 999px;
-      border: 1px solid var(--border); background: var(--surface-2);
-      color: var(--text); font-size: 13px; cursor: pointer; white-space: nowrap;
+      border: 1px solid var(--border); background-color: #163626;
+      color: #eefaf3; font-size: 13px; cursor: pointer; white-space: nowrap;
     }
     .ks-chip.active {
-      background: var(--accent); color: var(--accent-text);
-      border-color: var(--accent); font-weight: 700;
+      background-color: #22c55e; color: #052010;
+      border-color: #4ade80; font-weight: 700;
     }
     .ks-search-box {
       display: flex; align-items: center; gap: 6px; margin-top: 10px;
@@ -206,8 +206,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
     .ks-input-row { display: flex; align-items: center; gap: 6px; }
     .ks-input {
       flex: 1; padding: 10px 12px; border-radius: 12px;
-      border: 1px solid var(--border); background: var(--surface-2);
-      color: var(--text); font-size: 14px; width: 100%;
+      border: 1px solid #2d6649; background-color: #081810;
+      color: #eefaf3; font-size: 14px; width: 100%;
     }
     .ks-nav {
       position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
@@ -223,31 +223,36 @@ HTML_PAGE = r"""<!DOCTYPE html>
     .ks-nav-item.active { color: var(--accent); font-weight: 700; }
     .ks-primary-btn {
       width: 100%; padding: 12px 14px; border-radius: 12px;
-      border: none; background: var(--accent); color: var(--accent-text);
+      border: none; background-color: #22c55e; color: #052010;
       font-weight: 700; font-size: 15px; cursor: pointer;
     }
     .ks-secondary-btn {
       width: 100%; padding: 10px 14px; border-radius: 12px;
-      border: 1px solid var(--border); background: var(--surface-2);
-      color: var(--text); font-weight: 600; font-size: 14px; cursor: pointer;
+      border: 1px solid #2d6649; background-color: #132e20;
+      color: #eefaf3; font-weight: 600; font-size: 14px; cursor: pointer;
     }
 
-    /* SOLID OPAQUE OVERLAY & CARD FOR VARIETY & STAGE STEPS */
+    /* SOLID OPAQUE BACKDROP & CARD */
     .ks-overlay {
-      position: fixed; inset: 0; background-color: var(--backdrop);
-      z-index: 70; display: flex; justify-content: center; align-items: center;
+      position: fixed; inset: 0;
+      background-color: #040d08;
+      z-index: 200;
+      display: flex; justify-content: center; align-items: center;
       padding: 12px;
     }
     .ks-overlay-card {
       width: 100%; max-width: 460px; max-height: 90vh;
-      overflow-y: auto; background-color: var(--modal-bg);
-      border: 1.5px solid var(--accent); border-radius: 20px; padding: 16px;
-      color: var(--text); box-shadow: 0 24px 54px rgba(0,0,0,0.65);
+      overflow-y: auto;
+      background-color: #0c2116;
+      border: 2px solid #22c55e;
+      border-radius: 20px; padding: 16px;
+      color: #eefaf3;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
     }
     .ks-close-btn {
       width: 38px; height: 38px; border-radius: 12px;
-      border: 1px solid var(--border); background-color: var(--surface-2);
-      color: var(--text); font-size: 18px; font-weight: 700;
+      border: 1px solid #2d6649; background-color: #163626;
+      color: #eefaf3; font-size: 18px; font-weight: 700;
       cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
       flex-shrink: 0;
     }
@@ -386,7 +391,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
         </header>
 
         <main class="ks-main">
-          <!-- स्वच्छ पहिला पेज (होम / AI चॅट) -->
           <section id="tab-home">
             <div class="ks-card" style="padding:10px 12px;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -406,7 +410,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div id="chatList" class="ks-chat-list"></div>
           </section>
 
-          <!-- पिके टॅब -->
           <section id="tab-crops" class="hidden">
             <div class="ks-card">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -443,7 +446,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
           </section>
 
-          <!-- हवामान टॅब -->
           <section id="tab-weather" class="hidden">
             <div class="ks-card">
               <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -457,7 +459,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
             </div>
           </section>
 
-          <!-- जमीन नोंदी टॅब -->
           <section id="tab-records" class="hidden">
             <div class="ks-card">
               <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -1483,8 +1484,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
       document.getElementById('varietyModalCard').innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <div>
-            <div style="font-weight:700;font-size:17px;">${escapeAttr(crop.name)} — वाण (व्हेरायटी) निवडा</div>
-            <div style="font-size:12px;color:var(--muted);">एकापेक्षा जास्त वाण (सर्व प्लॉटसाठी) निवडू शकता.</div>
+            <div style="font-weight:700;font-size:17px;color:#eefaf3;">${escapeAttr(crop.name)} — वाण (व्हेरायटी) निवडा</div>
+            <div style="font-size:12px;color:#9bc2ad;">एकापेक्षा जास्त वाण (सर्व प्लॉटसाठी) निवडू शकता.</div>
           </div>
           <button type="button" class="ks-close-btn" onclick="closeVarietyModal()" title="बंद करा">✖</button>
         </div>
@@ -1494,7 +1495,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
           <button type="button" class="ks-icon-btn" onclick="startVoiceForInput('varSearchInput', v => renderVarietyModal(ALL_CROPS.find(x=>x.id===activeModalCropId), v))" title="माईकने वाण शोधा">🎤</button>
         </div>
 
-        <div style="margin-top:10px;font-size:12px;color:var(--accent);font-weight:600;">
+        <div style="margin-top:10px;font-size:12px;color:#4ade80;font-weight:700;">
           निवडलेले वाण (${tempModalVarieties.length}): ${tempModalVarieties.length ? escapeAttr(tempModalVarieties.join(', ')) : 'कोणतेही नाही'}
         </div>
 
@@ -1536,20 +1537,20 @@ HTML_PAGE = r"""<!DOCTYPE html>
       document.getElementById('stageModalCard').innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
           <div>
-            <div style="font-weight:700;font-size:17px;">${escapeAttr(crop.name)} — बागाची / पिकाची स्थिती</div>
-            <div style="font-size:12px;color:var(--muted);">वाण: ${tempModalVarieties.length ? escapeAttr(tempModalVarieties.join(', ')) : 'निवडलेले नाही'}</div>
+            <div style="font-weight:700;font-size:17px;color:#eefaf3;">${escapeAttr(crop.name)} — बागाची / पिकाची स्थिती</div>
+            <div style="font-size:12px;color:#9bc2ad;">वाण: ${tempModalVarieties.length ? escapeAttr(tempModalVarieties.join(', ')) : 'निवडलेले नाही'}</div>
           </div>
           <button type="button" class="ks-close-btn" onclick="closeStageModal()" title="बंद करा">✖</button>
         </div>
 
-        <div style="margin-top:12px;font-size:13px;font-weight:600;">सध्याचा टप्पा निवडा:</div>
+        <div style="margin-top:12px;font-size:13px;font-weight:600;color:#eefaf3;">सध्याचा टप्पा निवडा:</div>
         <div class="ks-chip-row">
           ${STAGES.map(st => `
             <button type="button" class="ks-chip ${tempModalStage === st ? 'active' : ''}" data-st="${escapeAttr(st)}" onclick="tempModalStage=this.getAttribute('data-st'); tempModalConditionNote=document.getElementById('condNoteInput').value; renderStageModal(ALL_CROPS.find(x=>x.id===activeModalCropId));">${escapeAttr(st)}</button>
           `).join('')}
         </div>
 
-        <div style="margin-top:12px;font-size:13px;font-weight:600;">बागेची / पिकाची सविस्तर स्थिती (माईक किंवा टाइप करून लिहा):</div>
+        <div style="margin-top:12px;font-size:13px;font-weight:600;color:#eefaf3;">बागेची / पिकाची सविस्तर स्थिती (माईक किंवा टाइप करून लिहा):</div>
         <div class="ks-search-box">
           <input id="condNoteInput" type="text" class="ks-input" value="${escapeAttr(tempModalConditionNote)}" placeholder="उदा. छाटणीनंतर २५ दिवस झाले, ३ प्लॉट आहेत, मणी सेट होत आहेत..." />
           <button type="button" class="ks-icon-btn" onclick="startVoiceForInput('condNoteInput')" title="माईकने स्थिती सांगा">🎤</button>
