@@ -152,6 +152,21 @@ HTML_PAGE = r"""<!DOCTYPE html>
     .ks-cat-scroll {
       display: flex; gap: 7px; overflow-x: auto; padding: 10px 0 4px;
     }
+    .ks-selected-pills {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px;
+    }
+    .ks-sel-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px;
+      background: #14532d; border: 1px solid #4ade80;
+      color: #eefaf3; font-size: 12px; font-weight: 600;
+    }
+    .ks-sel-pill button {
+      background: #7f1d1d; color: #fecaca; border: none;
+      border-radius: 999px; width: 18px; height: 18px;
+      font-size: 11px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
     .ks-group-block {
       margin-top: 14px;
     }
@@ -176,7 +191,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       box-shadow: 0 0 0 1px var(--accent);
     }
     .ks-crop-img-wrap {
-      width: 100%; height: 78px; background: #0a1f15;
+      width: 100%; height: 82px; background: #091b12;
       display: flex; align-items: center; justify-content: center;
       overflow: hidden; position: relative;
     }
@@ -443,7 +458,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <div class="ks-card">
               <div id="cropsMenuHeading" style="font-weight:700;font-size:16px;">पिके — विभागवार यादी</div>
               <p id="cropsMenuSub" style="font-size:12px;color:var(--muted);margin-top:2px;">
-                धान्य, कडधान्ये, तेलबिया, फळे, भाजीपाला व इतर गटांमधून पीक निवडून वाण व स्थिती सेव्ह करा.
+                3D फोटोवरून पीक ओळखून वाण व स्थिती निवडा. चुकीने निवडलेले पीक ✖ दाबून काढून टाकता येईल.
               </p>
 
               <div class="ks-search-box">
@@ -454,7 +469,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
               <div id="categoryTabsRow" class="ks-cat-scroll"></div>
 
-              <div id="selectedCropsBar" style="margin-top:8px;font-size:12px;color:var(--accent);font-weight:600;"></div>
+              <div id="selectedCropsBar" class="ks-selected-pills"></div>
 
               <div id="cropsGroupedContainer"></div>
 
@@ -616,142 +631,208 @@ HTML_PAGE = r"""<!DOCTYPE html>
       'जुन्नर': ['जुन्नर', 'नारायणगाव', 'आळेफाटा', 'ओतूर', 'बेल्हे']
     };
 
-    /* प्रत्येक पिकाचे वेगळे व स्पष्ट ओळखता येणारे चित्र (SVG) */
-    function makeCropArt(kind) {
-      const arts = {
-        rice: `<path d="M22 68C32 54 52 34 68 18" stroke="#4ade80" stroke-width="3" fill="none" stroke-linecap="round"/>
-               <ellipse cx="44" cy="40" rx="5" ry="2.6" transform="rotate(-38 44 40)" fill="#facc15"/>
-               <ellipse cx="51" cy="33" rx="5" ry="2.6" transform="rotate(-38 51 33)" fill="#fde047"/>
-               <ellipse cx="58" cy="26" rx="5" ry="2.6" transform="rotate(-38 58 26)" fill="#facc15"/>
-               <ellipse cx="65" cy="20" rx="5" ry="2.6" transform="rotate(-38 65 20)" fill="#fef08a"/>
-               <path d="M28 62C38 60 48 54 54 48" stroke="#22c55e" stroke-width="2.5" fill="none"/>`,
-        wheat: `<path d="M50 70V16" stroke="#eab308" stroke-width="3.2" stroke-linecap="round"/>
-                <ellipse cx="43" cy="24" rx="5.5" ry="3" transform="rotate(-25 43 24)" fill="#f59e0b"/>
-                <ellipse cx="57" cy="24" rx="5.5" ry="3" transform="rotate(25 57 24)" fill="#f59e0b"/>
-                <ellipse cx="43" cy="34" rx="5.5" ry="3" transform="rotate(-25 43 34)" fill="#fbbf24"/>
-                <ellipse cx="57" cy="34" rx="5.5" ry="3" transform="rotate(25 57 34)" fill="#fbbf24"/>
-                <ellipse cx="43" cy="44" rx="5.5" ry="3" transform="rotate(-25 43 44)" fill="#f59e0b"/>
-                <ellipse cx="57" cy="44" rx="5.5" ry="3" transform="rotate(25 57 44)" fill="#f59e0b"/>`,
-        jowar: `<path d="M50 70V42" stroke="#84cc16" stroke-width="3.5" stroke-linecap="round"/>
-                <ellipse cx="50" cy="28" rx="14" ry="15" fill="#d97706"/>
-                <circle cx="44" cy="22" r="2.2" fill="#fde68a"/><circle cx="52" cy="20" r="2.2" fill="#fef08a"/>
-                <circle cx="56" cy="27" r="2.2" fill="#fde68a"/><circle cx="46" cy="30" r="2.2" fill="#fef08a"/>
-                <circle cx="52" cy="35" r="2.2" fill="#fde68a"/><circle cx="42" cy="35" r="2.2" fill="#fef08a"/>`,
-        bajra: `<path d="M50 70V48" stroke="#4ade80" stroke-width="3.5"/>
-                <rect x="42" y="16" width="16" height="33" rx="8" fill="#a3e635" stroke="#65a30d" stroke-width="2"/>
-                <circle cx="47" cy="24" r="1.4" fill="#3f6212"/><circle cx="53" cy="28" r="1.4" fill="#3f6212"/>
-                <circle cx="47" cy="34" r="1.4" fill="#3f6212"/><circle cx="53" cy="40" r="1.4" fill="#3f6212"/>`,
-        nachni: `<path d="M50 70V38" stroke="#22c55e" stroke-width="3.5"/>
-                 <path d="M50 38L34 22M50 38L44 18M50 38L56 18M50 38L66 22" stroke="#991b1b" stroke-width="4.5" stroke-linecap="round"/>`,
-        maize: `<ellipse cx="50" cy="42" rx="11" ry="20" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
-                <path d="M36 36C34 52 40 62 50 64C43 55 42 45 36 36Z" fill="#22c55e"/>
-                <path d="M64 36C66 52 60 62 50 64C57 55 58 45 64 36Z" fill="#4ade80"/>
-                <circle cx="47" cy="34" r="1.7" fill="#b45309"/><circle cx="53" cy="34" r="1.7" fill="#b45309"/>
-                <circle cx="47" cy="42" r="1.7" fill="#b45309"/><circle cx="53" cy="42" r="1.7" fill="#b45309"/>
-                <circle cx="50" cy="50" r="1.7" fill="#b45309"/>`,
-        tur: `<path d="M32 54C42 36 58 26 70 24C64 40 52 54 32 54Z" fill="#eab308" stroke="#fef08a" stroke-width="2"/>
-              <circle cx="46" cy="42" r="2.8" fill="#78350f"/><circle cx="54" cy="36" r="2.8" fill="#78350f"/><circle cx="61" cy="31" r="2.8" fill="#78350f"/>`,
-        moong: `<path d="M30 52C44 48 60 36 70 22C56 26 40 38 30 52Z" fill="#22c55e" stroke="#bbf7d0" stroke-width="2"/>
-                <circle cx="44" cy="42" r="2.6" fill="#ecfccb"/><circle cx="52" cy="36" r="2.6" fill="#ecfccb"/><circle cx="60" cy="30" r="2.6" fill="#ecfccb"/>`,
-        udid: `<path d="M30 54C44 48 58 36 70 24C56 28 42 38 30 54Z" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
-               <circle cx="45" cy="43" r="2.6" fill="#f8fafc"/><circle cx="53" cy="37" r="2.6" fill="#f8fafc"/><circle cx="60" cy="31" r="2.6" fill="#f8fafc"/>`,
-        chickpea: `<circle cx="43" cy="44" r="9" fill="#d97706" stroke="#fde68a" stroke-width="1.8"/>
-                   <circle cx="58" cy="38" r="9" fill="#f59e0b" stroke="#fde68a" stroke-width="1.8"/>
-                   <path d="M40 41L46 47M55 35L61 41" stroke="#78350f" stroke-width="1.6"/>`,
-        matki: `<circle cx="40" cy="42" r="5" fill="#ca8a04"/><circle cx="50" cy="36" r="5" fill="#eab308"/><circle cx="60" cy="43" r="5" fill="#ca8a04"/><circle cx="49" cy="48" r="5" fill="#facc15"/>`,
-        masoor: `<circle cx="44" cy="43" r="8" fill="#ea580c" stroke="#fed7aa" stroke-width="1.5"/>
-                 <circle cx="57" cy="41" r="8" fill="#dc2626" stroke="#fed7aa" stroke-width="1.5"/>`,
-        groundnut: `<path d="M30 48C30 39 43 39 50 43C57 39 70 39 70 48C70 57 57 57 50 53C43 57 30 57 30 48Z" fill="#eab308" stroke="#fef08a" stroke-width="2"/>`,
-        sesame: `<polygon points="50,18 62,48 50,62 38,48" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>
-                 <circle cx="50" cy="38" r="3" fill="#eab308"/><circle cx="46" cy="46" r="2.5" fill="#eab308"/><circle cx="54" cy="46" r="2.5" fill="#eab308"/>`,
-        safflower: `<circle cx="50" cy="40" r="14" fill="#ea580c" stroke="#facc15" stroke-width="3"/>
-                    <path d="M36 40L30 34M64 40L70 34M50 26L50 18" stroke="#facc15" stroke-width="2.5"/>`,
-        sunflower: `<circle cx="50" cy="40" r="17" fill="#facc15"/>
-                    <circle cx="50" cy="40" r="9" fill="#78350f"/>
-                    <circle cx="47" cy="37" r="1.2" fill="#facc15"/><circle cx="53" cy="37" r="1.2" fill="#facc15"/><circle cx="50" cy="43" r="1.2" fill="#facc15"/>`,
-        soybean: `<circle cx="38" cy="42" r="6.5" fill="#fde047" stroke="#84cc16" stroke-width="2"/>
-                  <circle cx="52" cy="38" r="6.5" fill="#fef08a" stroke="#84cc16" stroke-width="2"/>
-                  <circle cx="62" cy="46" r="6.5" fill="#fde047" stroke="#84cc16" stroke-width="2"/>`,
-        linseed: `<circle cx="50" cy="38" r="12" fill="#38bdf8" stroke="#e0f2fe" stroke-width="2"/>
-                  <circle cx="50" cy="38" r="4" fill="#facc15"/>`,
-        sugarcane: `<rect x="45" y="18" width="10" height="52" rx="3" fill="#22c55e" stroke="#86efac" stroke-width="1.5"/>
-                    <line x1="45" y1="34" x2="55" y2="34" stroke="#14532d" stroke-width="2.5"/>
-                    <line x1="45" y1="52" x2="55" y2="52" stroke="#14532d" stroke-width="2.5"/>
-                    <path d="M55 24C66 20 72 26 75 34" stroke="#4ade80" stroke-width="2.5" fill="none"/>
-                    <path d="M45 42C34 38 28 44 25 52" stroke="#4ade80" stroke-width="2.5" fill="none"/>`,
-        cotton: `<path d="M50 68V48" stroke="#4ade80" stroke-width="3"/>
-                 <path d="M36 48L50 56L64 48" stroke="#16a34a" stroke-width="3" fill="none"/>
-                 <circle cx="43" cy="38" r="9" fill="#ffffff"/><circle cx="57" cy="38" r="9" fill="#ffffff"/><circle cx="50" cy="29" r="9" fill="#f8fafc"/>`,
-        tobacco: `<path d="M50 68V22" stroke="#86efac" stroke-width="2.5"/>
-                  <ellipse cx="36" cy="36" rx="13" ry="7" transform="rotate(-25 36 36)" fill="#22c55e"/>
-                  <ellipse cx="64" cy="34" rx="13" ry="7" transform="rotate(25 64 34)" fill="#4ade80"/>
-                  <ellipse cx="38" cy="50" rx="12" ry="6" transform="rotate(-20 38 50)" fill="#16a34a"/>`,
-        grapes: `<circle cx="42" cy="28" r="6" fill="#9333ea"/><circle cx="52" cy="28" r="6" fill="#a855f7"/><circle cx="60" cy="28" r="6" fill="#9333ea"/>
-                 <circle cx="46" cy="38" r="6" fill="#7e22ce"/><circle cx="56" cy="38" r="6" fill="#9333ea"/>
-                 <circle cx="51" cy="48" r="6" fill="#7e22ce"/>
-                 <path d="M52 22V14M52 16C60 12 66 15 65 20" stroke="#4ade80" stroke-width="2.5" fill="none"/>`,
-        pomegranate: `<circle cx="50" cy="43" r="16" fill="#e11d48" stroke="#fda4af" stroke-width="2"/>
-                      <path d="M44 27L47 20L50 26L53 20L56 27" fill="#be123c"/>`,
-        mango: `<path d="M50 22C62 22 66 34 62 48C58 58 46 62 39 55C33 49 36 34 44 26C46 23 48 22 50 22Z" fill="#f59e0b" stroke="#ef4444" stroke-width="2"/>
-               <path d="M50 22C54 15 60 15 62 19" stroke="#22c55e" stroke-width="2.5" fill="none"/>`,
-        banana: `<path d="M30 48C42 52 60 42 68 22" stroke="#facc15" stroke-width="8" stroke-linecap="round" fill="none"/>
-                 <path d="M27 40C40 44 56 34 64 16" stroke="#eab308" stroke-width="7" stroke-linecap="round" fill="none"/>`,
-        citrus: `<circle cx="50" cy="42" r="16" fill="#fb923c" stroke="#fed7aa" stroke-width="1.8"/>
-                 <circle cx="45" cy="37" r="1.5" fill="#ea580c"/><circle cx="54" cy="39" r="1.5" fill="#ea580c"/><circle cx="48" cy="47" r="1.5" fill="#ea580c"/>
-                 <path d="M50 26V18" stroke="#22c55e" stroke-width="2.5"/>`,
-        lemon: `<ellipse cx="50" cy="42" rx="14" ry="17" fill="#fde047" stroke="#eab308" stroke-width="2"/>
-                <circle cx="50" cy="24" r="2.5" fill="#ca8a04"/><circle cx="50" cy="60" r="2.5" fill="#ca8a04"/>`,
-        guava: `<circle cx="50" cy="43" r="15" fill="#4ade80" stroke="#bbf7d0" stroke-width="2"/>
-                <path d="M47 58L50 62L53 58" stroke="#15803d" stroke-width="2" fill="none"/>`,
-        papaya: `<ellipse cx="50" cy="42" rx="13" ry="19" fill="#fb923c" stroke="#22c55e" stroke-width="2.5"/>
-                 <circle cx="50" cy="42" r="5" fill="#1e293b"/>`,
-        chikoo: `<ellipse cx="50" cy="43" rx="13" ry="16" fill="#92400e" stroke="#d97706" stroke-width="2"/>`,
-        custard: `<circle cx="50" cy="43" r="16" fill="#22c55e" stroke="#bbf7d0" stroke-width="2"/>
-                  <circle cx="44" cy="38" r="2.5" fill="#86efac"/><circle cx="54" cy="38" r="2.5" fill="#86efac"/>
-                  <circle cx="49" cy="46" r="2.5" fill="#86efac"/><circle cx="44" cy="51" r="2.5" fill="#86efac"/><circle cx="55" cy="50" r="2.5" fill="#86efac"/>`,
-        coconut: `<circle cx="50" cy="43" r="16" fill="#78350f" stroke="#d97706" stroke-width="2"/>
-                  <circle cx="45" cy="38" r="2" fill="#451a03"/><circle cx="54" cy="38" r="2" fill="#451a03"/><circle cx="50" cy="46" r="2" fill="#451a03"/>`,
-        strawberry: `<path d="M36 32C36 46 50 59 50 59C50 59 64 46 64 32C64 26 56 25 50 29C44 25 36 26 36 32Z" fill="#f43f5e"/>
-                     <path d="M42 28L50 32L58 28" stroke="#22c55e" stroke-width="3" fill="none"/>`,
-        dragon: `<ellipse cx="50" cy="43" rx="14" ry="17" fill="#ec4899" stroke="#fbcfe8" stroke-width="2"/>
-                 <path d="M36 36L30 32M64 36L70 32M36 48L30 52M64 48L70 52" stroke="#4ade80" stroke-width="2.5"/>`,
-        onion: `<path d="M50 26C38 32 34 44 38 54C42 60 58 60 62 54C66 44 62 32 50 26Z" fill="#be185d" stroke="#f9a8d4" stroke-width="2"/>
-                <path d="M50 26V17" stroke="#4ade80" stroke-width="2.5"/>`,
-        potato: `<ellipse cx="50" cy="43" rx="17" ry="13" transform="rotate(-12 50 43)" fill="#ca8a04" stroke="#fef08a" stroke-width="1.8"/>
-                 <circle cx="43" cy="40" r="1.5" fill="#713f12"/><circle cx="56" cy="45" r="1.5" fill="#713f12"/>`,
-        tomato: `<circle cx="50" cy="44" r="15" fill="#ef4444" stroke="#fca5a5" stroke-width="1.8"/>
-                 <path d="M50 29V20M42 29L50 26L58 29" stroke="#22c55e" stroke-width="2.5" fill="none"/>`,
-        brinjal: `<path d="M46 26C38 34 38 52 46 58C54 62 62 54 58 40C56 30 50 24 46 26Z" fill="#7e22ce" stroke="#d8b4fe" stroke-width="1.8"/>
-                  <path d="M42 26L46 20L51 26" fill="#22c55e"/>`,
-        okra: `<path d="M32 52C44 48 58 36 68 22" stroke="#22c55e" stroke-width="8" stroke-linecap="round"/>
-               <line x1="42" y1="45" x2="46" y2="49" stroke="#14532d" stroke-width="1.5"/>
-               <line x1="52" y1="36" x2="56" y2="40" stroke="#14532d" stroke-width="1.5"/>`,
-        chili: `<path d="M32 54C44 50 56 38 66 20" stroke="#16a34a" stroke-width="6.5" stroke-linecap="round" fill="none"/>
-                <path d="M64 21L70 15" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/>`,
-        cabbage: `<circle cx="50" cy="43" r="16" fill="#4ade80" stroke="#15803d" stroke-width="2.5"/>
-                  <path d="M38 38C45 45 55 45 62 38" stroke="#dcfce7" stroke-width="2" fill="none"/>`,
-        cauliflower: `<circle cx="42" cy="40" r="8" fill="#f8fafc"/><circle cx="58" cy="40" r="8" fill="#f8fafc"/><circle cx="50" cy="33" r="9" fill="#ffffff"/><circle cx="50" cy="45" r="9" fill="#f1f5f9"/>
-                      <path d="M36 52C44 58 56 58 64 52" stroke="#22c55e" stroke-width="4" fill="none"/>`,
-        gourd: `<path d="M28 48C40 54 58 46 72 28" stroke="#4ade80" stroke-width="10" stroke-linecap="round" fill="none"/>
-                <path d="M34 45L36 51M46 43L48 49M58 37L60 43" stroke="#15803d" stroke-width="1.8"/>`,
-        pumpkin: `<ellipse cx="50" cy="44" rx="18" ry="14" fill="#f97316" stroke="#fde047" stroke-width="2"/>
-                  <ellipse cx="50" cy="44" rx="8" ry="14" fill="none" stroke="#ea580c" stroke-width="2"/>
-                  <path d="M50 30V22" stroke="#22c55e" stroke-width="3"/>`,
-        watermelon: `<ellipse cx="50" cy="43" rx="18" ry="14" fill="#16a34a" stroke="#bbf7d0" stroke-width="2"/>
-                     <path d="M38 34C42 40 42 46 38 52M50 30C54 38 54 48 50 56M62 34C58 40 58 46 62 52" stroke="#86efac" stroke-width="2" fill="none"/>`,
-        leafy: `<path d="M50 64V36" stroke="#86efac" stroke-width="2.5"/>
-                <ellipse cx="36" cy="36" rx="11" ry="6" transform="rotate(-25 36 36)" fill="#22c55e"/>
-                <ellipse cx="64" cy="36" rx="11" ry="6" transform="rotate(25 64 36)" fill="#4ade80"/>
-                <ellipse cx="50" cy="25" rx="7" ry="11" fill="#16a34a"/>`,
-        turmeric: `<path d="M30 48H70M40 48V34M52 48V30M62 48V38" stroke="#facc15" stroke-width="7" stroke-linecap="round"/>`,
-        ginger: `<path d="M32 50C38 42 44 46 50 38C56 30 62 36 68 32" stroke="#eab308" stroke-width="8" stroke-linecap="round" fill="none"/>`,
-        flower: `<circle cx="50" cy="24" r="7" fill="#f97316"/><circle cx="63" cy="34" r="7" fill="#fb923c"/><circle cx="58" cy="49" r="7" fill="#f97316"/><circle cx="42" cy="49" r="7" fill="#fb923c"/><circle cx="37" cy="34" r="7" fill="#f97316"/><circle cx="50" cy="38" r="7" fill="#facc15"/>`,
-        rose: `<circle cx="50" cy="38" r="14" fill="#e11d48" stroke="#fda4af" stroke-width="2"/>
-               <path d="M43 36C47 31 53 31 57 36C55 43 45 43 43 36Z" fill="#be123c"/>
-               <path d="M50 52V66" stroke="#22c55e" stroke-width="3"/>`
+    /* 3D स्टुडिओ रेंडर लूक असलेली स्वतंत्र पिकांची चित्रे */
+    function make3DCropArt(kind) {
+      const defs = `
+        <defs>
+          <radialGradient id="bg3d" cx="50%" cy="35%" r="65%">
+            <stop offset="0%" stop-color="#1b4332"/>
+            <stop offset="100%" stop-color="#07150e"/>
+          </radialGradient>
+          <radialGradient id="gold3d" cx="35%" cy="30%" r="70%">
+            <stop offset="0%" stop-color="#fef08a"/>
+            <stop offset="55%" stop-color="#eab308"/>
+            <stop offset="100%" stop-color="#854d0e"/>
+          </radialGradient>
+          <radialGradient id="red3d" cx="35%" cy="28%" r="70%">
+            <stop offset="0%" stop-color="#fda4af"/>
+            <stop offset="45%" stop-color="#e11d48"/>
+            <stop offset="100%" stop-color="#68091b"/>
+          </radialGradient>
+          <radialGradient id="purple3d" cx="35%" cy="28%" r="70%">
+            <stop offset="0%" stop-color="#e9d5ff"/>
+            <stop offset="50%" stop-color="#9333ea"/>
+            <stop offset="100%" stop-color="#3b0764"/>
+          </radialGradient>
+          <radialGradient id="green3d" cx="35%" cy="28%" r="70%">
+            <stop offset="0%" stop-color="#bbf7d0"/>
+            <stop offset="50%" stop-color="#22c55e"/>
+            <stop offset="100%" stop-color="#14532d"/>
+          </radialGradient>
+          <radialGradient id="orange3d" cx="35%" cy="28%" r="70%">
+            <stop offset="0%" stop-color="#fed7aa"/>
+            <stop offset="50%" stop-color="#f97316"/>
+            <stop offset="100%" stop-color="#7c2d12"/>
+          </radialGradient>
+          <radialGradient id="white3d" cx="35%" cy="28%" r="70%">
+            <stop offset="0%" stop-color="#ffffff"/>
+            <stop offset="65%" stop-color="#e2e8f0"/>
+            <stop offset="100%" stop-color="#64748b"/>
+          </radialGradient>
+          <filter id="drop3d" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="4" stdDeviation="3" flood-color="#000000" flood-opacity="0.55"/>
+          </filter>
+        </defs>
+        <rect width="120" height="90" fill="url(#bg3d)"/>
+        <ellipse cx="60" cy="78" rx="34" ry="6" fill="#000000" opacity="0.45"/>
+      `;
+
+      const shapes = {
+        rice: `<g filter="url(#drop3d)">
+          <path d="M26 72C38 56 64 34 88 18" stroke="#4ade80" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+          <ellipse cx="52" cy="44" rx="7" ry="3.5" transform="rotate(-36 52 44)" fill="url(#gold3d)"/>
+          <ellipse cx="62" cy="36" rx="7" ry="3.5" transform="rotate(-36 62 36)" fill="url(#gold3d)"/>
+          <ellipse cx="72" cy="28" rx="7" ry="3.5" transform="rotate(-36 72 28)" fill="url(#gold3d)"/>
+          <ellipse cx="82" cy="21" rx="7" ry="3.5" transform="rotate(-36 82 21)" fill="url(#gold3d)"/>
+        </g>`,
+        wheat: `<g filter="url(#drop3d)">
+          <path d="M60 74V16" stroke="#eab308" stroke-width="4" stroke-linecap="round"/>
+          <ellipse cx="50" cy="25" rx="8" ry="4" transform="rotate(-24 50 25)" fill="url(#gold3d)"/>
+          <ellipse cx="70" cy="25" rx="8" ry="4" transform="rotate(24 70 25)" fill="url(#gold3d)"/>
+          <ellipse cx="50" cy="37" rx="8" ry="4" transform="rotate(-24 50 37)" fill="url(#gold3d)"/>
+          <ellipse cx="70" cy="37" rx="8" ry="4" transform="rotate(24 70 37)" fill="url(#gold3d)"/>
+          <ellipse cx="50" cy="49" rx="8" ry="4" transform="rotate(-24 50 49)" fill="url(#gold3d)"/>
+          <ellipse cx="70" cy="49" rx="8" ry="4" transform="rotate(24 70 49)" fill="url(#gold3d)"/>
+        </g>`,
+        jowar: `<g filter="url(#drop3d)">
+          <path d="M60 74V46" stroke="#65a30d" stroke-width="4.5" stroke-linecap="round"/>
+          <ellipse cx="60" cy="30" rx="18" ry="17" fill="url(#gold3d)"/>
+          <circle cx="52" cy="24" r="3" fill="#fef9c3"/><circle cx="62" cy="22" r="3" fill="#fef9c3"/>
+          <circle cx="68" cy="30" r="3" fill="#fef9c3"/><circle cx="55" cy="34" r="3" fill="#fef9c3"/>
+          <circle cx="63" cy="39" r="3" fill="#fef9c3"/>
+        </g>`,
+        bajra: `<g filter="url(#drop3d)">
+          <path d="M60 74V52" stroke="#22c55e" stroke-width="4.5"/>
+          <rect x="50" y="16" width="20" height="38" rx="10" fill="url(#green3d)"/>
+          <circle cx="56" cy="25" r="1.8" fill="#14532d"/><circle cx="64" cy="31" r="1.8" fill="#14532d"/>
+          <circle cx="56" cy="38" r="1.8" fill="#14532d"/><circle cx="64" cy="45" r="1.8" fill="#14532d"/>
+        </g>`,
+        nachni: `<g filter="url(#drop3d)">
+          <path d="M60 74V42" stroke="#22c55e" stroke-width="4"/>
+          <path d="M60 42L40 24M60 42L52 18M60 42L68 18M60 42L80 24" stroke="url(#red3d)" stroke-width="6" stroke-linecap="round"/>
+        </g>`,
+        maize: `<g filter="url(#drop3d)">
+          <ellipse cx="60" cy="44" rx="13" ry="23" fill="url(#gold3d)"/>
+          <path d="M44 38C41 56 48 68 60 70C51 59 50 48 44 38Z" fill="url(#green3d)"/>
+          <path d="M76 38C79 56 72 68 60 70C69 59 70 48 76 38Z" fill="url(#green3d)"/>
+          <circle cx="56" cy="34" r="2" fill="#92400e"/><circle cx="64" cy="34" r="2" fill="#92400e"/>
+          <circle cx="56" cy="43" r="2" fill="#92400e"/><circle cx="64" cy="43" r="2" fill="#92400e"/>
+          <circle cx="60" cy="52" r="2" fill="#92400e"/>
+        </g>`,
+        grapes: `<g filter="url(#drop3d)">
+          <circle cx="48" cy="30" r="7.5" fill="url(#purple3d)"/><circle cx="60" cy="30" r="7.5" fill="url(#purple3d)"/><circle cx="72" cy="30" r="7.5" fill="url(#purple3d)"/>
+          <circle cx="54" cy="42" r="7.5" fill="url(#purple3d)"/><circle cx="66" cy="42" r="7.5" fill="url(#purple3d)"/>
+          <circle cx="60" cy="54" r="7.5" fill="url(#purple3d)"/>
+          <path d="M60 22V13M60 16C70 11 78 15 76 21" stroke="#4ade80" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>`,
+        pomegranate: `<g filter="url(#drop3d)">
+          <circle cx="60" cy="46" r="19" fill="url(#red3d)"/>
+          <path d="M53 27L56 19L60 26L64 19L67 27" fill="#be123c"/>
+          <ellipse cx="53" cy="39" rx="4" ry="6" transform="rotate(-25 53 39)" fill="#ffffff" opacity="0.25"/>
+        </g>`,
+        mango: `<g filter="url(#drop3d)">
+          <path d="M60 22C75 22 80 36 75 52C70 64 56 68 47 60C40 53 44 35 53 26C56 23 58 22 60 22Z" fill="url(#orange3d)"/>
+          <path d="M60 22C65 14 73 14 75 19" stroke="#22c55e" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </g>`,
+        banana: `<g filter="url(#drop3d)">
+          <path d="M34 54C49 58 70 46 80 22" stroke="url(#gold3d)" stroke-width="9.5" stroke-linecap="round" fill="none"/>
+          <path d="M30 44C46 48 65 36 75 15" stroke="#eab308" stroke-width="8" stroke-linecap="round" fill="none"/>
+        </g>`,
+        citrus: `<g filter="url(#drop3d)">
+          <circle cx="60" cy="45" r="19" fill="url(#orange3d)"/>
+          <path d="M60 26V17" stroke="#22c55e" stroke-width="3" stroke-linecap="round"/>
+          <ellipse cx="53" cy="38" rx="4" ry="6" transform="rotate(-25 53 38)" fill="#ffffff" opacity="0.25"/>
+        </g>`,
+        lemon: `<g filter="url(#drop3d)">
+          <ellipse cx="60" cy="45" rx="16" ry="20" fill="url(#gold3d)"/>
+          <circle cx="60" cy="24" r="2.8" fill="#ca8a04"/><circle cx="60" cy="66" r="2.8" fill="#ca8a04"/>
+        </g>`,
+        guava: `<g filter="url(#drop3d)"><circle cx="60" cy="46" r="18" fill="url(#green3d)"/></g>`,
+        papaya: `<g filter="url(#drop3d)">
+          <ellipse cx="60" cy="45" rx="15" ry="22" fill="url(#orange3d)" stroke="#22c55e" stroke-width="3"/>
+          <circle cx="60" cy="45" r="5.5" fill="#1e293b"/>
+        </g>`,
+        chikoo: `<g filter="url(#drop3d)"><ellipse cx="60" cy="46" rx="16" ry="19" fill="#92400e"/></g>`,
+        custard: `<g filter="url(#drop3d)">
+          <circle cx="60" cy="46" r="19" fill="url(#green3d)"/>
+          <circle cx="53" cy="40" r="3" fill="#dcfce7"/><circle cx="65" cy="40" r="3" fill="#dcfce7"/>
+          <circle cx="59" cy="49" r="3" fill="#dcfce7"/><circle cx="53" cy="55" r="3" fill="#dcfce7"/><circle cx="66" cy="54" r="3" fill="#dcfce7"/>
+        </g>`,
+        coconut: `<g filter="url(#drop3d)"><circle cx="60" cy="46" r="19" fill="#78350f"/></g>`,
+        strawberry: `<g filter="url(#drop3d)">
+          <path d="M42 33C42 49 60 65 60 65C60 65 78 49 78 33C78 26 68 25 60 30C52 25 42 26 42 33Z" fill="url(#red3d)"/>
+          <path d="M50 28L60 33L70 28" stroke="#22c55e" stroke-width="3.5" fill="none"/>
+        </g>`,
+        dragon: `<g filter="url(#drop3d)">
+          <ellipse cx="60" cy="46" rx="16" ry="20" fill="url(#red3d)"/>
+          <path d="M44 38L36 33M76 38L84 33M44 52L36 57M76 52L84 57" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/>
+        </g>`,
+        onion: `<g filter="url(#drop3d)">
+          <path d="M60 26C45 33 41 47 46 58C51 65 69 65 74 58C79 47 75 33 60 26Z" fill="url(#purple3d)"/>
+          <path d="M60 26V16" stroke="#4ade80" stroke-width="3" stroke-linecap="round"/>
+        </g>`,
+        potato: `<g filter="url(#drop3d)">
+          <ellipse cx="60" cy="46" rx="21" ry="15" transform="rotate(-12 60 46)" fill="url(#gold3d)"/>
+          <circle cx="52" cy="43" r="1.8" fill="#713f12"/><circle cx="67" cy="49" r="1.8" fill="#713f12"/>
+        </g>`,
+        tomato: `<g filter="url(#drop3d)">
+          <circle cx="60" cy="47" r="18" fill="url(#red3d)"/>
+          <path d="M60 29V19M50 29L60 26L70 29" stroke="#22c55e" stroke-width="3" fill="none"/>
+        </g>`,
+        brinjal: `<g filter="url(#drop3d)">
+          <path d="M55 26C45 35 45 56 55 63C65 68 74 58 70 42C68 31 60 24 55 26Z" fill="url(#purple3d)"/>
+          <path d="M50 26L55 19L61 26" fill="#22c55e"/>
+        </g>`,
+        okra: `<g filter="url(#drop3d)"><path d="M36 58C52 53 68 38 82 22" stroke="url(#green3d)" stroke-width="10" stroke-linecap="round" fill="none"/></g>`,
+        chili: `<g filter="url(#drop3d)"><path d="M36 60C52 55 68 40 80 20" stroke="url(#red3d)" stroke-width="8" stroke-linecap="round" fill="none"/></g>`,
+        cabbage: `<g filter="url(#drop3d)"><circle cx="60" cy="46" r="19" fill="url(#green3d)" stroke="#86efac" stroke-width="2"/></g>`,
+        cauliflower: `<g filter="url(#drop3d)">
+          <circle cx="50" cy="42" r="9.5" fill="url(#white3d)"/><circle cx="70" cy="42" r="9.5" fill="url(#white3d)"/>
+          <circle cx="60" cy="34" r="10.5" fill="url(#white3d)"/><circle cx="60" cy="48" r="10.5" fill="url(#white3d)"/>
+          <path d="M42 56C52 63 68 63 78 56" stroke="#22c55e" stroke-width="4.5" fill="none"/>
+        </g>`,
+        gourd: `<g filter="url(#drop3d)"><path d="M32 54C48 60 70 50 88 28" stroke="url(#green3d)" stroke-width="12" stroke-linecap="round" fill="none"/></g>`,
+        pumpkin: `<g filter="url(#drop3d)">
+          <ellipse cx="60" cy="47" rx="22" ry="16" fill="url(#orange3d)"/>
+          <ellipse cx="60" cy="47" rx="10" ry="16" fill="none" stroke="#9a3412" stroke-width="2"/>
+          <path d="M60 31V22" stroke="#22c55e" stroke-width="3.5" stroke-linecap="round"/>
+        </g>`,
+        watermelon: `<g filter="url(#drop3d)">
+          <ellipse cx="60" cy="46" rx="22" ry="16" fill="url(#green3d)"/>
+          <path d="M46 35C51 42 51 50 46 57M60 30C65 40 65 52 60 62M74 35C69 42 69 50 74 57" stroke="#dcfce7" stroke-width="2.2" fill="none"/>
+        </g>`,
+        cotton: `<g filter="url(#drop3d)">
+          <path d="M60 74V52" stroke="#4ade80" stroke-width="3.5"/>
+          <circle cx="51" cy="40" r="11" fill="url(#white3d)"/><circle cx="69" cy="40" r="11" fill="url(#white3d)"/><circle cx="60" cy="29" r="11" fill="url(#white3d)"/>
+        </g>`,
+        sugarcane: `<g filter="url(#drop3d)">
+          <rect x="54" y="18" width="12" height="56" rx="4" fill="url(#green3d)"/>
+          <line x1="54" y1="36" x2="66" y2="36" stroke="#052e16" stroke-width="2.5"/>
+          <line x1="54" y1="54" x2="66" y2="54" stroke="#052e16" stroke-width="2.5"/>
+        </g>`,
+        turmeric: `<g filter="url(#drop3d)"><path d="M36 52H84M48 52V36M62 52V32M74 52V40" stroke="url(#gold3d)" stroke-width="8.5" stroke-linecap="round"/></g>`,
+        ginger: `<g filter="url(#drop3d)"><path d="M36 54C44 45 52 50 60 40C68 30 76 38 84 32" stroke="url(#gold3d)" stroke-width="9.5" stroke-linecap="round" fill="none"/></g>`,
+        soybean: `<g filter="url(#drop3d)">
+          <circle cx="44" cy="45" r="8" fill="url(#gold3d)"/><circle cx="61" cy="40" r="8" fill="url(#gold3d)"/><circle cx="75" cy="49" r="8" fill="url(#gold3d)"/>
+        </g>`,
+        groundnut: `<g filter="url(#drop3d)">
+          <path d="M35 50C35 40 51 40 60 45C69 40 85 40 85 50C85 60 69 60 60 55C51 60 35 60 35 50Z" fill="url(#gold3d)"/>
+        </g>`,
+        flower: `<g filter="url(#drop3d)">
+          <circle cx="60" cy="25" r="8" fill="url(#orange3d)"/><circle cx="76" cy="37" r="8" fill="url(#orange3d)"/>
+          <circle cx="70" cy="55" r="8" fill="url(#orange3d)"/><circle cx="50" cy="55" r="8" fill="url(#orange3d)"/>
+          <circle cx="44" cy="37" r="8" fill="url(#orange3d)"/><circle cx="60" cy="42" r="8.5" fill="url(#gold3d)"/>
+        </g>`,
+        leafy: `<g filter="url(#drop3d)">
+          <path d="M60 72V38" stroke="#86efac" stroke-width="3"/>
+          <ellipse cx="43" cy="39" rx="13" ry="7" transform="rotate(-24 43 39)" fill="url(#green3d)"/>
+          <ellipse cx="77" cy="39" rx="13" ry="7" transform="rotate(24 77 39)" fill="url(#green3d)"/>
+          <ellipse cx="60" cy="25" rx="8.5" ry="12.5" fill="url(#green3d)"/>
+        </g>`
       };
-      const inner = arts[kind] || arts.leafy;
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90" viewBox="0 0 100 82"><rect width="100" height="82" fill="#0b2217"/>${inner}</svg>`;
+
+      const body = shapes[kind] || shapes.leafy;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="180" height="100" viewBox="0 0 120 90">${defs}${body}</svg>`;
       return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
     }
 
@@ -760,124 +841,124 @@ HTML_PAGE = r"""<!DOCTYPE html>
         id: 'grains',
         title: 'धान्य पिके',
         items: [
-          { id: 'rice', name: 'भात', img: makeCropArt('rice'), varieties: ['इंद्रायणी', 'कोलम', 'रत्ना', 'बासमती', 'फुले समृद्धी', 'सह्याद्री भात', 'कर्जत-२', 'आंबेमोहोर'] },
-          { id: 'wheat', name: 'गहू', img: makeCropArt('wheat'), varieties: ['लोकवन', 'एचडी-२९६७', 'एचडी-२१८९', 'त्र्यंबक (एनआयएडब्ल्यू-३०१)', 'नेट्रावती (एनआयएडब्ल्यू-९१७)', 'गोदावरी (एनआयएडब्ल्यू-१४१५)', 'फुले समाधान'] },
-          { id: 'jowar', name: 'ज्वारी', img: makeCropArt('jowar'), varieties: ['मालदांडी ३५-१', 'फुले वसुंधरा', 'फुले रेवती', 'सीएसएच-९', 'परभणी मोती', 'सीएसएच-२५'] },
-          { id: 'bajra', name: 'बाजरी', img: makeCropArt('bajra'), varieties: ['धनशक्ती', 'महाबीज बाजरी', '८६-एम-८६', 'प्रो-अॅग्रो बाजरी', 'आदिशक्ती'] },
-          { id: 'nachni', name: 'नाचणी', img: makeCropArt('nachni'), varieties: ['फुले नाचणी', 'दापोली-१', 'कोकण नाचणी', 'स्थानीय वाण'] },
-          { id: 'maize', name: 'मका', img: makeCropArt('maize'), varieties: ['संकरित मका', 'आफ्रिकन टॉल', 'स्वीट कॉर्न', 'बेबी कॉर्न', 'पी-३३९६', 'फुले महाकांक्षा'] }
+          { id: 'rice', name: 'भात', img: make3DCropArt('rice'), varieties: ['इंद्रायणी', 'कोलम', 'रत्ना', 'बासमती', 'फुले समृद्धी', 'सह्याद्री भात', 'कर्जत-२', 'आंबेमोहोर'] },
+          { id: 'wheat', name: 'गहू', img: make3DCropArt('wheat'), varieties: ['लोकवन', 'एचडी-२९६७', 'एचडी-२१८९', 'त्र्यंबक (एनआयएडब्ल्यू-३०१)', 'नेट्रावती (एनआयएडब्ल्यू-९१७)', 'गोदावरी (एनआयएडब्ल्यू-१४१५)', 'फुले समाधान'] },
+          { id: 'jowar', name: 'ज्वारी', img: make3DCropArt('jowar'), varieties: ['मालदांडी ३५-१', 'फुले वसुंधरा', 'फुले रेवती', 'सीएसएच-९', 'परभणी मोती', 'सीएसएच-२५'] },
+          { id: 'bajra', name: 'बाजरी', img: make3DCropArt('bajra'), varieties: ['धनशक्ती', 'महाबीज बाजरी', '८६-एम-८६', 'प्रो-अॅग्रो बाजरी', 'आदिशक्ती'] },
+          { id: 'nachni', name: 'नाचणी', img: make3DCropArt('nachni'), varieties: ['फुले नाचणी', 'दापोली-१', 'कोकण नाचणी', 'स्थानीय वाण'] },
+          { id: 'maize', name: 'मका', img: make3DCropArt('maize'), varieties: ['संकरित मका', 'आफ्रिकन टॉल', 'स्वीट कॉर्न', 'बेबी कॉर्न', 'पी-३३९६', 'फुले महाकांक्षा'] }
         ]
       },
       {
         id: 'pulses',
         title: 'कडधान्ये',
         items: [
-          { id: 'tur', name: 'तूर', img: makeCropArt('tur'), varieties: ['बीडीएन-७११', 'आयसीपीएल-८७', 'फुले तृप्ती', 'विपुला तूर', 'अमर तूर'] },
-          { id: 'moong', name: 'मूग', img: makeCropArt('moong'), varieties: ['कोपरगाव मूग', 'वैभव मूग', 'बीएम-४', 'उत्कर्ष मूग', 'पीकेव्ही ग्रीन गोल्ड'] },
-          { id: 'udid', name: 'उडीद', img: makeCropArt('udid'), varieties: ['टीएयु-१', 'बीडीयु-१', 'पीडीकेव्ही ब्लॅक गोल्ड', 'अकोला उडीद'] },
-          { id: 'chickpea', name: 'हरभरा', img: makeCropArt('chickpea'), varieties: ['विजय', 'दिग्विजय', 'जाकी-९२१८', 'विशाल', 'फुले विक्रम', 'बीडीएनजी-७९७'] },
-          { id: 'matki', name: 'मटकी', img: makeCropArt('matki'), varieties: ['एमबीएस-२७', 'फुले मटकी', 'अकोला मटकी'] },
-          { id: 'masoor', name: 'मसूर', img: makeCropArt('masoor'), varieties: ['फुले मसूर', 'पूसा मसूर', 'स्थानिक वाण'] },
-          { id: 'cowpea', name: 'चवळी', img: makeCropArt('moong'), varieties: ['फुले पांढरी', 'कोकण सदाबहार', 'पूसा कोमल'] },
-          { id: 'val_pavta', name: 'वाल / पावटा', img: makeCropArt('tur'), varieties: ['कोकण भूषण', 'फुले सुरेखा', 'स्थानिक वाल'] }
+          { id: 'tur', name: 'तूर', img: make3DCropArt('soybean'), varieties: ['बीडीएन-७११', 'आयसीपीएल-८७', 'फुले तृप्ती', 'विपुला तूर', 'अमर तूर'] },
+          { id: 'moong', name: 'मूग', img: make3DCropArt('okra'), varieties: ['कोपरगाव मूग', 'वैभव मूग', 'बीएम-४', 'उत्कर्ष मूग', 'पीकेव्ही ग्रीन गोल्ड'] },
+          { id: 'udid', name: 'उडीद', img: make3DCropArt('soybean'), varieties: ['टीएयु-१', 'बीडीयु-१', 'पीडीकेव्ही ब्लॅक गोल्ड', 'अकोला उडीद'] },
+          { id: 'chickpea', name: 'हरभरा', img: make3DCropArt('groundnut'), varieties: ['विजय', 'दिग्विजय', 'जाकी-९२१८', 'विशाल', 'फुले विक्रम', 'बीडीएनजी-७९७'] },
+          { id: 'matki', name: 'मटकी', img: make3DCropArt('soybean'), varieties: ['एमबीएस-२७', 'फुले मटकी', 'अकोला मटकी'] },
+          { id: 'masoor', name: 'मसूर', img: make3DCropArt('tomato'), varieties: ['फुले मसूर', 'पूसा मसूर', 'स्थानिक वाण'] },
+          { id: 'cowpea', name: 'चवळी', img: make3DCropArt('okra'), varieties: ['फुले पांढरी', 'कोकण सदाबहार', 'पूसा कोमल'] },
+          { id: 'val_pavta', name: 'वाल / पावटा', img: make3DCropArt('soybean'), varieties: ['कोकण भूषण', 'फुले सुरेखा', 'स्थानिक वाल'] }
         ]
       },
       {
         id: 'oilseeds',
         title: 'तेलबिया',
         items: [
-          { id: 'groundnut', name: 'भुईमूग', img: makeCropArt('groundnut'), varieties: ['टॅग-२४', 'जेएल-५०१', 'एसबी-११', 'फुले प्रगती', 'फुले उन्नती', 'टीपीजी-४१', 'कोकण गौरव'] },
-          { id: 'sesame', name: 'तीळ', img: makeCropArt('sesame'), varieties: ['फुले तीळ', 'एकेटी-६४', 'तापी तीळ', 'पांढरा तीळ', 'काळा तीळ'] },
-          { id: 'safflower', name: 'करडई', img: makeCropArt('safflower'), varieties: ['भीमा करडई', 'एसएस-५६', 'फुले कुसुमा', 'पीकेव्ही पिंक'] },
-          { id: 'sunflower', name: 'सूर्यफूल', img: makeCropArt('sunflower'), varieties: ['मॉडर्न सूर्यफूल', 'फुले भास्कर', 'संकरित सूर्यफूल'] },
-          { id: 'soybean', name: 'सोयाबीन', img: makeCropArt('soybean'), varieties: ['जेएस-३३५', 'जेएस-९३०५', 'जेएस-९५६०', 'एमएयुएस-७१', 'एमएयुएस-१५८', 'एमएयुएस-१६२', 'केडीएस-७२६ (फुले संगम)', 'केडीएस-३४४'] },
-          { id: 'linseed', name: 'जवस', img: makeCropArt('linseed'), varieties: ['पीकेव्ही जवस', 'एलएस-२', 'स्थानिक जवस'] }
+          { id: 'groundnut', name: 'भुईमूग', img: make3DCropArt('groundnut'), varieties: ['टॅग-२४', 'जेएल-५०१', 'एसबी-११', 'फुले प्रगती', 'फुले उन्नती', 'टीपीजी-४१', 'कोकण गौरव'] },
+          { id: 'sesame', name: 'तीळ', img: make3DCropArt('wheat'), varieties: ['फुले तीळ', 'एकेटी-६४', 'तापी तीळ', 'पांढरा तीळ', 'काळा तीळ'] },
+          { id: 'safflower', name: 'करडई', img: make3DCropArt('flower'), varieties: ['भीमा करडई', 'एसएस-५६', 'फुले कुसुमा', 'पीकेव्ही पिंक'] },
+          { id: 'sunflower', name: 'सूर्यफूल', img: make3DCropArt('flower'), varieties: ['मॉडर्न सूर्यफूल', 'फुले भास्कर', 'संकरित सूर्यफूल'] },
+          { id: 'soybean', name: 'सोयाबीन', img: make3DCropArt('soybean'), varieties: ['जेएस-३३५', 'जेएस-९३०५', 'जेएस-९५६०', 'एमएयुएस-७१', 'एमएयुएस-१५८', 'एमएयुएस-१६२', 'केडीएस-७२६ (फुले संगम)', 'केडीएस-३४४'] },
+          { id: 'linseed', name: 'जवस', img: make3DCropArt('flower'), varieties: ['पीकेव्ही जवस', 'एलएस-२', 'स्थानिक जवस'] }
         ]
       },
       {
         id: 'cash_fiber',
         title: 'नगदी व तंतु पिके',
         items: [
-          { id: 'sugarcane', name: 'ऊस', img: makeCropArt('sugarcane'), varieties: ['को-८६०३२', 'को-एम-०२६५', 'एमएस-१०००१', 'व्हीएसआय-४३४', 'को-९४०१२', 'को-सी-६७१', 'व्हीएसआय-८००५', 'फुले २६५'] },
-          { id: 'cotton', name: 'कापूस', img: makeCropArt('cotton'), varieties: ['बीटी संकरित वाण (BG-II)', 'देशी कापूस', 'सुपर कॉटन', 'अजित १५५', 'राशी-२', 'मल्लिका', 'पीकेव्ही-०८१', 'यशोधन'] },
-          { id: 'tobacco', name: 'तंबाखू', img: makeCropArt('tobacco'), varieties: ['महाराष्ट्र तंबाखू वाण', 'संकरित वाण', 'स्थानिक वाण'] }
+          { id: 'sugarcane', name: 'ऊस', img: make3DCropArt('sugarcane'), varieties: ['को-८६०३२', 'को-एम-०२६५', 'एमएस-१०००१', 'व्हीएसआय-४३४', 'को-९४०१२', 'को-सी-६७१', 'व्हीएसआय-८००५', 'फुले २६५'] },
+          { id: 'cotton', name: 'कापूस', img: make3DCropArt('cotton'), varieties: ['बीटी संकरित वाण (BG-II)', 'देशी कापूस', 'सुपर कॉटन', 'अजित १५५', 'राशी-२', 'मल्लिका', 'पीकेव्ही-०८१', 'यशोधन'] },
+          { id: 'tobacco', name: 'तंबाखू', img: make3DCropArt('leafy'), varieties: ['महाराष्ट्र तंबाखू वाण', 'संकरित वाण', 'स्थानिक वाण'] }
         ]
       },
       {
         id: 'fruits',
         title: 'फळे',
         items: [
-          { id: 'grapes', name: 'द्राक्ष', img: makeCropArt('grapes'), varieties: ['थॉमसन सीडलेस', 'शरद सीडलेस', 'सोनाका', 'प्लेन सीडलेस', 'माणिक चमन', 'सुपर सोनाका', 'क्रिमसन सीडलेस', 'रेड ग्लोब', 'तास-ए-गणेश', '२-ए क्लोन', 'फ्लेम सीडलेस', 'अर्का श्याम', 'अर्कावती', 'जम्बो सीडलेस'] },
-          { id: 'pomegranate', name: 'डाळिंब', img: makeCropArt('pomegranate'), varieties: ['भगवा', 'सुपर भगवा', 'गणेश', 'मृदुला', 'आरक्ता', 'रुबी', 'फुले भगवा सुपर'] },
-          { id: 'mango', name: 'आंबा', img: makeCropArt('mango'), varieties: ['हापूस (अल्फोन्सो)', 'केशर', 'पायरी', 'तोतापुरी', 'रत्ना', 'सिंधू', 'लंगडा', 'दशहरी'] },
-          { id: 'banana', name: 'केळी', img: makeCropArt('banana'), varieties: ['ग्रँड नैन (जी-९)', 'श्रींती', 'बसराई', 'लाल केळी (रेड बनाना)', 'येलक्की', 'सफेद वेलची'] },
-          { id: 'orange_fruit', name: 'संत्रा', img: makeCropArt('citrus'), varieties: ['नागपुरी संत्रा', 'काटोल गोल्ड', 'संकरित संत्रा'] },
-          { id: 'mosambi', name: 'मोसंबी', img: makeCropArt('citrus'), varieties: ['न्यूसेलार मोसंबी', 'साई सरबती', 'फुले मोसंबी'] },
-          { id: 'lemon', name: 'लिंबू', img: makeCropArt('lemon'), varieties: ['कागदी लिंबू', 'साई सरबती', 'विक्रम लिंबू', 'प्रमालिनी'] },
-          { id: 'guava', name: 'पेरू', img: makeCropArt('guava'), varieties: ['लखनौ-४९ (सरदार)', 'तायवान पिंक', 'अलाहाबादी सफेदा', 'एल-४९'] },
-          { id: 'papaya', name: 'पपई', img: makeCropArt('papaya'), varieties: ['रेड लेडी', 'तायवान पपई', 'मधुबिंदू', 'पूसा ड्वार्फ'] },
-          { id: 'chikoo', name: 'चिकू', img: makeCropArt('chikoo'), varieties: ['कालीपत्ती चिकू', 'क्रिकेट बॉल', 'पिलीपत्ती'] },
-          { id: 'custard_apple', name: 'सीताफळ', img: makeCropArt('custard'), varieties: ['एनएमके-१ गोल्डन', 'बालानगर', 'फुले जानकी', 'धरुर वाण'] },
-          { id: 'amla', name: 'आवळा', img: makeCropArt('guava'), varieties: ['एनए-७', 'कृष्णा', 'कांचन', 'बनारसी'] },
-          { id: 'ber', name: 'बोर', img: makeCropArt('tomato'), varieties: ['उमराण बोर', 'चमेली', 'सफरचंद बोर'] },
-          { id: 'cashew', name: 'काजू', img: makeCropArt('mango'), varieties: ['वेंगुर्ला-४', 'वेंगुर्ला-७', 'वेंगुर्ला-८'] },
-          { id: 'coconut', name: 'नारळ', img: makeCropArt('coconut'), varieties: ['डीसीटी', 'केरा संकरा', 'प्रताप', 'बाणवली'] },
-          { id: 'strawberry', name: 'स्ट्रॉबेरी', img: makeCropArt('strawberry'), varieties: ['कॅमारोसा', 'स्वीट चार्ली', 'विंटर डाउन'] },
-          { id: 'fig', name: 'अंजीर', img: makeCropArt('grapes'), varieties: ['पुणे अंजीर', 'दिनकर', 'ब्राऊन टर्की'] },
-          { id: 'jackfruit', name: 'फणस', img: makeCropArt('custard'), varieties: ['कोकण प्रोलीफिक', 'कापा फणस', 'बरका फणस'] },
-          { id: 'dragon_fruit', name: 'ड्रॅगन फ्रूट', img: makeCropArt('dragon'), varieties: ['लाल गर (रेड)', 'पांढरा गर (व्हाईट)'] }
+          { id: 'grapes', name: 'द्राक्ष', img: make3DCropArt('grapes'), varieties: ['थॉमसन सीडलेस', 'शरद सीडलेस', 'सोनाका', 'प्लेन सीडलेस', 'माणिक चमन', 'सुपर सोनाका', 'क्रिमसन सीडलेस', 'रेड ग्लोब', 'तास-ए-गणेश', '२-ए क्लोन', 'फ्लेम सीडलेस', 'अर्का श्याम', 'अर्कावती', 'जम्बो सीडलेस'] },
+          { id: 'pomegranate', name: 'डाळिंब', img: make3DCropArt('pomegranate'), varieties: ['भगवा', 'सुपर भगवा', 'गणेश', 'मृदुला', 'आरक्ता', 'रुबी', 'फुले भगवा सुपर'] },
+          { id: 'mango', name: 'आंबा', img: make3DCropArt('mango'), varieties: ['हापूस (अल्फोन्सो)', 'केशर', 'पायरी', 'तोतापुरी', 'रत्ना', 'सिंधू', 'लंगडा', 'दशहरी'] },
+          { id: 'banana', name: 'केळी', img: make3DCropArt('banana'), varieties: ['ग्रँड नैन (जी-९)', 'श्रींती', 'बसराई', 'लाल केळी (रेड बनाना)', 'येलक्की', 'सफेद वेलची'] },
+          { id: 'orange_fruit', name: 'संत्रा', img: make3DCropArt('citrus'), varieties: ['नागपुरी संत्रा', 'काटोल गोल्ड', 'संकरित संत्रा'] },
+          { id: 'mosambi', name: 'मोसंबी', img: make3DCropArt('citrus'), varieties: ['न्यूसेलार मोसंबी', 'साई सरबती', 'फुले मोसंबी'] },
+          { id: 'lemon', name: 'लिंबू', img: make3DCropArt('lemon'), varieties: ['कागदी लिंबू', 'साई सरबती', 'विक्रम लिंबू', 'प्रमालिनी'] },
+          { id: 'guava', name: 'पेरू', img: make3DCropArt('guava'), varieties: ['लखनौ-४९ (सरदार)', 'तायवान पिंक', 'अलाहाबादी सफेदा', 'एल-४९'] },
+          { id: 'papaya', name: 'पपई', img: make3DCropArt('papaya'), varieties: ['रेड लेडी', 'तायवान पपई', 'मधुबिंदू', 'पूसा ड्वार्फ'] },
+          { id: 'chikoo', name: 'चिकू', img: make3DCropArt('chikoo'), varieties: ['कालीपत्ती चिकू', 'क्रिकेट बॉल', 'पिलीपत्ती'] },
+          { id: 'custard_apple', name: 'सीताफळ', img: make3DCropArt('custard'), varieties: ['एनएमके-१ गोल्डन', 'बालानगर', 'फुले जानकी', 'धरुर वाण'] },
+          { id: 'amla', name: 'आवळा', img: make3DCropArt('guava'), varieties: ['एनए-७', 'कृष्णा', 'कांचन', 'बनारसी'] },
+          { id: 'ber', name: 'बोर', img: make3DCropArt('tomato'), varieties: ['उमराण बोर', 'चमेली', 'सफरचंद बोर'] },
+          { id: 'cashew', name: 'काजू', img: make3DCropArt('mango'), varieties: ['वेंगुर्ला-४', 'वेंगुर्ला-७', 'वेंगुर्ला-८'] },
+          { id: 'coconut', name: 'नारळ', img: make3DCropArt('coconut'), varieties: ['डीसीटी', 'केरा संकरा', 'प्रताप', 'बाणवली'] },
+          { id: 'strawberry', name: 'स्ट्रॉबेरी', img: make3DCropArt('strawberry'), varieties: ['कॅमारोसा', 'स्वीट चार्ली', 'विंटर डाउन'] },
+          { id: 'fig', name: 'अंजीर', img: make3DCropArt('grapes'), varieties: ['पुणे अंजीर', 'दिनकर', 'ब्राऊन टर्की'] },
+          { id: 'jackfruit', name: 'फणस', img: make3DCropArt('custard'), varieties: ['कोकण प्रोलीफिक', 'कापा फणस', 'बरका फणस'] },
+          { id: 'dragon_fruit', name: 'ड्रॅगन फ्रूट', img: make3DCropArt('dragon'), varieties: ['लाल गर (रेड)', 'पांढरा गर (व्हाईट)'] }
         ]
       },
       {
         id: 'vegetables',
         title: 'भाजीपाला',
         items: [
-          { id: 'onion', name: 'कांदा', img: makeCropArt('onion'), varieties: ['एन-५३', 'पुना फुरसुंगी', 'ॲग्रोफाउंड लाईट रेड', 'ॲग्रोफाउंड डार्क रेड', 'भीमा किरण', 'भीमा शक्ती', 'भीमा रेड', 'भीमा सुपर', 'प्रशांत', 'अर्का निकेतन'] },
-          { id: 'potato', name: 'बटाटा', img: makeCropArt('potato'), varieties: ['कुफरी ज्योती', 'कुफरी पुखराज', 'कुफरी चिप्सोना', 'कुफरी बदशाह'] },
-          { id: 'tomato', name: 'टोमॅटो', img: makeCropArt('tomato'), varieties: ['अभिषेक', 'भाग्यश्री', 'अर्का रक्षक', 'अर्का सम्राट', 'अर्का विकास', 'पूसा रूबी', 'पूसा गौरव', 'लक्ष्मी', 'संकल्प', 'अवतार / संकरित वाण'] },
-          { id: 'brinjal', name: 'वांगी', img: makeCropArt('brinjal'), varieties: ['मांजरी गोटा', 'वैशाली वांगी', 'प्रगती वांगी', 'पूसा पर्पल क्लस्टर', 'संकरित वांगी'] },
-          { id: 'okra', name: 'भेंडी', img: makeCropArt('okra'), varieties: ['राधिका भेंडी', 'परभणी क्रांती', 'अर्का अनामिका', 'संकरित भेंडी'] },
-          { id: 'chili', name: 'मिरची', img: makeCropArt('chili'), varieties: ['तेजा', 'पुसा ज्वाला', 'ब्याडगी', 'अग्निरेखा', 'फुले ज्योती', 'परभणी तेज', 'सिमला मिरची'] },
-          { id: 'cabbage', name: 'कोबी', img: makeCropArt('cabbage'), varieties: ['गोल्डन एकर', 'प्राइड ऑफ इंडिया', 'संकरित कोबी'] },
-          { id: 'cauliflower', name: 'फुलकोबी', img: makeCropArt('cauliflower'), varieties: ['पूसा स्नोबॉल', 'अर्ली कुवारी', 'संकरित फुलकोबी'] },
-          { id: 'cucumber', name: 'काकडी', img: makeCropArt('gourd'), varieties: ['हिमांगी', 'फुले शुभांगी', 'संकरित काकडी'] },
-          { id: 'ridge_gourd', name: 'गिलके / घोसाळे / दोडका', img: makeCropArt('gourd'), varieties: ['फुले प्राजक्ता', 'कोकण हरिता', 'संकरित दोडका / घोसाळे'] },
-          { id: 'bottle_gourd', name: 'दुधी भोपळा', img: makeCropArt('gourd'), varieties: ['सम्राट', 'अर्का बहार', 'पूसा समर प्रोलिफिक'] },
-          { id: 'bitter_gourd', name: 'कारले', img: makeCropArt('okra'), varieties: ['फुले ग्रीन गोल्ड', 'हिरकणी', 'कोकण कारली'] },
-          { id: 'pumpkin', name: 'भोपळा', img: makeCropArt('pumpkin'), varieties: ['अर्का सूर्यमुखी', 'पूसा विश्वास', 'लाल भोपळा'] },
-          { id: 'watermelon', name: 'कलिंगड / खरबूज', img: makeCropArt('watermelon'), varieties: ['शुगर बेबी', 'किरण', 'नामधारी कलिंगड', 'अर्का मानिक', 'मधुरा खरबूज'] },
-          { id: 'radish_carrot', name: 'मुळा / गाजर', img: makeCropArt('chili'), varieties: ['पुसा चेतकी मुळा', 'पुसा केसर गाजर', 'संकरित गाजर'] },
-          { id: 'garlic', name: 'लसूण', img: makeCropArt('onion'), varieties: ['भीमा पर्पल', 'भीमा ओंकार', 'जी-२८२', 'अॅग्रोफाउंड पार्वती'] },
-          { id: 'leafy_veg', name: 'पालेभाज्या (पालक, मेथी, शेपू, कोथिंबीर)', img: makeCropArt('leafy'), varieties: ['कसूरी मेथी', 'पुसा हरित पालक', 'शेपू', 'कोथिंबीर (धणे)'] }
+          { id: 'onion', name: 'कांदा', img: make3DCropArt('onion'), varieties: ['एन-५३', 'पुना फुरसुंगी', 'ॲग्रोफाउंड लाईट रेड', 'ॲग्रोफाउंड डार्क रेड', 'भीमा किरण', 'भीमा शक्ती', 'भीमा रेड', 'भीमा सुपर', 'प्रशांत', 'अर्का निकेतन'] },
+          { id: 'potato', name: 'बटाटा', img: make3DCropArt('potato'), varieties: ['कुफरी ज्योती', 'कुफरी पुखराज', 'कुफरी चिप्सोना', 'कुफरी बदशाह'] },
+          { id: 'tomato', name: 'टोमॅटो', img: make3DCropArt('tomato'), varieties: ['अभिषेक', 'भाग्यश्री', 'अर्का रक्षक', 'अर्का सम्राट', 'अर्का विकास', 'पूसा रूबी', 'पूसा गौरव', 'लक्ष्मी', 'संकल्प', 'अवतार / संकरित वाण'] },
+          { id: 'brinjal', name: 'वांगी', img: make3DCropArt('brinjal'), varieties: ['मांजरी गोटा', 'वैशाली वांगी', 'प्रगती वांगी', 'पूसा पर्पल क्लस्टर', 'संकरित वांगी'] },
+          { id: 'okra', name: 'भेंडी', img: make3DCropArt('okra'), varieties: ['राधिका भेंडी', 'परभणी क्रांती', 'अर्का अनामिका', 'संकरित भेंडी'] },
+          { id: 'chili', name: 'मिरची', img: make3DCropArt('chili'), varieties: ['तेजा', 'पुसा ज्वाला', 'ब्याडगी', 'अग्निरेखा', 'फुले ज्योती', 'परभणी तेज', 'सिमला मिरची'] },
+          { id: 'cabbage', name: 'कोबी', img: make3DCropArt('cabbage'), varieties: ['गोल्डन एकर', 'प्राइड ऑफ इंडिया', 'संकरित कोबी'] },
+          { id: 'cauliflower', name: 'फुलकोबी', img: make3DCropArt('cauliflower'), varieties: ['पूसा स्नोबॉल', 'अर्ली कुवारी', 'संकरित फुलकोबी'] },
+          { id: 'cucumber', name: 'काकडी', img: make3DCropArt('gourd'), varieties: ['हिमांगी', 'फुले शुभांगी', 'संकरित काकडी'] },
+          { id: 'ridge_gourd', name: 'गिलके / घोसाळे / दोडका', img: make3DCropArt('gourd'), varieties: ['फुले प्राजक्ता', 'कोकण हरिता', 'संकरित दोडका / घोसाळे'] },
+          { id: 'bottle_gourd', name: 'दुधी भोपळा', img: make3DCropArt('gourd'), varieties: ['सम्राट', 'अर्का बहार', 'पूसा समर प्रोलिफिक'] },
+          { id: 'bitter_gourd', name: 'कारले', img: make3DCropArt('okra'), varieties: ['फुले ग्रीन गोल्ड', 'हिरकणी', 'कोकण कारली'] },
+          { id: 'pumpkin', name: 'भोपळा', img: make3DCropArt('pumpkin'), varieties: ['अर्का सूर्यमुखी', 'पूसा विश्वास', 'लाल भोपळा'] },
+          { id: 'watermelon', name: 'कलिंगड / खरबूज', img: make3DCropArt('watermelon'), varieties: ['शुगर बेबी', 'किरण', 'नामधारी कलिंगड', 'अर्का मानिक', 'मधुरा खरबूज'] },
+          { id: 'radish_carrot', name: 'मुळा / गाजर', img: make3DCropArt('chili'), varieties: ['पुसा चेतकी मुळा', 'पुसा केसर गाजर', 'संकरित गाजर'] },
+          { id: 'garlic', name: 'लसूण', img: make3DCropArt('onion'), varieties: ['भीमा पर्पल', 'भीमा ओंकार', 'जी-२८२', 'अॅग्रोफाउंड पार्वती'] },
+          { id: 'leafy_veg', name: 'पालेभाज्या (पालक, मेथी, शेपू, कोथिंबीर)', img: make3DCropArt('leafy'), varieties: ['कसूरी मेथी', 'पुसा हरित पालक', 'शेपू', 'कोथिंबीर (धणे)'] }
         ]
       },
       {
         id: 'spices',
         title: 'मसाले पिके',
         items: [
-          { id: 'turmeric', name: 'हळद', img: makeCropArt('turmeric'), varieties: ['सेलम', 'फुले स्वरूपा', 'कृष्णा', 'राजापुरी', 'प्रतिभा', 'सोनिया'] },
-          { id: 'ginger', name: 'आले', img: makeCropArt('ginger'), varieties: ['माहिम', 'रिओ-डी-जनेरो', 'हिमाचल वाण', 'नादिया', 'वरदा'] },
-          { id: 'coriander_spice', name: 'धने व जिरे', img: makeCropArt('leafy'), varieties: ['धने वाण', 'जिरे वाण', 'बडीशेप', 'मेथी दाणे'] },
-          { id: 'black_pepper', name: 'मिरी', img: makeCropArt('grapes'), varieties: ['कोकण मिरी', 'पन्नीयूर-१', 'स्थानिक मिरी'] }
+          { id: 'turmeric', name: 'हळद', img: make3DCropArt('turmeric'), varieties: ['सेलम', 'फुले स्वरूपा', 'कृष्णा', 'राजापुरी', 'प्रतिभा', 'सोनिया'] },
+          { id: 'ginger', name: 'आले', img: make3DCropArt('ginger'), varieties: ['माहिम', 'रिओ-डी-जनेरो', 'हिमाचल वाण', 'नादिया', 'वरदा'] },
+          { id: 'coriander_spice', name: 'धने व जिरे', img: make3DCropArt('leafy'), varieties: ['धने वाण', 'जिरे वाण', 'बडीशेप', 'मेथी दाणे'] },
+          { id: 'black_pepper', name: 'मिरी', img: make3DCropArt('grapes'), varieties: ['कोकण मिरी', 'पन्नीयूर-१', 'स्थानिक मिरी'] }
         ]
       },
       {
         id: 'flowers',
         title: 'फुले',
         items: [
-          { id: 'marigold', name: 'झेंडू', img: makeCropArt('flower'), varieties: ['आफ्रिकन झेंडू', 'फ्रेंच झेंडू', 'अश्विनी झेंडू'] },
-          { id: 'rose', name: 'गुलाब', img: makeCropArt('rose'), varieties: ['डच गुलाब', 'देशी गुलाब', 'टॉप सीक्रेट'] },
-          { id: 'mogra', name: 'मोगरा', img: makeCropArt('cauliflower'), varieties: ['पुणे मोगरा', 'डबल मोगरा', 'मदुराई मोगरा'] },
-          { id: 'shevanti', name: 'शेवंती व इतर फुले', img: makeCropArt('flower'), varieties: ['पिवळी शेवंती', 'पांढरी शेवंती', 'निशिगंध', 'ग्लॅडिओलस', 'जरबेरा'] }
+          { id: 'marigold', name: 'झेंडू', img: make3DCropArt('flower'), varieties: ['आफ्रिकन झेंडू', 'फ्रेंच झेंडू', 'अश्विनी झेंडू'] },
+          { id: 'rose', name: 'गुलाब', img: make3DCropArt('flower'), varieties: ['डच गुलाब', 'देशी गुलाब', 'टॉप सीक्रेट'] },
+          { id: 'mogra', name: 'मोगरा', img: make3DCropArt('cauliflower'), varieties: ['पुणे मोगरा', 'डबल मोगरा', 'मदुराई मोगरा'] },
+          { id: 'shevanti', name: 'शेवंती व इतर फुले', img: make3DCropArt('flower'), varieties: ['पिवळी शेवंती', 'पांढरी शेवंती', 'निशिगंध', 'ग्लॅडिओलस', 'जरबेरा'] }
         ]
       },
       {
         id: 'other_crops',
         title: 'इतर महत्वाची पिके',
         items: [
-          { id: 'fodder', name: 'चारा पिके', img: makeCropArt('leafy'), varieties: ['यशवंत नेपियर', 'मका चारा', 'कडवळ', 'लसूण घास', 'बरसीम'] },
-          { id: 'bamboo', name: 'बांबू', img: makeCropArt('sugarcane'), varieties: ['माणगा बांबू', 'कळक बांबू', 'बेंबूसा बालकोवा'] },
-          { id: 'medicinal', name: 'औषधी व सुगंधी पिके', img: makeCropArt('leafy'), varieties: ['कोरफड', 'अश्वगंधा', 'तुळस', 'लेमनग्रास / गवती चहा', 'पुदिना'] }
+          { id: 'fodder', name: 'चारा पिके', img: make3DCropArt('leafy'), varieties: ['यशवंत नेपियर', 'मका चारा', 'कडवळ', 'लसूण घास', 'बरसीम'] },
+          { id: 'bamboo', name: 'बांबू', img: make3DCropArt('sugarcane'), varieties: ['माणगा बांबू', 'कळक बांबू', 'बेंबूसा बालकोवा'] },
+          { id: 'medicinal', name: 'औषधी व सुगंधी पिके', img: make3DCropArt('leafy'), varieties: ['कोरफड', 'अश्वगंधा', 'तुळस', 'लेमनग्रास / गवती चहा', 'पुदिना'] }
         ]
       }
     ];
@@ -999,6 +1080,27 @@ HTML_PAGE = r"""<!DOCTYPE html>
       if (farmerProfile.stage) parts.push(`मुख्य टप्पा: ${farmerProfile.stage}`);
       if (persistentNotes.length) parts.push(`नोंदी: ${persistentNotes.join(' | ')}`);
       return parts.join(' || ');
+    }
+
+    function removeCropById(cropId) {
+      if (!Array.isArray(farmerProfile.selectedCropIds)) farmerProfile.selectedCropIds = [];
+      farmerProfile.selectedCropIds = farmerProfile.selectedCropIds.filter(id => id !== cropId);
+      if (farmerProfile.varietiesByCrop) delete farmerProfile.varietiesByCrop[cropId];
+      if (farmerProfile.conditionByCrop) delete farmerProfile.conditionByCrop[cropId];
+      if (farmerProfile.cropId === cropId) {
+        farmerProfile.cropId = farmerProfile.selectedCropIds[0] || '';
+        farmerProfile.variety = '';
+      }
+      saveCurrentProfile();
+      renderCropsTab();
+    }
+
+    function removeActiveModalCrop() {
+      if (!activeModalCropId) return;
+      const cid = activeModalCropId;
+      closeVarietyModal();
+      closeStageModal();
+      removeCropById(cid);
     }
 
     function openAccountModal() {
@@ -1569,12 +1671,17 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
       const q = (document.getElementById('cropSearchInput')?.value || '').trim().toLowerCase();
       const selIds = Array.isArray(farmerProfile.selectedCropIds) ? farmerProfile.selectedCropIds : [];
-      const selNames = selIds.map(id => (ALL_CROPS.find(x => x.id === id) || {}).name).filter(Boolean);
       const barEl = document.getElementById('selectedCropsBar');
       if (barEl) {
-        barEl.textContent = selNames.length
-          ? `निवडलेली पिके (${selNames.length}): ${selNames.join(', ')}`
-          : 'कोणत्याही विभागातील पिकावर क्लिक करून वाण व स्थिती निवडा.';
+        if (!selIds.length) {
+          barEl.innerHTML = '<span style="font-size:12px;color:var(--muted);">कोणत्याही 3D पिकावर क्लिक करून वाण व स्थिती निवडा.</span>';
+        } else {
+          barEl.innerHTML = selIds.map(id => {
+            const c = ALL_CROPS.find(x => x.id === id);
+            if (!c) return '';
+            return `<span class="ks-sel-pill">${escapeAttr(c.name)} <button type="button" onclick="removeCropById('${c.id}')" title="काढा">✖</button></span>`;
+          }).join('');
+        }
       }
 
       const container = document.getElementById('cropsGroupedContainer');
@@ -1672,6 +1779,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       const f = (filterText || '').trim().toLowerCase();
       const allOptions = Array.from(new Set([...crop.varieties, ...tempModalVarieties]));
       const visibleVars = allOptions.filter(v => !f || v.toLowerCase().includes(f));
+      const alreadySelected = (farmerProfile.selectedCropIds || []).includes(crop.id);
 
       document.getElementById('varietyModalCard').innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
@@ -1703,7 +1811,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
           <button type="button" class="ks-chip active" onclick="addCustomVariety()">+ जोडा</button>
         </div>
 
-        <div style="display:flex;gap:8px;margin-top:16px;">
+        ${alreadySelected ? `<div style="margin-top:12px;"><button type="button" class="ks-danger-btn" onclick="removeActiveModalCrop()">🗑 हे पीक काढून टाका</button></div>` : ''}
+
+        <div style="display:flex;gap:8px;margin-top:14px;">
           <button type="button" class="ks-secondary-btn" onclick="closeVarietyModal()">रद्द करा</button>
           <button type="button" class="ks-primary-btn" onclick="proceedToStageStep()">पुढे — बागाची स्थिती →</button>
         </div>
