@@ -807,39 +807,39 @@ HTML_PAGE = r"""<!DOCTYPE html>
         id: 'fruits',
         title: 'फळे',
         items: [
-          { id: 'grapes', name: 'द्राक्ष', img: makeRealisticFieldPhoto('grapes'), varieties: ['थॉमसन सीडलेस', 'शरद सीडलेस', 'सोनाका', 'प्लेन सीडलेस', 'माणिक चमन', 'सुपर सोनाका', 'क्रिमसन सीडलेस', 'रेड ग्लोब', 'तास-ए-गणेश', '२-ए क्लोन', 'फ्लेम सीडलेस', 'अर्का श्याम', 'अर्कावती', 'जम्बो सीडलेस'] },
-          { id: 'pomegranate', name: 'डाळिंब', img: makeRealisticFieldPhoto('tomato'), varieties: ['भगवा', 'सुपर भगवा', 'गणेश', 'मृदुला', 'आरक्ता', 'रुबी', 'फुले भगवा सुपर'] },
-          { id: 'mango', name: 'आंबा', img: makeRealisticFieldPhoto('field'), varieties: ['हापूस (अल्फोन्सो)', 'केशर', 'पायरी', 'तोतापुरी', 'रत्ना', 'सिंधू', 'लंगडा', 'दशहरी'] },
-          { id: 'banana', name: 'केळी', img: makeRealisticFieldPhoto('sugarcane'), varieties: ['ग्रँड नैन (जी-९)', 'श्रींती', 'बसराई', 'लाल केळी (रेड बनाना)', 'येलक्की', 'सफेद वेलची'] },
+          { id: 'grapes', name: 'द्राक्ष', img: '/static/crops/द्राक्षे.jpg', varieties: ['थॉमसन सीडलेस', 'शरद सीडलेस', 'सोनाका', 'प्लेन सीडलेस', 'माणिक चमन', 'सुपर सोनाका', 'क्रिमसन सीडलेस', 'रेड ग्लोब', 'तास-ए-गणेश', '२-ए क्लोन', 'फ्लेम सीडलेस', 'अर्का श्याम', 'अर्कावती', 'जम्बो सीडलेस'] },
+          { id: 'pomegranate', name: 'डाळिंब', img: '/static/crops/डाळिंब.jpg', varieties: ['भगवा', 'सुपर भगवा', 'गणेश', 'मृदुला', 'आरक्ता', 'रुबी', 'फुले भगवा सुपर'] },
+          { id: 'mango', name: 'आंबा', img: '/static/crops/आंबा.jpg', varieties: ['हापूस (अल्फोन्सो)', 'केशर', 'पायरी', 'तोतापुरी', 'रत्ना', 'सिंधू', 'लंगडा', 'दशहरी'] },
+          { id: 'banana', name: 'केळी', img: '/static/crops/केळी.jpg', varieties: ['ग्रँड नैन (जी-९)', 'श्रींती', 'बसराई', 'लाल केळी (रेड बनाना)', 'येलक्की', 'सफेद वेलची'] },
           { id: 'orange_fruit', name: 'संत्रे', img: makeRealisticFieldPhoto('field'), varieties: ['नागपुरी संत्रा', 'काटोल गोल्ड', 'संकरित संत्रा'] },
-          { id: 'mosambi', name: 'मोसंबी', img: makeRealisticFieldPhoto('field'), varieties: ['न्यूसेलार मोसंबी', 'साई सरबती', 'फुले मोसंबी'] },
-          { id: 'lemon', name: 'लिंबू', img: makeRealisticFieldPhoto('field'), varieties: ['कागदी लिंबू', 'साई सरबती', 'विक्रम लिंबू', 'प्रमालिनी'] },
-          { id: 'guava', name: 'पेरू', img: makeRealisticFieldPhoto('tomato'), varieties: ['लखनौ-४९ (सरदार)', 'तायवान पिंक', 'अलाहाबादी सफेदा', 'एल-४९'] },
-          { id: 'papaya', name: 'पपई', img: makeRealisticFieldPhoto('sugarcane'), varieties: ['रेड लेडी', 'तायवान पपई', 'मधुबिंदू', 'पूसा ड्वार्फ'] },
-          { id: 'chikoo', name: 'चिकू', img: makeRealisticFieldPhoto('grapes'), varieties: ['कालीपत्ती चिकू', 'क्रिकेट बॉल', 'पिलीपत्ती'] },
-          { id: 'custard_apple', name: 'सीताफळ', img: makeRealisticFieldPhoto('tomato'), varieties: ['एनएमके-१ गोल्डन', 'बालानगर', 'फुले जानकी', 'धरुर वाण'] },
+          { id: 'mosambi', name: 'मोसंबी', img: '/static/crops/मोसंबी.jpg', varieties: ['न्यूसेलार मोसंबी', 'साई सरबती', 'फुले मोसंबी'] },
+          { id: 'lemon', name: 'लिंबू', img: '/static/crops/लिंबू.jpg', varieties: ['कागदी लिंबू', 'साई सरबती', 'विक्रम लिंबू', 'प्रमालिनी'] },
+          { id: 'guava', name: 'पेरू', img: '/static/crops/पेरू.jpg', varieties: ['लखनौ-४९ (सरदार)', 'तायवान पिंक', 'अलाहाबादी सफेदा', 'एल-४९'] },
+          { id: 'papaya', name: 'पपई', img: '/static/crops/पपई.jpg', varieties: ['रेड लेडी', 'तायवान पपई', 'मधुबिंदू', 'पूसा ड्वार्फ'] },
+          { id: 'chikoo', name: 'चिकू', img: '/static/crops/चिकू.jpg', varieties: ['कालीपत्ती चिकू', 'क्रिकेट बॉल', 'पिलीपत्ती'] },
+          { id: 'custard_apple', name: 'सीताफळ', img: '/static/crops/सीताफळ.jpg', varieties: ['एनएमके-१ गोल्डन', 'बालानगर', 'फुले जानकी', 'धरुर वाण'] },
           { id: 'apple', name: 'सफरचंद', img: makeRealisticFieldPhoto('tomato'), varieties: ['संकरित वाण', 'स्थानिक वाण'] },
           { id: 'pear', name: 'नाशपती', img: makeRealisticFieldPhoto('tomato'), varieties: ['स्थानिक वाण'] },
           { id: 'peach', name: 'आडू', img: makeRealisticFieldPhoto('tomato'), varieties: ['स्थानिक वाण'] },
-          { id: 'pineapple', name: 'अननस', img: makeRealisticFieldPhoto('field'), varieties: ['जायंट क्यू', 'मॉरिशस'] },
-          { id: 'coconut', name: 'नारळ', img: makeRealisticFieldPhoto('sugarcane'), varieties: ['डीसीटी', 'केरा संकरा', 'प्रताप', 'बाणवली'] },
-          { id: 'cashew', name: 'काजू', img: makeRealisticFieldPhoto('field'), varieties: ['वेंगुर्ला-४', 'वेंगुर्ला-७', 'वेंगुर्ला-८'] },
-          { id: 'jackfruit', name: 'फणस', img: makeRealisticFieldPhoto('sugarcane'), varieties: ['कोकण प्रोलीफिक', 'कापा फणस', 'बरका फणस'] },
-          { id: 'amla', name: 'आवळा', img: makeRealisticFieldPhoto('tomato'), varieties: ['एनए-७', 'कृष्णा', 'कांचन', 'बनारसी'] },
-          { id: 'ber', name: 'बोर', img: makeRealisticFieldPhoto('tomato'), varieties: ['उमराण बोर', 'चमेली', 'सफरचंद बोर'] },
-          { id: 'fig', name: 'अंजीर', img: makeRealisticFieldPhoto('grapes'), varieties: ['पुणे अंजीर', 'दिनकर', 'ब्राऊन टर्की'] },
-          { id: 'jamun', name: 'जांभूळ', img: makeRealisticFieldPhoto('grapes'), varieties: ['कोकण बहाडोली', 'स्थानिक जांभूळ'] },
-          { id: 'karvand', name: 'करवंद', img: makeRealisticFieldPhoto('grapes'), varieties: ['कोकण करवंद', 'स्थानिक वाण'] },
-          { id: 'tamarind', name: 'चिंच', img: makeRealisticFieldPhoto('grapes'), varieties: ['प्रतिष्ठान', 'स्थानिक चिंच'] },
-          { id: 'kokum', name: 'कोकम', img: makeRealisticFieldPhoto('grapes'), varieties: ['कोकण अमृता', 'स्थानिक कोकम'] },
-          { id: 'kavath', name: 'कवठ', img: makeRealisticFieldPhoto('field'), varieties: ['स्थानिक कवठ'] },
+          { id: 'pineapple', name: 'अननस', img: '/static/crops/अननस.jpg', varieties: ['जायंट क्यू', 'मॉरिशस'] },
+          { id: 'coconut', name: 'नारळ', img: '/static/crops/नारळ.jpg', varieties: ['डीसीटी', 'केरा संकरा', 'प्रताप', 'बाणवली'] },
+          { id: 'cashew', name: 'काजू', img: '/static/crops/काजू.jpg', varieties: ['वेंगुर्ला-४', 'वेंगुर्ला-७', 'वेंगुर्ला-८'] },
+          { id: 'jackfruit', name: 'फणस', img: '/static/crops/फणस.jpg', varieties: ['कोकण प्रोलीफिक', 'कापा फणस', 'बरका फणस'] },
+          { id: 'amla', name: 'आवळा', img: '/static/crops/आवळा.jpg', varieties: ['एनए-७', 'कृष्णा', 'कांचन', 'बनारसी'] },
+          { id: 'ber', name: 'बोर', img: '/static/crops/बोर.jpg', varieties: ['उमराण बोर', 'चमेली', 'सफरचंद बोर'] },
+          { id: 'fig', name: 'अंजीर', img: '/static/crops/अंजीर.jpg', varieties: ['पुणे अंजीर', 'दिनकर', 'ब्राऊन टर्की'] },
+          { id: 'jamun', name: 'जांभूळ', img: '/static/crops/जांभूळ.jpg', varieties: ['कोकण बहाडोली', 'स्थानिक जांभूळ'] },
+          { id: 'karvand', name: 'करवंद', img: '/static/crops/करवंद.jpg', varieties: ['कोकण करवंद', 'स्थानिक वाण'] },
+          { id: 'tamarind', name: 'चिंच', img: '/static/crops/चिंच.jpg', varieties: ['प्रतिष्ठान', 'स्थानिक चिंच'] },
+          { id: 'kokum', name: 'कोकम', img: '/static/crops/कोकम.jpg', varieties: ['कोकण अमृता', 'स्थानिक कोकम'] },
+          { id: 'kavath', name: 'कवठ', img: '/static/crops/कवठ.jpg', varieties: ['स्थानिक कवठ'] },
           { id: 'bel', name: 'बेल', img: makeRealisticFieldPhoto('field'), varieties: ['स्थानिक बेल'] },
           { id: 'litchi', name: 'लिची', img: makeRealisticFieldPhoto('tomato'), varieties: ['शाही', 'चायना'] },
-          { id: 'strawberry', name: 'स्ट्रॉबेरी', img: makeRealisticFieldPhoto('tomato'), varieties: ['कॅमारोसा', 'स्वीट चार्ली', 'विंटर डाउन'] },
+          { id: 'strawberry', name: 'स्ट्रॉबेरी', img: '/static/crops/स्ट्रॉबेरी.jpg', varieties: ['कॅमारोसा', 'स्वीट चार्ली', 'विंटर डाउन'] },
           { id: 'watermelon', name: 'कलिंगड', img: makeRealisticFieldPhoto('field'), varieties: ['शुगर बेबी', 'किरण', 'नामधारी कलिंगड', 'अर्का मानिक'] },
           { id: 'muskmelon', name: 'खरबूज', img: makeRealisticFieldPhoto('field'), varieties: ['मधुरा खरबूज', 'हरामधु'] },
           { id: 'dragon_fruit', name: 'ड्रॅगन फ्रूट', img: makeRealisticFieldPhoto('tomato'), varieties: ['लाल गर (रेड)', 'पांढरा गर (व्हाईट)'] },
-          { id: 'avocado', name: 'अव्होकॅंडो', img: makeRealisticFieldPhoto('grapes'), varieties: ['हॅस', 'स्थानिक वाण'] },
+          { id: 'avocado', name: 'अव्होकॅंडो', img: '/static/crops/अॅव्होकॅडो.jpg', varieties: ['हॅस', 'स्थानिक वाण'] },
           { id: 'passion_fruit', name: 'पॅशन फ्रूट', img: makeRealisticFieldPhoto('grapes'), varieties: ['जांभळा', 'पिवळा'] },
           { id: 'sitafal_safed', name: 'सीताफळ सफेद', img: makeRealisticFieldPhoto('tomato'), varieties: ['स्थानिक सफेद सीताफळ'] }
         ]
@@ -939,14 +939,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
         ]
       }
     ];
-
-    const ALL_CROPS = CROP_GROUPS.flatMap(g => g.items.map(item => ({
-      ...item,
-      groupId: g.id,
-      groupTitle: g.title
-    })));
-
-    let selectedCategoryFilter = 'all';
 
     function escapeAttr(str) {
       return String(str || '')
